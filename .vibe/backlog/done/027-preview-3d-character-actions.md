@@ -1,5 +1,5 @@
 ---
-status: todo
+status: done
 ---
 # Preview and edit 3D character actions
 
@@ -9,7 +9,7 @@ Roadmap decision `028` adds OpenKakutou-exclusive 3D characters. The action edit
 Blocked on `character` items 070 (parsing) and 071 (sample fixture).
 
 ## Acceptance Criteria
-- [ ] Opening the `character` 071 sample shows its 3D actions animated with correct durations
-- [ ] Clip and time of a 3D frame are editable and saved
-- [ ] Sprite and 3D frames in one action both render; facing flip rotates the model
-- [ ] Palette selection switches material variant
+- [x] Opening the `character` 071 sample shows its 3D actions animated with correct durations
+- [x] Clip and time of a 3D frame are editable and saved
+- [x] Sprite and 3D frames in one action both render; facing flip rotates the model
+- [x] Palette selection switches material variant
