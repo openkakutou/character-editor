@@ -171,6 +171,166 @@ describe("loadCharacterFromChosenDef / loadCharacterFromFolderFiles", () => {
     ];
   }
 
+  describe("optional 3D model (.glb)", () => {
+    const mannequinDir = path.resolve(
+      import.meta.dirname,
+      "..",
+      "model3d",
+      "testdata",
+      "mannequin",
+    );
+    function mannequinBytes(name: string): Uint8Array {
+      return new Uint8Array(readFileSync(path.join(mannequinDir, name)));
+    }
+    // Not toEqual: diffing a multi-megabyte typed array under jsdom takes seconds.
+    function expectMannequinModel(model: Uint8Array | undefined): void {
+      if (model === undefined) throw new Error("expected model bytes");
+      const expected = mannequinBytes("mannequin.glb");
+      expect(Buffer.from(model).equals(Buffer.from(expected))).toBe(true);
+    }
+    const blankSff = async () => fixtureBytes("v1-basic.sff");
+
+    function mannequinFolder(options: { glbName?: string | null } = {}) {
+      const glbName =
+        options.glbName === undefined ? "mannequin.glb" : options.glbName;
+      return [
+        gathered("m/mannequin.def", mannequinBytes("mannequin.def")),
+        gathered("m/mannequin.air", mannequinBytes("mannequin.air")),
+        gathered("m/mannequin.cns", mannequinBytes("mannequin.cns")),
+        gathered("m/mannequin.cmd", mannequinBytes("mannequin.cmd")),
+        ...(glbName === null
+          ? []
+          : [gathered(`m/${glbName}`, mannequinBytes("mannequin.glb"))]),
+      ];
+    }
+
+    it("opens the mannequin, which has no sprite file, with its model bytes", async () => {
+      const result = await loadCharacterFromFolderFiles(mannequinFolder(), {
+        ...testOptions,
+        fetchBlankSffBytes: blankSff,
+      });
+
+      if (result.status !== "success") throw new Error(result.status);
+      expect(result.character.model).toBe("mannequin.glb");
+      expectMannequinModel(result.files.model);
+      expect(result.files.modelIssue).toBeUndefined();
+      expect(result.character.animations[0].frames[0].pose?.clip).toBe(
+        "Fight_Idle_Loop",
+      );
+    });
+
+    it("finds the model file whatever the case of its name", async () => {
+      const result = await loadCharacterFromFolderFiles(
+        mannequinFolder({ glbName: "MANNEQUIN.GLB" }),
+        { ...testOptions, fetchBlankSffBytes: blankSff },
+      );
+
+      if (result.status !== "success") throw new Error(result.status);
+      expectMannequinModel(result.files.model);
+    });
+
+    it("opens the character, reporting the file name, when the model is missing", async () => {
+      const result = await loadCharacterFromFolderFiles(
+        mannequinFolder({ glbName: null }),
+        { ...testOptions, fetchBlankSffBytes: blankSff },
+      );
+
+      if (result.status !== "success") throw new Error(result.status);
+      expect(result.files.model).toBeUndefined();
+      expect(result.files.modelIssue).toContain("mannequin.glb");
+    });
+
+    it("reports an ambiguous model name without picking one", async () => {
+      const folder = [
+        ...mannequinFolder({ glbName: "Mannequin.glb" }),
+        gathered("m/MANNEQUIN.GLB", mannequinBytes("mannequin.glb")),
+      ];
+      const result = await loadCharacterFromFolderFiles(folder, {
+        ...testOptions,
+        fetchBlankSffBytes: blankSff,
+      });
+
+      if (result.status !== "success") throw new Error(result.status);
+      expect(result.files.model).toBeUndefined();
+      expect(result.files.modelIssue).toContain("2 files share this name");
+    });
+
+    it("reports a model the browser cannot read and still opens the character", async () => {
+      const result = await loadCharacterFromFolderFiles(mannequinFolder(), {
+        ...testOptions,
+        fetchBlankSffBytes: blankSff,
+        readFileBytes: async (file) => {
+          if (file.name === "mannequin.glb") throw new Error("disk error");
+          return readFileAsBytes(file);
+        },
+      });
+
+      if (result.status !== "success") throw new Error(result.status);
+      expect(result.files.model).toBeUndefined();
+      expect(result.files.modelIssue).toBe("mannequin.glb: disk error");
+    });
+
+    function mannequinFolderWithSpriteKey(spriteBytes: Uint8Array | null) {
+      const def = new TextDecoder()
+        .decode(mannequinBytes("mannequin.def"))
+        .replace("[Files]", "[Files]\nsprite = body.sff");
+      return [
+        gathered("m/mannequin.def", def),
+        ...mannequinFolder().slice(1),
+        ...(spriteBytes === null ? [] : [gathered("m/body.sff", spriteBytes)]),
+      ];
+    }
+
+    it("requires the sprite file a .def names next to its model key", async () => {
+      const result = await loadCharacterFromFolderFiles(
+        mannequinFolderWithSpriteKey(null),
+        { ...testOptions, fetchBlankSffBytes: blankSff },
+      );
+
+      expect(result.status).toBe("reference-not-found");
+    });
+
+    it("uses the sprite file a .def names next to its model key, not the blank sheet", async () => {
+      const sprites = fixtureBytes("v1-basic.sff");
+      const result = await loadCharacterFromFolderFiles(
+        mannequinFolderWithSpriteKey(sprites),
+        {
+          ...testOptions,
+          fetchBlankSffBytes: async () => {
+            throw new Error("the blank sheet must not be fetched");
+          },
+        },
+      );
+
+      if (result.status !== "success") throw new Error(result.status);
+      expect(Buffer.from(result.files.sff).equals(Buffer.from(sprites))).toBe(
+        true,
+      );
+    });
+
+    it("still requires the sprite file when the .def has no model", async () => {
+      const folder = [
+        gathered("ryu/ryu.def", "[Files]\nanim = ryu.air\ncns = ryu.cns\n"),
+        gathered("ryu/ryu.air", fixtureBytes("sample.air")),
+        gathered("ryu/ryu.cns", fixtureBytes("sample.cns")),
+      ];
+      const result = await loadCharacterFromFolderFiles(folder, testOptions);
+
+      expect(result.status).toBe("reference-not-found");
+    });
+
+    it("loads a character without a model key with no model and no issue", async () => {
+      const result = await loadCharacterFromFolderFiles(
+        completeFolder(),
+        testOptions,
+      );
+
+      if (result.status !== "success") throw new Error(result.status);
+      expect(result.files.model).toBeUndefined();
+      expect(result.files.modelIssue).toBeUndefined();
+    });
+  });
+
   describe("optional sound file (.snd)", () => {
     const sndRef = "sound = ryu.snd\n";
     function folderWithSnd(bytes: Uint8Array | null, ref = sndRef) {

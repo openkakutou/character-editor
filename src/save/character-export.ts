@@ -168,6 +168,7 @@ function toCharacterInfoFields(character: CharacterData): CharacterInfoFields {
     spriteFile: character.spriteFile,
     animationFile: character.animationFile,
     soundFile: character.soundFile,
+    model: character.model,
     commandFile: character.commandFile,
     constantsFile: character.constantsFile,
     stateFiles: character.stateFiles,

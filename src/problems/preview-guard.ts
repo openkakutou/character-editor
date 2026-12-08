@@ -4,6 +4,7 @@
 // so a slow answer never paints a stale image over the current one
 // (UX flow 002, F5).
 import type { SpritePixelResult } from "../wasm/bridge.ts";
+import { detailOf } from "./problem.ts";
 
 export interface PreviewGuard {
   /** Starts a request and returns its token; every earlier token is stale from now on. */
@@ -56,4 +57,34 @@ export async function runPreview(
     return;
   }
   handlers.onFailure(result?.error ?? "");
+}
+
+export interface ModelPreviewHandlers {
+  onLoading(): void;
+  onDrawn(): void;
+  /** The frame could not be drawn; `detail` is the raw technical text. */
+  onFailure(detail: string): void;
+}
+
+/**
+ * Runs one 3D frame draw. `draw` receives a callback telling whether this
+ * request is still the latest, and must not touch the screen once it is not.
+ * Exactly one handler is called for the latest request, none for an overtaken
+ * one. Never rejects.
+ */
+export async function runModelPreview(
+  guard: PreviewGuard,
+  draw: (isCurrent: () => boolean) => Promise<void>,
+  handlers: ModelPreviewHandlers,
+): Promise<void> {
+  const token = guard.begin();
+  const isCurrent = () => guard.isCurrent(token);
+  handlers.onLoading();
+  try {
+    await draw(isCurrent);
+  } catch (error) {
+    if (isCurrent()) handlers.onFailure(detailOf(error));
+    return;
+  }
+  if (isCurrent()) handlers.onDrawn();
 }

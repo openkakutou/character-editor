@@ -10,6 +10,6 @@ export default defineConfig({
     // try to run them under jsdom, where their `@playwright/test` `page`
     // fixture doesn't exist. Mirrors `web-ui-kit`'s and every sibling app's
     // own identical exclusion.
-    exclude: [...configDefaults.exclude, "tests/visual/**"],
+    exclude: [...configDefaults.exclude, "tests/visual/**", "tests/e2e/**"],
   },
 });

@@ -11,13 +11,14 @@
 // reimplemented — see
 // .vibe/decisions/016-folder-only-input-def-files-parse-and-ported-resolution.md.
 
-/** The 4 `.def` [Files] references this app needs to resolve a folder-loaded character. */
+/** The `.def` [Files] references this app needs to resolve a folder-loaded character. */
 export interface DefFileReferences {
   spriteFile: string;
   animationFile: string;
   constantsFile: string;
   commandFile: string;
   soundFile: string;
+  modelFile: string;
 }
 
 const KEY_TO_FIELD: Readonly<Record<string, keyof DefFileReferences>> = {
@@ -26,10 +27,11 @@ const KEY_TO_FIELD: Readonly<Record<string, keyof DefFileReferences>> = {
   cns: "constantsFile",
   cmd: "commandFile",
   sound: "soundFile",
+  model: "modelFile",
 };
 
 /**
- * Reads only the `[Files]` section's `sprite`/`anim`/`cns`/`cmd` keys from a
+ * Reads only the `[Files]` section's `sprite`/`anim`/`cns`/`cmd`/`sound`/`model` keys from a
  * `.def` file's text, case-insensitively for both the section name and the
  * keys (as real `.def` files are authored). Any other section or key is
  * ignored. A key not present in the file is left as an empty string, the
@@ -42,9 +44,14 @@ export function parseDefFileReferences(defText: string): DefFileReferences {
     constantsFile: "",
     commandFile: "",
     soundFile: "",
+    modelFile: "",
   };
 
   let inFilesSection = false;
+  // `character`'s parser, like Ikemen GO, reads only the first [Files] section.
+  let filesSectionSeen = false;
+  // `character`'s parser keeps the first value of a key repeated in a section.
+  const seenFields = new Set<keyof DefFileReferences>();
 
   for (const rawLine of defText.split(/\r\n|\r|\n/)) {
     const line = rawLine.trim();
@@ -52,7 +59,9 @@ export function parseDefFileReferences(defText: string): DefFileReferences {
 
     const sectionMatch = line.match(/^\[([^\]]*)\]/);
     if (sectionMatch) {
-      inFilesSection = sectionMatch[1].trim().toLowerCase() === "files";
+      const isFiles = sectionMatch[1].trim().toLowerCase() === "files";
+      inFilesSection = isFiles && !filesSectionSeen;
+      if (isFiles) filesSectionSeen = true;
       continue;
     }
 
@@ -64,11 +73,21 @@ export function parseDefFileReferences(defText: string): DefFileReferences {
     const key = line.slice(0, separatorIndex).trim().toLowerCase();
     const field = KEY_TO_FIELD[key];
     if (!field) continue;
+    if (seenFields.has(field)) continue;
+    seenFields.add(field);
 
     // A trailing `;`-prefixed comment is real .def syntax, same as `.cns`/`.air`.
     const rawValue = line.slice(separatorIndex + 1).split(";")[0] ?? "";
-    result[field] = rawValue.trim();
+    result[field] = unquote(rawValue.trim());
   }
 
   return result;
+}
+
+/** Removes a matching pair of surrounding double quotes, as `character`'s `unquote` does. */
+function unquote(value: string): string {
+  if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
+    return value.slice(1, -1);
+  }
+  return value;
 }

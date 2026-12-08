@@ -31,8 +31,26 @@
   outline-offset: calc(-1 * var(--wuik-focus-ring-width));
 }
 
-/* A label wrapping a numeric field stacks the caption over it, like the kit's fields. */
-label:has(> .field-number) {
+/* A native select, styled like `.field-number` until the kit has one. */
+.field-select {
+  box-sizing: border-box;
+  min-height: var(--wuik-control-height);
+  padding: 0 var(--wuik-space-3);
+  font: inherit;
+  color: var(--wuik-color-text);
+  background: var(--wuik-color-bg);
+  border: var(--wuik-border-width) solid var(--wuik-color-border-control);
+  border-radius: var(--wuik-radius-control);
+}
+
+.field-select:focus-visible {
+  outline: var(--wuik-focus-ring-width) solid var(--wuik-color-focus);
+  outline-offset: calc(-1 * var(--wuik-focus-ring-width));
+}
+
+/* A label wrapping a numeric field or a select stacks the caption over it, like the kit's fields. */
+label:has(> .field-number),
+label:has(> .field-select) {
   display: flex;
   flex-direction: column;
   gap: var(--wuik-space-1);
@@ -593,6 +611,37 @@ wuik-button[hidden] {
 
 .animation-editor__canvas {
   image-rendering: pixelated;
+}
+
+/* A 3D frame's boxes are measured from the character axis inside its canvas, not from the canvas corner. */
+.animation-editor__boxes-layer--model {
+  position: absolute;
+}
+
+/* Boxes shown mirrored for facing left are display only. */
+.animation-editor__box--mirrored {
+  pointer-events: none;
+}
+
+.animation-editor__model-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wuik-space-3);
+}
+
+/* `hidden` loses to the `display` above at equal specificity. */
+label[hidden]:has(> .field-select) {
+  display: none;
+}
+
+.animation-editor__facing-note {
+  margin: 0;
+  font-size: var(--wuik-font-size-sm);
+  color: var(--wuik-color-text-muted);
+}
+
+.animation-editor__facing-note[hidden] {
+  display: none;
 }
 
 .animation-editor__box {

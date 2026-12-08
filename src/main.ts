@@ -4,7 +4,10 @@ import { version as webUiKitVersion } from "@openkakutou/web-ui-kit";
 import "./style.css";
 import "./shell/shell.css";
 import "./problems/problems.css";
-import { renderAnimationEditor } from "./animations/animation-editor.ts";
+import {
+  type AnimationEditorOptions,
+  renderAnimationEditor,
+} from "./animations/animation-editor.ts";
 import { renderCommandEditor } from "./commands/command-editor.ts";
 import {
   addSoundEdit,
@@ -28,6 +31,7 @@ import type {
   LoadedFileBytes,
   UnreadableFile,
 } from "./input/character-file-input.ts";
+import { parseGlbInfo } from "./model3d/glb-info.ts";
 import type { PaletteEditorHandle } from "./palettes/palette-editor.ts";
 import {
   defaultTriggerDownload,
@@ -659,15 +663,30 @@ export function renderApp(
   // state across this repeated call (keyed off the container staying the
   // same element), so this doesn't collapse the user's place the way a
   // naive full re-render would.
+  function animationModel(
+    files: LoadedFileBytes,
+  ): Pick<AnimationEditorOptions, "model" | "modelIssue" | "modelSource"> {
+    if (files.modelIssue) return { modelIssue: files.modelIssue };
+    if (!files.model) return {};
+    const parsed = parseGlbInfo(files.model);
+    if (!parsed.ok) return { modelIssue: parsed.error };
+    return {
+      model: { clips: parsed.info.clips.map((clip) => clip.name) },
+      modelSource: { bytes: files.model, info: parsed.info },
+    };
+  }
+
   function rerenderAnimationEditor(): void {
     const doc = getCharacterDocument();
     if (!doc) return;
+    const model = animationModel(doc.files);
     renderAnimationEditor(
       shell.content.animations,
       doc.character,
       doc.files.sff,
       doc.spriteEdits,
       {
+        ...model,
         onChange: onAnimationsPatch,
         onEngineFailure: (error) => engine.report(error),
         onGoToSprites: () => goTo("sprites"),

@@ -1,0 +1,21 @@
+Mannequin, 3D character fixture of the OpenKakutou character library.
+
+Base model and animation clips
+  Quaternius, "Universal Animation Library [Standard]" (the free pack)
+  https://quaternius.com and
+  https://opengameart.org/content/universal-animation-library
+  License: CC0 1.0 Universal (public domain dedication)
+  https://creativecommons.org/publicdomain/zero/1.0/
+  Used: the Mannequin mesh and rig, and the clips Idle_Loop, Walk_Loop,
+  Sprint_Loop, Jump_Start, Jump_Loop, Jump_Land, Punch_Enter, Punch_Jab,
+  Punch_Cross, Hit_Chest, Hit_Head and Death01. Every other clip of the pack
+  is left out.
+
+Additions by OpenKakutou (CC0 1.0 Universal)
+  The clips Fight_Idle_Loop, Crouch_Down, Crouch_Guard_Loop, Crouch_Punch,
+  Kick_Mid, Guard_Stand, Guard_Crouch, Guard_Air, Hit_Crouch, Hit_Air,
+  Fall_Air, Trip and Get_Up; the second palette (pal2); the .def, .air, .cns
+  and .cmd files; the Blender build and export scripts.
+
+The whole fixture is released under CC0 1.0 Universal: use it, change it and
+redistribute it freely, with no condition.

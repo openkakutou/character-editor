@@ -1,0 +1,186 @@
+; Mannequin: constants and the states of its own attacks. Everything else
+; (walk, jump, get hit, ...) comes from the engine's common1.cns, which selects
+; the actions of mannequin.air by number.
+
+[Data]
+life = 1000
+attack = 100
+defence = 100
+fall.defence_up = 50
+liedown.time = 60
+airjuggle = 15
+sparkno = 2
+guard.sparkno = 40
+ko.echo = 0
+volume = 0
+IntPersistIndex = 60
+FloatPersistIndex = 40
+
+[Size]
+xscale = 1
+yscale = 1
+ground.back = 15
+ground.front = 16
+air.back = 12
+air.front = 12
+height = 170
+attack.dist = 160
+proj.attack.dist = 90
+proj.doscale = 0
+head.pos = -5, -165
+mid.pos = -5, -100
+shadowoffset = 0
+draw.offset = 0, 0
+
+[Velocity]
+walk.fwd = 2.4
+walk.back = -2.2
+run.fwd = 4.6, 0
+run.back = -4.5, -3.8
+jump.neu = 0, -8.4
+jump.back = -2.55
+jump.fwd = 2.5
+runjump.back = -2.55, -8.1
+runjump.fwd = 4, -8.1
+airjump.neu = 0, -8.1
+airjump.back = -2.55
+airjump.fwd = 2.5
+
+[Movement]
+airjump.num = 1
+airjump.height = 35
+yaccel = .44
+stand.friction = .85
+crouch.friction = .82
+
+;---------------------------------------------------------------------------
+; Jab
+[Statedef 200]
+type = S
+movetype = A
+physics = S
+juggle = 1
+poweradd = 10
+ctrl = 0
+anim = 200
+sprpriority = 2
+
+[State 200, HitDef]
+type = HitDef
+trigger1 = Time = 0
+attr = S, NA
+damage = 23, 3
+animtype = Light
+guardflag = MA
+hitflag = MAF
+pausetime = 8, 8
+ground.type = High
+ground.slidetime = 8
+ground.hittime = 10
+ground.velocity = -4
+air.velocity = -1.5, -3
+
+[State 200, End]
+type = ChangeState
+trigger1 = AnimTime = 0
+value = 0
+ctrl = 1
+
+;---------------------------------------------------------------------------
+; Cross
+[Statedef 210]
+type = S
+movetype = A
+physics = S
+juggle = 1
+poweradd = 15
+ctrl = 0
+anim = 210
+sprpriority = 2
+
+[State 210, HitDef]
+type = HitDef
+trigger1 = Time = 0
+attr = S, NA
+damage = 30, 4
+animtype = Light
+guardflag = MA
+hitflag = MAF
+pausetime = 10, 10
+ground.type = High
+ground.slidetime = 10
+ground.hittime = 12
+ground.velocity = -5
+air.velocity = -2, -3.5
+
+[State 210, End]
+type = ChangeState
+trigger1 = AnimTime = 0
+value = 0
+ctrl = 1
+
+;---------------------------------------------------------------------------
+; Standing kick
+[Statedef 230]
+type = S
+movetype = A
+physics = S
+juggle = 2
+poweradd = 20
+ctrl = 0
+anim = 230
+sprpriority = 2
+
+[State 230, HitDef]
+type = HitDef
+trigger1 = Time = 0
+attr = S, NA
+damage = 40, 5
+animtype = Medium
+guardflag = MA
+hitflag = MAF
+pausetime = 10, 12
+ground.type = High
+ground.slidetime = 12
+ground.hittime = 14
+ground.velocity = -6
+air.velocity = -2.5, -4
+
+[State 230, End]
+type = ChangeState
+trigger1 = AnimTime = 0
+value = 0
+ctrl = 1
+
+;---------------------------------------------------------------------------
+; Crouching punch
+[Statedef 400]
+type = C
+movetype = A
+physics = C
+juggle = 1
+poweradd = 10
+ctrl = 0
+anim = 400
+sprpriority = 2
+
+[State 400, HitDef]
+type = HitDef
+trigger1 = Time = 0
+attr = C, NA
+damage = 20, 2
+animtype = Light
+guardflag = L
+hitflag = MAF
+pausetime = 8, 8
+ground.type = Low
+ground.slidetime = 8
+ground.hittime = 10
+ground.velocity = -3
+air.velocity = -1.5, -3
+
+[State 400, End]
+type = ChangeState
+trigger1 = AnimTime = 0
+value = 11
+ctrl = 1

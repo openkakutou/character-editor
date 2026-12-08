@@ -68,6 +68,7 @@ export function buildCharacterInfo(name: string): CharacterInfoFields {
     spriteFile: `${slug}.sff`,
     animationFile: `${slug}.air`,
     soundFile: `${slug}.snd`,
+    model: "",
     commandFile: `${slug}.cmd`,
     constantsFile: `${slug}.cns`,
     stateFiles: [],

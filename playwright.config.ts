@@ -19,7 +19,15 @@ export default defineConfig({
     outputDir: "./test-results",
     use: { baseURL: `http://localhost:${DEV_SERVER_PORT}` },
   }),
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    // Real-browser behaviour checks (no screenshot baselines), e.g. the 3D preview's WebGL output.
+    {
+      name: "e2e",
+      testDir: "./tests/e2e",
+      use: { ...devices["Desktop Chrome"] },
+    },
+  ],
   webServer: {
     command: `npm run dev -- --port ${DEV_SERVER_PORT} --strictPort`,
     url: `http://localhost:${DEV_SERVER_PORT}`,

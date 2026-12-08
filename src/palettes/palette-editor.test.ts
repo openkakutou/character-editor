@@ -22,6 +22,7 @@ function makeCharacter(overrides: Partial<CharacterData> = {}): CharacterData {
     spriteFile: "",
     animationFile: "",
     soundFile: "",
+    model: "",
     commandFile: "",
     constantsFile: "",
     stateFiles: [],

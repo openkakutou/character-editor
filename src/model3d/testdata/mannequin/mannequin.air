@@ -1,0 +1,628 @@
+; Mannequin: 3D character fixture (docs/3d-character-extension.md).
+; Every body frame is a Pose3D frame; the Clsn boxes are written by hand for a model about 170 units tall.
+; Clip names are the animations of mannequin.glb.
+
+; stand, fighting stance
+[Begin Action 0]
+Clsn2Default: 1
+ Clsn2[0] = -16, 0, 16, -165
+Pose3D: Fight_Idle_Loop, 0, 10
+Pose3D: Fight_Idle_Loop, 10, 10
+Pose3D: Fight_Idle_Loop, 20, 10
+Pose3D: Fight_Idle_Loop, 30, 10
+Pose3D: Fight_Idle_Loop, 40, 10
+Pose3D: Fight_Idle_Loop, 50, 10
+
+; stand to crouch
+[Begin Action 10]
+Clsn2Default: 1
+ Clsn2[0] = -20, 0, 20, -100
+Pose3D: Crouch_Down, 0, 5
+Pose3D: Crouch_Down, 5, 5
+Pose3D: Crouch_Down, 10, 5
+Pose3D: Crouch_Down, 15, 5
+
+; crouch
+[Begin Action 11]
+Clsn2Default: 1
+ Clsn2[0] = -20, 0, 20, -100
+Pose3D: Crouch_Guard_Loop, 0, 10
+Pose3D: Crouch_Guard_Loop, 10, 10
+Pose3D: Crouch_Guard_Loop, 20, 10
+Pose3D: Crouch_Guard_Loop, 30, 10
+Pose3D: Crouch_Guard_Loop, 40, 10
+Pose3D: Crouch_Guard_Loop, 50, 10
+
+; crouch to stand
+[Begin Action 12]
+Clsn2Default: 1
+ Clsn2[0] = -16, 0, 16, -165
+Pose3D: Crouch_Down, 15, 5
+Pose3D: Crouch_Down, 10, 5
+Pose3D: Crouch_Down, 5, 5
+Pose3D: Crouch_Down, 0, 5
+
+; walk forward
+[Begin Action 20]
+Clsn2Default: 1
+ Clsn2[0] = -16, 0, 16, -165
+Pose3D: Walk_Loop, 0, 10
+Pose3D: Walk_Loop, 10, 10
+Pose3D: Walk_Loop, 20, 10
+Pose3D: Walk_Loop, 30, 10
+Pose3D: Walk_Loop, 40, 10
+Pose3D: Walk_Loop, 50, 10
+Pose3D: Walk_Loop, 60, 10
+Pose3D: Walk_Loop, 70, 10
+
+; walk back (the walk clip played backward)
+[Begin Action 21]
+Clsn2Default: 1
+ Clsn2[0] = -16, 0, 16, -165
+Pose3D: Walk_Loop, 70, 10
+Pose3D: Walk_Loop, 60, 10
+Pose3D: Walk_Loop, 50, 10
+Pose3D: Walk_Loop, 40, 10
+Pose3D: Walk_Loop, 30, 10
+Pose3D: Walk_Loop, 20, 10
+Pose3D: Walk_Loop, 10, 10
+Pose3D: Walk_Loop, 0, 10
+
+; jump start
+[Begin Action 40]
+Clsn2Default: 1
+ Clsn2[0] = -20, 0, 20, -100
+Pose3D: Jump_Start, 0, 4
+Pose3D: Jump_Start, 6, 4
+Pose3D: Jump_Start, 12, 4
+
+; jump up
+[Begin Action 41]
+Clsn2Default: 1
+ Clsn2[0] = -18, -15, 18, -150
+Pose3D: Jump_Loop, 0, 25
+Pose3D: Jump_Loop, 25, 25
+Pose3D: Jump_Loop, 50, 25
+Pose3D: Jump_Loop, 75, 25
+Pose3D: Jump_Loop, 100, 25
+Pose3D: Jump_Loop, 125, -1
+
+; jump forward
+[Begin Action 42]
+Clsn2Default: 1
+ Clsn2[0] = -18, -15, 18, -150
+Pose3D: Jump_Loop, 20, 25
+Pose3D: Jump_Loop, 45, 25
+Pose3D: Jump_Loop, 70, 25
+Pose3D: Jump_Loop, 95, 25
+Pose3D: Jump_Loop, 120, 25
+Pose3D: Jump_Loop, 145, -1
+
+; jump back
+[Begin Action 43]
+Clsn2Default: 1
+ Clsn2[0] = -18, -15, 18, -150
+Pose3D: Jump_Loop, 40, 25
+Pose3D: Jump_Loop, 65, 25
+Pose3D: Jump_Loop, 90, 25
+Pose3D: Jump_Loop, 115, 25
+Pose3D: Jump_Loop, 140, -1
+
+; run jump forward
+[Begin Action 44]
+Clsn2Default: 1
+ Clsn2[0] = -18, -15, 18, -150
+Pose3D: Jump_Loop, 0, 25
+Pose3D: Jump_Loop, 25, 25
+Pose3D: Jump_Loop, 50, 25
+Pose3D: Jump_Loop, 75, 25
+Pose3D: Jump_Loop, 100, 25
+Pose3D: Jump_Loop, 125, -1
+
+; air jump up
+[Begin Action 45]
+Clsn2Default: 1
+ Clsn2[0] = -18, -15, 18, -150
+Pose3D: Jump_Start, 30, 8
+Pose3D: Jump_Start, 45, 8
+Pose3D: Jump_Start, 60, 8
+Pose3D: Jump_Loop, 60, -1
+
+; air jump forward
+[Begin Action 46]
+Clsn2Default: 1
+ Clsn2[0] = -18, -15, 18, -150
+Pose3D: Jump_Start, 34, 8
+Pose3D: Jump_Start, 48, 8
+Pose3D: Jump_Start, 62, 8
+Pose3D: Jump_Loop, 80, -1
+
+; landing
+[Begin Action 47]
+Clsn2Default: 1
+ Clsn2[0] = -16, 0, 16, -165
+Pose3D: Jump_Land, 0, 4
+Pose3D: Jump_Land, 15, 4
+Pose3D: Jump_Land, 30, 4
+Pose3D: Jump_Land, 45, 4
+
+; run forward
+[Begin Action 100]
+Clsn2Default: 1
+ Clsn2[0] = -16, 0, 16, -165
+Pose3D: Sprint_Loop, 0, 8
+Pose3D: Sprint_Loop, 8, 8
+Pose3D: Sprint_Loop, 16, 8
+Pose3D: Sprint_Loop, 24, 8
+Pose3D: Sprint_Loop, 32, 8
+
+; hop back
+[Begin Action 105]
+Clsn2Default: 1
+ Clsn2[0] = -18, -15, 18, -150
+Pose3D: Jump_Loop, 30, 12
+Pose3D: Jump_Loop, 45, 12
+Pose3D: Jump_Land, 15, 6
+
+; guard start, standing
+[Begin Action 110]
+Clsn2Default: 1
+ Clsn2[0] = -16, 0, 16, -165
+Pose3D: Guard_Stand, 0, 5
+Pose3D: Guard_Stand, 5, 5
+Pose3D: Guard_Stand, 10, 5
+
+; guard start, crouching
+[Begin Action 115]
+Clsn2Default: 1
+ Clsn2[0] = -20, 0, 20, -100
+Pose3D: Guard_Crouch, 0, 5
+Pose3D: Guard_Crouch, 5, 5
+Pose3D: Guard_Crouch, 10, 5
+
+; guard start, air
+[Begin Action 120]
+Clsn2Default: 1
+ Clsn2[0] = -18, -15, 18, -150
+Pose3D: Guard_Air, 0, 5
+Pose3D: Guard_Air, 5, 5
+Pose3D: Guard_Air, 10, 5
+
+; guarding, standing
+[Begin Action 130]
+Clsn2Default: 1
+ Clsn2[0] = -16, 0, 16, -165
+Pose3D: Guard_Stand, 0, -1
+
+; guarding, crouching
+[Begin Action 131]
+Clsn2Default: 1
+ Clsn2[0] = -20, 0, 20, -100
+Pose3D: Guard_Crouch, 0, -1
+
+; guarding, air
+[Begin Action 132]
+Clsn2Default: 1
+ Clsn2[0] = -18, -15, 18, -150
+Pose3D: Guard_Air, 0, -1
+
+; guard end
+[Begin Action 140]
+Clsn2Default: 1
+ Clsn2[0] = -16, 0, 16, -165
+Pose3D: Guard_Stand, 10, 4
+Pose3D: Guard_Stand, 5, 4
+Pose3D: Guard_Stand, 0, 4
+
+; guard hit, standing
+[Begin Action 150]
+Clsn2Default: 1
+ Clsn2[0] = -16, 0, 16, -165
+Pose3D: Guard_Stand, 0, 5
+Pose3D: Guard_Stand, 5, 5
+Pose3D: Guard_Stand, 10, 5
+Pose3D: Guard_Stand, 15, 5
+
+; guard hit, crouching
+[Begin Action 151]
+Clsn2Default: 1
+ Clsn2[0] = -20, 0, 20, -100
+Pose3D: Guard_Crouch, 0, 5
+Pose3D: Guard_Crouch, 5, 5
+Pose3D: Guard_Crouch, 10, 5
+Pose3D: Guard_Crouch, 15, 5
+
+; guard hit, air
+[Begin Action 152]
+Clsn2Default: 1
+ Clsn2[0] = -18, -15, 18, -150
+Pose3D: Guard_Air, 0, 5
+Pose3D: Guard_Air, 5, 5
+Pose3D: Guard_Air, 10, 5
+Pose3D: Guard_Air, 15, 5
+
+; lose
+[Begin Action 170]
+Clsn2Default: 1
+ Clsn2[0] = -20, 0, 20, -100
+Pose3D: Hit_Crouch, 15, -1
+
+; draw
+[Begin Action 175]
+Clsn2Default: 1
+ Clsn2[0] = -16, 0, 16, -165
+Pose3D: Idle_Loop, 30, -1
+
+; intro
+[Begin Action 190]
+Clsn2Default: 1
+ Clsn2[0] = -16, 0, 16, -165
+Pose3D: Punch_Enter, 0, 10
+Pose3D: Punch_Enter, 10, 10
+Pose3D: Punch_Enter, 20, 10
+Pose3D: Punch_Enter, 30, 10
+Pose3D: Punch_Enter, 40, 10
+
+; jab (own attack)
+[Begin Action 200]
+Clsn2Default: 1
+ Clsn2[0] = -16, 0, 16, -165
+Pose3D: Punch_Jab, 0, 4
+Pose3D: Punch_Jab, 4, 4
+Pose3D: Punch_Jab, 8, 3
+Clsn1: 1
+ Clsn1[0] = 20, -135, 80, -115
+Pose3D: Punch_Jab, 12, 3
+Pose3D: Punch_Jab, 16, 4
+Pose3D: Punch_Jab, 24, 6
+Pose3D: Punch_Jab, 32, 6
+Pose3D: Punch_Jab, 40, 6
+
+; cross (own attack)
+[Begin Action 210]
+Clsn2Default: 1
+ Clsn2[0] = -16, 0, 16, -165
+Pose3D: Punch_Cross, 0, 4
+Pose3D: Punch_Cross, 4, 4
+Pose3D: Punch_Cross, 8, 4
+Clsn1: 1
+ Clsn1[0] = 20, -135, 85, -115
+Pose3D: Punch_Cross, 12, 4
+Pose3D: Punch_Cross, 16, 4
+Pose3D: Punch_Cross, 26, 6
+Pose3D: Punch_Cross, 36, 6
+Pose3D: Punch_Cross, 46, 6
+
+; standing kick (own attack)
+[Begin Action 230]
+Clsn2Default: 1
+ Clsn2[0] = -16, 0, 16, -165
+Pose3D: Kick_Mid, 0, 5
+Pose3D: Kick_Mid, 5, 5
+Clsn1: 1
+ Clsn1[0] = 25, -105, 100, -80
+Pose3D: Kick_Mid, 10, 8
+Pose3D: Kick_Mid, 17, 5
+Pose3D: Kick_Mid, 22, 5
+Pose3D: Kick_Mid, 28, 4
+
+; crouching punch (own attack)
+[Begin Action 400]
+Clsn2Default: 1
+ Clsn2[0] = -20, 0, 20, -100
+Pose3D: Crouch_Punch, 0, 3
+Clsn1: 1
+ Clsn1[0] = 20, -82, 85, -62
+Pose3D: Crouch_Punch, 5, 6
+Pose3D: Crouch_Punch, 11, 6
+Pose3D: Crouch_Punch, 17, 6
+Pose3D: Crouch_Punch, 22, 3
+
+; get hit, standing, high
+[Begin Action 5000]
+Clsn2Default: 1
+ Clsn2[0] = -16, 0, 16, -165
+Pose3D: Hit_Head, 0, 5
+Pose3D: Hit_Head, 5, 5
+Pose3D: Hit_Head, 10, 5
+Pose3D: Hit_Head, 15, 5
+Pose3D: Hit_Head, 20, 5
+
+; get hit, standing, low
+[Begin Action 5001]
+Clsn2Default: 1
+ Clsn2[0] = -16, 0, 16, -165
+Pose3D: Hit_Chest, 0, 5
+Pose3D: Hit_Chest, 5, 5
+Pose3D: Hit_Chest, 10, 5
+Pose3D: Hit_Chest, 15, 5
+
+; get hit, standing, heavy
+[Begin Action 5002]
+Clsn2Default: 1
+ Clsn2[0] = -16, 0, 16, -165
+Pose3D: Hit_Chest, 0, 5
+Pose3D: Hit_Chest, 5, 8
+Pose3D: Hit_Chest, 10, 8
+Pose3D: Hit_Chest, 15, 5
+
+; get hit, crouching, high
+[Begin Action 5010]
+Clsn2Default: 1
+ Clsn2[0] = -20, 0, 20, -100
+Pose3D: Hit_Crouch, 0, 5
+Pose3D: Hit_Crouch, 5, 5
+Pose3D: Hit_Crouch, 10, 5
+Pose3D: Hit_Crouch, 15, 5
+
+; get hit, crouching, low
+[Begin Action 5011]
+Clsn2Default: 1
+ Clsn2[0] = -20, 0, 20, -100
+Pose3D: Hit_Crouch, 0, 6
+Pose3D: Hit_Crouch, 5, 6
+Pose3D: Hit_Crouch, 10, 6
+Pose3D: Hit_Crouch, 15, 6
+
+; get hit, crouching, heavy
+[Begin Action 5012]
+Clsn2Default: 1
+ Clsn2[0] = -20, 0, 20, -100
+Pose3D: Hit_Crouch, 0, 5
+Pose3D: Hit_Crouch, 5, 8
+Pose3D: Hit_Crouch, 10, 8
+Pose3D: Hit_Crouch, 15, 5
+
+; get hit, air
+[Begin Action 5020]
+Clsn2Default: 1
+ Clsn2[0] = -22, -10, 22, -135
+Pose3D: Hit_Air, 0, 4
+Pose3D: Hit_Air, 5, 4
+Pose3D: Hit_Air, 10, 4
+Pose3D: Hit_Air, 15, -1
+
+; get hit, air, medium
+[Begin Action 5021]
+Clsn2Default: 1
+ Clsn2[0] = -22, -10, 22, -135
+Pose3D: Hit_Air, 0, 5
+Pose3D: Hit_Air, 5, 5
+Pose3D: Hit_Air, 10, 5
+Pose3D: Hit_Air, 15, -1
+
+; get hit, air, heavy
+[Begin Action 5022]
+Clsn2Default: 1
+ Clsn2[0] = -22, -10, 22, -135
+Pose3D: Hit_Air, 0, 6
+Pose3D: Hit_Air, 5, 6
+Pose3D: Hit_Air, 10, 6
+Pose3D: Hit_Air, 15, -1
+
+; air get hit, launched
+[Begin Action 5030]
+Clsn2Default: 1
+ Clsn2[0] = -22, -10, 22, -135
+Pose3D: Hit_Air, 0, 5
+Pose3D: Hit_Air, 5, 5
+Pose3D: Hit_Air, 10, 5
+Pose3D: Hit_Air, 15, -1
+
+; air get hit, tumble
+[Begin Action 5035]
+Clsn2Default: 1
+ Clsn2[0] = -22, -10, 22, -135
+Pose3D: Hit_Air, 10, 6
+Pose3D: Fall_Air, 0, 6
+Pose3D: Fall_Air, 6, -1
+
+; falling, rising
+[Begin Action 5040]
+Clsn2Default: 1
+ Clsn2[0] = -22, -10, 22, -135
+Pose3D: Fall_Air, 0, 5
+Pose3D: Fall_Air, 5, 5
+Pose3D: Fall_Air, 10, 5
+Pose3D: Fall_Air, 15, -1
+
+; falling, descending
+[Begin Action 5050]
+Clsn2Default: 1
+ Clsn2[0] = -22, -10, 22, -135
+Pose3D: Fall_Air, 15, 5
+Pose3D: Fall_Air, 20, 5
+Pose3D: Fall_Air, 25, 5
+Pose3D: Fall_Air, 29, -1
+
+; falling, variant 1
+[Begin Action 5051]
+Clsn2Default: 1
+ Clsn2[0] = -22, -10, 22, -135
+Pose3D: Fall_Air, 10, 4
+Pose3D: Fall_Air, 14, 4
+Pose3D: Fall_Air, 18, -1
+
+; falling, variant 2
+[Begin Action 5052]
+Clsn2Default: 1
+ Clsn2[0] = -22, -10, 22, -135
+Pose3D: Fall_Air, 12, 4
+Pose3D: Fall_Air, 16, 4
+Pose3D: Fall_Air, 20, -1
+
+; falling, variant 3
+[Begin Action 5053]
+Clsn2Default: 1
+ Clsn2[0] = -22, -10, 22, -135
+Pose3D: Fall_Air, 14, 4
+Pose3D: Fall_Air, 18, 4
+Pose3D: Fall_Air, 22, -1
+
+; falling, variant 4
+[Begin Action 5054]
+Clsn2Default: 1
+ Clsn2[0] = -22, -10, 22, -135
+Pose3D: Fall_Air, 16, 4
+Pose3D: Fall_Air, 20, 4
+Pose3D: Fall_Air, 24, -1
+
+; falling, variant 5
+[Begin Action 5055]
+Clsn2Default: 1
+ Clsn2[0] = -22, -10, 22, -135
+Pose3D: Fall_Air, 18, 4
+Pose3D: Fall_Air, 22, 4
+Pose3D: Fall_Air, 26, -1
+
+; falling, variant 6
+[Begin Action 5056]
+Clsn2Default: 1
+ Clsn2[0] = -22, -10, 22, -135
+Pose3D: Fall_Air, 20, 4
+Pose3D: Fall_Air, 24, 4
+Pose3D: Fall_Air, 28, -1
+
+; falling, variant 7
+[Begin Action 5057]
+Clsn2Default: 1
+ Clsn2[0] = -22, -10, 22, -135
+Pose3D: Fall_Air, 22, 4
+Pose3D: Fall_Air, 26, 4
+Pose3D: Fall_Air, 29, -1
+
+; falling, variant 8
+[Begin Action 5058]
+Clsn2Default: 1
+ Clsn2[0] = -22, -10, 22, -135
+Pose3D: Fall_Air, 24, 4
+Pose3D: Fall_Air, 28, 4
+Pose3D: Fall_Air, 29, -1
+
+; falling, variant 9
+[Begin Action 5059]
+Clsn2Default: 1
+ Clsn2[0] = -22, -10, 22, -135
+Pose3D: Fall_Air, 26, 4
+Pose3D: Fall_Air, 29, 4
+Pose3D: Fall_Air, 29, -1
+
+; trip
+[Begin Action 5070]
+Clsn2Default: 1
+ Clsn2[0] = -22, -10, 22, -135
+Pose3D: Trip, 0, 8
+Pose3D: Trip, 8, 8
+Pose3D: Trip, 16, 8
+Pose3D: Trip, 24, 8
+
+; bounce
+[Begin Action 5080]
+Clsn2Default: 1
+ Clsn2[0] = -90, 0, 80, -30
+Pose3D: Death01, 70, 6
+Pose3D: Death01, 80, 6
+Pose3D: Death01, 90, 6
+
+; lying down
+[Begin Action 5090]
+Clsn2Default: 1
+ Clsn2[0] = -90, 0, 80, -30
+Pose3D: Death01, 100, 6
+Pose3D: Death01, 115, 6
+Pose3D: Death01, 130, 6
+Pose3D: Death01, 142, -1
+
+; fall recovery, on the ground
+[Begin Action 5100]
+Clsn2Default: 1
+ Clsn2[0] = -90, 0, 80, -30
+Pose3D: Death01, 90, 6
+Pose3D: Death01, 100, 6
+Pose3D: Death01, 110, 6
+Pose3D: Death01, 120, 6
+
+; lying
+[Begin Action 5110]
+Clsn2Default: 1
+ Clsn2[0] = -90, 0, 80, -30
+Pose3D: Death01, 142, -1
+
+; getting up
+[Begin Action 5120]
+Clsn2Default: 1
+ Clsn2[0] = -90, 0, 80, -30
+Pose3D: Get_Up, 0, 10
+Pose3D: Get_Up, 10, 10
+Pose3D: Get_Up, 20, 10
+Pose3D: Get_Up, 30, 10
+Pose3D: Get_Up, 40, 10
+Pose3D: Get_Up, 50, 10
+
+; lying, hit
+[Begin Action 5140]
+Clsn2Default: 1
+ Clsn2[0] = -90, 0, 80, -30
+Pose3D: Death01, 142, 8
+Pose3D: Death01, 138, 8
+
+; getting up, quick
+[Begin Action 5160]
+Clsn2Default: 1
+ Clsn2[0] = -20, 0, 20, -100
+Pose3D: Get_Up, 30, 10
+Pose3D: Get_Up, 40, 10
+Pose3D: Get_Up, 50, 10
+
+; knocked out
+[Begin Action 5170]
+Clsn2Default: 1
+ Clsn2[0] = -90, 0, 80, -30
+Pose3D: Death01, 0, 15
+Pose3D: Death01, 15, 15
+Pose3D: Death01, 30, 15
+Pose3D: Death01, 45, 15
+Pose3D: Death01, 60, 15
+Pose3D: Death01, 75, 15
+Pose3D: Death01, 90, 15
+Pose3D: Death01, 105, 15
+Pose3D: Death01, 120, 15
+Pose3D: Death01, 135, 15
+Pose3D: Death01, 142, -1
+
+; reaction, chest
+[Begin Action 5200]
+Clsn2Default: 1
+ Clsn2[0] = -16, 0, 16, -165
+Pose3D: Hit_Chest, 0, 5
+Pose3D: Hit_Chest, 5, 5
+Pose3D: Hit_Chest, 10, 5
+Pose3D: Hit_Chest, 15, 5
+
+; reaction, head
+[Begin Action 5210]
+Clsn2Default: 1
+ Clsn2[0] = -16, 0, 16, -165
+Pose3D: Hit_Head, 0, 5
+Pose3D: Hit_Head, 5, 5
+Pose3D: Hit_Head, 10, 5
+Pose3D: Hit_Head, 15, 5
+Pose3D: Hit_Head, 20, 5
+
+; reaction, crouch
+[Begin Action 5300]
+Clsn2Default: 1
+ Clsn2[0] = -20, 0, 20, -100
+Pose3D: Hit_Crouch, 0, 5
+Pose3D: Hit_Crouch, 5, 5
+Pose3D: Hit_Crouch, 10, 5
+Pose3D: Hit_Crouch, 15, 5
+
+; reaction, air
+[Begin Action 5500]
+Clsn2Default: 1
+ Clsn2[0] = -22, -10, 22, -135
+Pose3D: Hit_Air, 0, 5
+Pose3D: Hit_Air, 5, 5
+Pose3D: Hit_Air, 10, 5
+Pose3D: Hit_Air, 15, -1

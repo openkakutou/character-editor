@@ -76,6 +76,7 @@ function documentWith(
     spriteFile: "kfm.sff",
     animationFile: "kfm.air",
     soundFile: "",
+    model: "",
     commandFile: "kfm.cmd",
     constantsFile: "kfm.cns",
     stateFiles: [],

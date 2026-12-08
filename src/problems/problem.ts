@@ -10,6 +10,7 @@ export const PROBLEM_CODES = [
   "load.failed",
   "load.commandFile",
   "load.soundFile",
+  "load.modelFile",
   "format.unsupportedVersion",
   "import.image",
   "import.sprite",
@@ -72,6 +73,12 @@ export const PROBLEM_DEFAULTS: Record<ProblemCode, ProblemDefaults> = {
     title: "Couldn't load the sound file",
     cause: "The .snd file may be damaged.",
     action: "Fix the file, then load the character folder again.",
+  },
+  "load.modelFile": {
+    title: "Couldn't load the 3D model",
+    cause: "The .glb file may be missing or damaged.",
+    action:
+      "Fix the file, then load the character folder again. Clips are free text until then.",
   },
   "format.unsupportedVersion": {
     title: "This file version isn't supported",

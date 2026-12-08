@@ -45,6 +45,13 @@ export interface Frame {
   blend: BlendMode;
   clsn1: ClsnBox[];
   clsn2: ClsnBox[];
+  /**
+   * OpenKakutou 3D frame (`Pose3D: <clip>, <tick>, <duration>` in `.air`):
+   * the glTF animation clip and the tick of it to display. Absent on a sprite
+   * frame; a 3D frame has group and image -1. See `character`'s
+   * docs/3d-character-extension.md, section 2.
+   */
+  pose?: { clip: string; tick: number };
 }
 
 /** One `.air` `[Begin Action N]` block. */
@@ -130,6 +137,8 @@ export interface CharacterData {
   spriteFile: string;
   animationFile: string;
   soundFile: string;
+  /** The `.def` [Files] `model` path (a `.glb`); empty for a sprite-only character. */
+  model: string;
   commandFile: string;
   constantsFile: string;
   stateFiles: string[];
@@ -154,6 +163,7 @@ export type CharacterInfoFields = Pick<
   | "spriteFile"
   | "animationFile"
   | "soundFile"
+  | "model"
   | "commandFile"
   | "constantsFile"
   | "stateFiles"

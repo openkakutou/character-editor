@@ -191,6 +191,14 @@ export type LoadedFileBytes = Record<RequiredFileKind, Uint8Array> &
      * Never blocks loading the rest of the character.
      */
     sndIssue?: string;
+    /** Raw `.glb` bytes, when the `.def` references a 3D model that was found and read. */
+    model?: Uint8Array;
+    /**
+     * Why the 3D model is unavailable although the `.def` references one
+     * (missing, ambiguous or unreadable file). Never blocks loading the rest
+     * of the character.
+     */
+    modelIssue?: string;
   };
 
 /**
@@ -341,11 +349,11 @@ async function readKindBytes(
 }
 
 /**
- * Resolves, reads and returns the `.def`'s optional `sound` file. Every
- * failure is reported as `issue` text instead of an error status: a missing
- * or unreadable `.snd` never blocks the rest of the character.
+ * Resolves, reads and returns an optional `.def`-referenced file (`sound`,
+ * `model`). Every failure is reported as `issue` text instead of an error
+ * status: a missing or unreadable file never blocks the rest of the character.
  */
-async function readOptionalSound(
+async function readOptionalReference(
   referencedPath: string,
   files: readonly GatheredFile[],
   readFileBytes: (file: File) => Promise<Uint8Array>,
@@ -453,12 +461,19 @@ export async function loadCharacterFromChosenDef(
     files,
   );
   if (!airResolved.ok) return airResolved.result;
-  const sffResolved = resolveRequiredReference(
-    "sff",
-    references.spriteFile,
-    files,
-  );
-  if (!sffResolved.ok) return sffResolved.result;
+  // A 3D character may have no sprite file: its `model` key makes `sprite` optional.
+  const spriteOptional =
+    references.modelFile.trim() !== "" && references.spriteFile.trim() === "";
+  let sffEntry: GatheredFile | undefined;
+  if (!spriteOptional) {
+    const sffResolved = resolveRequiredReference(
+      "sff",
+      references.spriteFile,
+      files,
+    );
+    if (!sffResolved.ok) return sffResolved.result;
+    sffEntry = sffResolved.entry;
+  }
   const cnsResolved = resolveRequiredReference(
     "cns",
     references.constantsFile,
@@ -495,9 +510,9 @@ export async function loadCharacterFromChosenDef(
 
   const toRead: { kind: FileKind; entry: GatheredFile }[] = [
     { kind: "air", entry: airResolved.entry },
-    { kind: "sff", entry: sffResolved.entry },
     { kind: "cns", entry: cnsResolved.entry },
   ];
+  if (sffEntry) toRead.push({ kind: "sff", entry: sffEntry });
   if (cmdEntry) toRead.push({ kind: "cmd", entry: cmdEntry });
   if (zssEntry) toRead.push({ kind: "zss", entry: zssEntry });
 
@@ -529,19 +544,20 @@ export async function loadCharacterFromChosenDef(
   });
 
   const sffBytes = bytesByKind.sff as Uint8Array | undefined;
-  if (sffBytes !== undefined) {
+  if (sffBytes !== undefined && sffEntry !== undefined) {
     const version = unsupportedSffVersion(sffBytes);
     if (version !== undefined) {
       return {
         status: "unsupported-version",
-        fileName: sffResolved.entry.file.name,
+        fileName: sffEntry.file.name,
         version,
         supported: SUPPORTED_SFF_VERSIONS,
       };
     }
   } else {
     // The engine needs a sprite sheet to parse the rest: a blank one stands
-    // in until the user replaces the unreadable file.
+    // in until the user replaces the unreadable file (or for a 3D character
+    // that has no sprite file).
     try {
       bytesByKind.sff = await (
         options.fetchBlankSffBytes ?? defaultFetchBlankSffBytes
@@ -552,7 +568,7 @@ export async function loadCharacterFromChosenDef(
         status: "read-error",
         error: {
           kind: "sff",
-          fileName: failure?.fileName ?? sffResolved.entry.file.name,
+          fileName: failure?.fileName ?? sffEntry?.file.name ?? "",
           message: failure?.detail ?? "",
         },
       };
@@ -560,7 +576,7 @@ export async function loadCharacterFromChosenDef(
     if (cancelled()) return cancelledResult;
   }
 
-  const sound = await readOptionalSound(
+  const sound = await readOptionalReference(
     references.soundFile,
     files,
     readFileBytes,
@@ -575,6 +591,15 @@ export async function loadCharacterFromChosenDef(
       detail: sound.unreadableDetail,
     });
   }
+
+  const model = await readOptionalReference(
+    references.modelFile,
+    files,
+    readFileBytes,
+  );
+  if (cancelled()) return cancelledResult;
+  if (model.bytes) bytesByKind.model = model.bytes;
+  if (model.issue) bytesByKind.modelIssue = model.issue;
 
   options.onProgress?.({ step: "engine" });
   const loadWith = (sndBytes?: Uint8Array) =>

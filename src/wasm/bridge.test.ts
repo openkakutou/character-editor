@@ -326,6 +326,7 @@ function infoFieldsOf(character: {
   spriteFile: string;
   animationFile: string;
   soundFile: string;
+  model: string;
   commandFile: string;
   constantsFile: string;
   stateFiles: string[];
@@ -337,6 +338,7 @@ function infoFieldsOf(character: {
     spriteFile: character.spriteFile,
     animationFile: character.animationFile,
     soundFile: character.soundFile,
+    model: character.model,
     commandFile: character.commandFile,
     constantsFile: character.constantsFile,
     stateFiles: character.stateFiles,
@@ -406,6 +408,7 @@ describe("saveDef", () => {
         spriteFile: "",
         animationFile: "",
         soundFile: "",
+        model: "",
         commandFile: "",
         constantsFile: "",
         stateFiles: [],
@@ -428,6 +431,7 @@ describe("saveDef", () => {
         spriteFile: "",
         animationFile: "",
         soundFile: "",
+        model: "",
         commandFile: "",
         constantsFile: "",
         stateFiles: [],
@@ -494,7 +498,7 @@ describe("saveAir", () => {
 
   it("returns a typed error instead of throwing when the original bytes are malformed", async () => {
     const result = await saveAir(
-      textBytes("[Begin Action abc]\n"),
+      textBytes("[Begin Action 1]\nPose3D: kick\n"),
       [],
       testOptions,
     );
@@ -646,5 +650,80 @@ describe("saveCmd", () => {
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error("expected error result");
     expect(result.error.length).toBeGreaterThan(0);
+  });
+});
+
+describe("3D character (mannequin fixture)", () => {
+  const mannequinDir = path.resolve(
+    import.meta.dirname,
+    "..",
+    "model3d",
+    "testdata",
+    "mannequin",
+  );
+  function mannequinFile(name: string): Uint8Array {
+    return new Uint8Array(readFileSync(path.join(mannequinDir, name)));
+  }
+
+  async function loadMannequin() {
+    const result = await loadCharacter(
+      mannequinFile("mannequin.def"),
+      mannequinFile("mannequin.air"),
+      fixture("v1-basic.sff"),
+      mannequinFile("mannequin.cns"),
+      testOptions,
+    );
+    if (!result.ok) throw new Error(result.error);
+    return result.character;
+  }
+
+  it("exposes the .def model path", async () => {
+    const character = await loadMannequin();
+
+    expect(character.model).toBe("mannequin.glb");
+  });
+
+  it("exposes the Pose3D clip and tick of a 3D frame, with no sprite", async () => {
+    const character = await loadMannequin();
+
+    const idle = character.animations.find((a) => a.number === 0);
+    const frame = idle?.frames[0];
+    expect(frame?.pose).toEqual({ clip: "Fight_Idle_Loop", tick: 0 });
+    expect(frame?.group).toBe(-1);
+    expect(frame?.image).toBe(-1);
+  });
+
+  it("leaves pose undefined on the frames of a sprite character", async () => {
+    const result = await loadCharacter(
+      defBytes,
+      airBytes,
+      sffBytes,
+      cnsBytes,
+      testOptions,
+    );
+    if (!result.ok) throw new Error(result.error);
+
+    expect(result.character.model).toBe("");
+    expect(result.character.animations[0].frames[0].pose).toBeUndefined();
+  });
+
+  it("saves the unmodified animations byte for byte", async () => {
+    const character = await loadMannequin();
+    const original = mannequinFile("mannequin.air");
+
+    const saved = await saveAir(original, character.animations, testOptions);
+
+    if (!saved.ok) throw new Error(saved.error);
+    expect(Buffer.from(saved.bytes).equals(Buffer.from(original))).toBe(true);
+  });
+
+  it("saves the unmodified .def byte for byte, keeping the model key", async () => {
+    const character = await loadMannequin();
+    const original = mannequinFile("mannequin.def");
+
+    const saved = await saveDef(original, infoFieldsOf(character), testOptions);
+
+    if (!saved.ok) throw new Error(saved.error);
+    expect(Buffer.from(saved.bytes).equals(Buffer.from(original))).toBe(true);
   });
 });

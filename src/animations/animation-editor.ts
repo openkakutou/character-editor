@@ -1,7 +1,24 @@
 import { t } from "../i18n/i18n.ts";
 import { tCount } from "../i18n/plural.ts";
+import {
+  PREVIEW_LAYOUT,
+  mirrorBoxForFacing,
+  paletteSlotCount,
+} from "../model3d/model-pose.ts";
+import {
+  type ModelSource,
+  type RenderModelFrame,
+  renderModelFrame,
+} from "../model3d/model-renderer.ts";
 import { createPreviewFailure } from "../problems/preview-failure.ts";
-import { createPreviewGuard, runPreview } from "../problems/preview-guard.ts";
+import {
+  type ModelPreviewHandlers,
+  type PreviewGuard,
+  createPreviewGuard,
+  runModelPreview,
+  runPreview,
+} from "../problems/preview-guard.ts";
+import { createProblemView } from "../problems/problem-view.ts";
 import { detailOf } from "../problems/problem.ts";
 import {
   type SpriteEdit,
@@ -39,16 +56,21 @@ import {
   newAnimation,
   newClsnBox,
   newFrame,
+  newPoseFrame,
   nextAnimationNumber,
+  parseTick,
   resizeClsnBox,
   setClsnBoxBounds,
   spriteReferenceExists,
+  toPoseFrame,
+  toSpriteFrame,
 } from "./animation-logic.ts";
 import {
   advanceFrame,
   shouldAutoAdvance,
   stepFrame,
 } from "./animation-playback.ts";
+import { createModelViewControls } from "./model-view-controls.ts";
 
 /** Draws pixels onto `canvas` — same real/test-injectable split as sprite-browser.ts's own defaultDrawPixels. */
 export function defaultDrawPixels(
@@ -139,6 +161,14 @@ export interface AnimationEditorOptions {
   onEngineFailure?: (error: unknown) => void;
   /** Opens the Sprites section; offered when the character has no sprite to show. */
   onGoToSprites?: () => void;
+  /** The character's 3D model, when it loaded: its clip names in file order. Without it a 3D frame's clip is free text. */
+  model?: { clips: readonly string[] };
+  /** Why the character's 3D model is unavailable, shown as a problem above the animations. */
+  modelIssue?: string;
+  /** The loaded model's bytes and metadata: what 3D frames are drawn from. Without it a 3D frame's preview says the model is unavailable. */
+  modelSource?: ModelSource;
+  /** Draws a 3D frame; defaults to the three.js renderer, injectable because jsdom has no WebGL. */
+  renderModel?: RenderModelFrame;
 }
 
 /**
@@ -194,9 +224,27 @@ export function renderAnimationEditor(
     options.resolveSpritePixels ?? defaultResolveSpritePixels;
   const drawPixels = options.drawPixels ?? defaultDrawPixels;
   const timer = options.playbackTimer ?? defaultPlaybackTimer;
+  const renderModel = options.renderModel ?? renderModelFrame;
+  const modelSource = options.modelSource;
+  const paletteSlots = modelSource
+    ? paletteSlotCount(
+        modelSource.info.variants,
+        characterNonNull.palettes.length,
+      )
+    : 0;
 
   const container = document.createElement("div");
   container.className = "animation-editor";
+  const model = options.model;
+  if (options.modelIssue) {
+    container.append(
+      createProblemView({
+        code: "load.modelFile",
+        params: {},
+        detail: options.modelIssue,
+      }).element,
+    );
+  }
 
   const heading = document.createElement("h2");
 
@@ -417,6 +465,21 @@ export function renderAnimationEditor(
                 renderClsnPanel();
               },
               onCommit: commitFrames,
+              onVisualChange: () => {
+                commitFrames();
+                // Redraw only on a real change: a blur that changed nothing must not rebuild the panel under a click.
+                if (
+                  getOpenClsnFrame() === frame &&
+                  visualKey(frame) !== panelVisualKey
+                ) {
+                  renderClsnPanel();
+                }
+              },
+              onKindChange: () => {
+                commitFrames();
+                renderFrames();
+                renderClsnPanel();
+              },
               onToggleClsn: () => {
                 setOpenClsnFrame(getOpenClsnFrame() === frame ? null : frame);
                 renderFrames();
@@ -430,12 +493,20 @@ export function renderAnimationEditor(
       playback.refreshControlsState();
     }
 
+    /** What the box editor draws for `frame`: its pose, or its sprite. */
+    function visualKey(frame: Frame): string {
+      if (frame.pose) return `pose:${frame.pose.clip}:${frame.pose.tick}`;
+      return `sprite:${frame.group}:${frame.image}`;
+    }
+    let panelVisualKey = "";
+
     function renderClsnPanel(): void {
       const openFrame = getOpenClsnFrame();
       if (!openFrame || !frames.includes(openFrame)) {
         clsnPanel.replaceChildren();
         return;
       }
+      panelVisualKey = visualKey(openFrame);
       playback.pause();
       clsnPanel.replaceChildren(
         renderClsnEditor(openFrame, sffBytes, mergedSpriteGroups(), {
@@ -449,7 +520,8 @@ export function renderAnimationEditor(
 
     addFrameButton.addEventListener("click", () => {
       playback.pause();
-      const frame = newFrame();
+      const last = frames.at(-1);
+      const frame = last?.pose ? newPoseFrame(last.pose.clip) : newFrame();
       frames = [...frames, frame];
       commitFrames();
       renderFrames();
@@ -495,7 +567,10 @@ export function renderAnimationEditor(
       onMoveDown: () => void;
       onRemove: () => void;
       onCommit: () => void;
+      /** The frame's sprite reference or pose changed: what the box editor draws. */
+      onVisualChange: () => void;
       onToggleClsn: () => void;
+      onKindChange: () => void;
       isClsnOpen: boolean;
     },
   ): HTMLElement {
@@ -503,6 +578,95 @@ export function renderAnimationEditor(
     rowEl.className = "animation-editor__frame";
     rowEl.dataset.frameIndex = String(index);
 
+    const timeInput = document.createElement("input");
+    timeInput.type = "number";
+    timeInput.className = "field-number";
+    timeInput.step = "1";
+    timeInput.dataset.field = "time";
+    timeInput.setAttribute(
+      "aria-label",
+      t("animations.frameDurationAriaLabel", "Frame {{index}} duration", {
+        index: String(index + 1),
+      }),
+    );
+    timeInput.value = String(frame.time);
+
+    timeInput.addEventListener("blur", () => {
+      const parsed = Number.parseInt(timeInput.value, 10);
+      frame.time = Number.isInteger(parsed) ? parsed : frame.time;
+      timeInput.value = String(frame.time);
+      handlers.onCommit();
+    });
+
+    const warning = document.createElement("p");
+    warning.className = "animation-editor__sprite-warning";
+    warning.setAttribute("role", "status");
+
+    const kindFields = frame.pose
+      ? poseFields(frame.pose, index, warning, handlers.onVisualChange)
+      : spriteFields(frame, index, warning, handlers.onVisualChange);
+    const kindSwitch = model
+      ? kindSwitchField(frame, index, model, handlers.onKindChange)
+      : [];
+
+    const clsnToggle = document.createElement("wuik-button");
+    clsnToggle.setAttribute("variant", "secondary");
+    clsnToggle.dataset.action = "toggle-clsn";
+    clsnToggle.setAttribute("aria-pressed", String(handlers.isClsnOpen));
+    clsnToggle.textContent = handlers.isClsnOpen
+      ? t("animations.hideClsnBoxes", "Hide hit and hurt boxes")
+      : t("animations.editClsnBoxes", "Edit hit and hurt boxes ({{count}})", {
+          count: String(frame.clsn1.length + frame.clsn2.length),
+        });
+    clsnToggle.addEventListener("click", handlers.onToggleClsn);
+
+    const moveUp = document.createElement("wuik-button");
+    moveUp.setAttribute("variant", "secondary");
+    moveUp.dataset.action = "move-up";
+    moveUp.textContent = t("animations.moveUp", "Move up");
+    if (index === 0) moveUp.setAttribute("disabled", "");
+    moveUp.addEventListener("click", handlers.onMoveUp);
+
+    const moveDown = document.createElement("wuik-button");
+    moveDown.setAttribute("variant", "secondary");
+    moveDown.dataset.action = "move-down";
+    moveDown.textContent = t("animations.moveDown", "Move down");
+    if (index === total - 1) moveDown.setAttribute("disabled", "");
+    moveDown.addEventListener("click", handlers.onMoveDown);
+
+    const remove = document.createElement("wuik-button");
+
+    remove.setAttribute("variant", "secondary");
+    remove.dataset.action = "remove-frame";
+    remove.textContent = t("animations.remove", "Remove");
+    remove.addEventListener("click", handlers.onRemove);
+
+    rowEl.append(
+      ...kindSwitch,
+      ...kindFields,
+      wrapField(t("animations.time", "Duration (ticks)"), timeInput, {
+        label: t("animations.timeHelpLabel", "Help: duration"),
+        text: t(
+          "animations.timeHelp",
+          "1 tick = 1/60 s. Use -1 to hold the frame.",
+        ),
+      }),
+      warning,
+      clsnToggle,
+      moveUp,
+      moveDown,
+      remove,
+    );
+    return rowEl;
+  }
+
+  /** The Group and Image fields of a sprite frame; `warning` reports a sprite missing from the sheet. */
+  function spriteFields(
+    frame: Frame,
+    index: number,
+    warning: HTMLElement,
+    onCommit: () => void,
+  ): HTMLElement[] {
     const groupInput = document.createElement("input");
     groupInput.type = "number";
     groupInput.className = "field-number";
@@ -539,30 +703,13 @@ export function renderAnimationEditor(
     );
     imageInput.value = String(frame.image);
 
-    const timeInput = document.createElement("input");
-    timeInput.type = "number";
-    timeInput.className = "field-number";
-    timeInput.step = "1";
-    timeInput.dataset.field = "time";
-    timeInput.setAttribute(
-      "aria-label",
-      t("animations.frameDurationAriaLabel", "Frame {{index}} duration", {
-        index: String(index + 1),
-      }),
-    );
-    timeInput.value = String(frame.time);
-
-    const warning = document.createElement("p");
-    warning.className = "animation-editor__sprite-warning";
-    warning.setAttribute("role", "status");
-
     function commitSpriteRef(): void {
       const group = Number.parseInt(groupInput.value, 10);
       const image = Number.parseInt(imageInput.value, 10);
       frame.group = Number.isInteger(group) ? group : frame.group;
       frame.image = Number.isInteger(image) ? image : frame.image;
       refreshWarning();
-      handlers.onCommit();
+      onCommit();
     }
 
     function refreshWarning(): void {
@@ -583,63 +730,156 @@ export function renderAnimationEditor(
 
     groupInput.addEventListener("blur", commitSpriteRef);
     imageInput.addEventListener("blur", commitSpriteRef);
-    timeInput.addEventListener("blur", () => {
-      const parsed = Number.parseInt(timeInput.value, 10);
-      frame.time = Number.isInteger(parsed) ? parsed : frame.time;
-      timeInput.value = String(frame.time);
-      handlers.onCommit();
-    });
     refreshWarning();
-
-    const clsnToggle = document.createElement("wuik-button");
-    clsnToggle.setAttribute("variant", "secondary");
-    clsnToggle.dataset.action = "toggle-clsn";
-    clsnToggle.setAttribute("aria-pressed", String(handlers.isClsnOpen));
-    clsnToggle.textContent = handlers.isClsnOpen
-      ? t("animations.hideClsnBoxes", "Hide hit and hurt boxes")
-      : t("animations.editClsnBoxes", "Edit hit and hurt boxes ({{count}})", {
-          count: String(frame.clsn1.length + frame.clsn2.length),
-        });
-    clsnToggle.addEventListener("click", handlers.onToggleClsn);
-
-    const moveUp = document.createElement("wuik-button");
-    moveUp.setAttribute("variant", "secondary");
-    moveUp.dataset.action = "move-up";
-    moveUp.textContent = t("animations.moveUp", "Move up");
-    if (index === 0) moveUp.setAttribute("disabled", "");
-    moveUp.addEventListener("click", handlers.onMoveUp);
-
-    const moveDown = document.createElement("wuik-button");
-    moveDown.setAttribute("variant", "secondary");
-    moveDown.dataset.action = "move-down";
-    moveDown.textContent = t("animations.moveDown", "Move down");
-    if (index === total - 1) moveDown.setAttribute("disabled", "");
-    moveDown.addEventListener("click", handlers.onMoveDown);
-
-    const remove = document.createElement("wuik-button");
-
-    remove.setAttribute("variant", "secondary");
-    remove.dataset.action = "remove-frame";
-    remove.textContent = t("animations.remove", "Remove");
-    remove.addEventListener("click", handlers.onRemove);
-
-    rowEl.append(
+    return [
       wrapField(t("animations.group", "Group"), groupInput),
       wrapField(t("animations.image", "Image"), imageInput),
-      wrapField(t("animations.time", "Duration (ticks)"), timeInput, {
-        label: t("animations.timeHelpLabel", "Help: duration"),
+    ];
+  }
+
+  /** The Clip and Tick fields of a 3D frame; `warning` reports a clip the model lacks, or an unavailable model. */
+  function poseFields(
+    pose: { clip: string; tick: number },
+    index: number,
+    warning: HTMLElement,
+    onCommit: () => void,
+  ): HTMLElement[] {
+    const clipLabel = t(
+      "animations.frameClipAriaLabel",
+      "Frame {{index}} clip",
+      {
+        index: String(index + 1),
+      },
+    );
+    let clipControl: HTMLInputElement | HTMLSelectElement;
+    if (model) {
+      const select = document.createElement("select");
+      select.className = "field-select animation-editor__clip";
+      // A clip the model lacks stays selectable so it is never rewritten silently.
+      const names = model.clips.includes(pose.clip)
+        ? model.clips
+        : [pose.clip, ...model.clips];
+      for (const name of names) {
+        const option = document.createElement("option");
+        option.value = name;
+        option.textContent = name;
+        select.append(option);
+      }
+      select.value = pose.clip;
+      select.addEventListener("change", () => {
+        pose.clip = select.value;
+        refreshWarning();
+        onCommit();
+      });
+      clipControl = select;
+    } else {
+      const input = document.createElement("input");
+      input.type = "text";
+      input.value = pose.clip;
+      input.addEventListener("blur", () => {
+        pose.clip = input.value;
+        onCommit();
+      });
+      clipControl = input;
+    }
+    clipControl.dataset.field = "clip";
+    clipControl.setAttribute("aria-label", clipLabel);
+
+    const tickInput = document.createElement("input");
+    tickInput.type = "number";
+    tickInput.className = "field-number";
+    tickInput.min = "0";
+    tickInput.step = "1";
+    tickInput.dataset.field = "tick";
+    tickInput.setAttribute(
+      "aria-label",
+      t("animations.frameTickAriaLabel", "Frame {{index}} tick", {
+        index: String(index + 1),
+      }),
+    );
+    tickInput.value = String(pose.tick);
+    tickInput.addEventListener("blur", () => {
+      pose.tick = parseTick(tickInput.value, pose.tick);
+      tickInput.value = String(pose.tick);
+      onCommit();
+    });
+
+    function refreshWarning(): void {
+      let message = "";
+      if (!model) {
+        message = t(
+          "animations.modelUnavailable",
+          "The 3D model is unavailable, so the clip cannot be checked.",
+        );
+      } else if (!model.clips.includes(pose.clip)) {
+        message = t(
+          "animations.clipMissingInModel",
+          "Clip {{clip}} does not exist in the model",
+          { clip: pose.clip },
+        );
+      }
+      warning.hidden = message === "";
+      warning.textContent = message;
+    }
+    refreshWarning();
+
+    return [
+      wrapField(t("animations.clip", "Clip"), clipControl),
+      wrapField(t("animations.tick", "Tick"), tickInput, {
+        label: t("animations.tickHelpLabel", "Help: tick"),
         text: t(
-          "animations.timeHelp",
-          "1 tick = 1/60 s. Use -1 to hold the frame.",
+          "animations.tickHelp",
+          "Position in the clip. 1 tick = 1/60 s.",
         ),
       }),
-      warning,
-      clsnToggle,
-      moveUp,
-      moveDown,
-      remove,
+    ];
+  }
+
+  /** The "Sprite / 3D pose" switch of a frame, offered when the character has a model. */
+  function kindSwitchField(
+    frame: Frame,
+    index: number,
+    modelInfo: { clips: readonly string[] },
+    onKindChange: () => void,
+  ): HTMLElement[] {
+    const select = document.createElement("select");
+    select.className = "field-select animation-editor__kind";
+    select.dataset.field = "kind";
+    select.setAttribute(
+      "aria-label",
+      t("animations.frameKindAriaLabel", "Frame {{index}} type", {
+        index: String(index + 1),
+      }),
     );
-    return rowEl;
+    const kinds = [
+      ["sprite", t("animations.kindSprite", "Sprite")],
+      ["pose", t("animations.kindPose", "3D pose")],
+    ];
+    for (const [value, text] of kinds) {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = text;
+      // A model without a named clip has nothing a 3D frame could play.
+      if (value === "pose" && modelInfo.clips.length === 0 && !frame.pose) {
+        option.disabled = true;
+      }
+      select.append(option);
+    }
+    select.value = frame.pose ? "pose" : "sprite";
+    select.addEventListener("change", () => {
+      if (select.value === "pose") {
+        const firstClip = modelInfo.clips[0];
+        if (firstClip === undefined) {
+          select.value = "sprite";
+          return;
+        }
+        toPoseFrame(frame, firstClip);
+      } else {
+        toSpriteFrame(frame);
+      }
+      onKindChange();
+    });
+    return [wrapField(t("animations.kind", "Frame type"), select)];
   }
 
   /**
@@ -676,6 +916,32 @@ export function renderAnimationEditor(
     boxesLayer.className = "animation-editor__boxes-layer";
     overlayWrapper.append(canvas, boxesLayer);
     viewport.appendChild(overlayWrapper);
+
+    // A 3D frame's canvas is larger than the model: the character axis, where
+    // the Clsn boxes are measured from, sits inside it, so the boxes layer
+    // moves there. A sprite frame keeps its canvas corner as the origin.
+    const pose = frame.pose;
+    if (pose) {
+      canvas.width = PREVIEW_LAYOUT.width;
+      canvas.height = PREVIEW_LAYOUT.height;
+      boxesLayer.classList.add("animation-editor__boxes-layer--model");
+      boxesLayer.style.left = `${PREVIEW_LAYOUT.axisX}px`;
+      boxesLayer.style.top = `${PREVIEW_LAYOUT.axisY}px`;
+    }
+    const viewControls =
+      pose && modelSource
+        ? createModelViewControls(paletteSlots, () => {
+            renderBoxes();
+            requestPreview();
+          })
+        : null;
+    const facingNote = document.createElement("p");
+    facingNote.className = "animation-editor__facing-note";
+    facingNote.hidden = true;
+    facingNote.textContent = t(
+      "animations.facingNote",
+      "Boxes are mirrored for display. Switch to facing right to edit them.",
+    );
 
     const status = document.createElement("p");
     status.className = "animation-editor__clsn-status";
@@ -728,8 +994,18 @@ export function renderAnimationEditor(
       rebuildingBoxes = true;
       boxesLayer.replaceChildren();
       boxList.replaceChildren();
-      frame.clsn1.forEach((box, i) => renderBox(box, "clsn1", i));
-      frame.clsn2.forEach((box, i) => renderBox(box, "clsn2", i));
+      // Facing left shows the boxes mirrored: read only, so an edit can never write a mirrored value.
+      const mirrored = viewControls?.facing === -1;
+      facingNote.hidden = !mirrored;
+      addClsn1.toggleAttribute("disabled", mirrored);
+      addClsn2.toggleAttribute("disabled", mirrored);
+      if (mirrored) {
+        frame.clsn1.forEach((box, i) => renderMirroredBox(box, "clsn1", i));
+        frame.clsn2.forEach((box, i) => renderMirroredBox(box, "clsn2", i));
+      } else {
+        frame.clsn1.forEach((box, i) => renderBox(box, "clsn1", i));
+        frame.clsn2.forEach((box, i) => renderBox(box, "clsn2", i));
+      }
       canvas.setAttribute(
         "aria-label",
         tCount(
@@ -826,6 +1102,21 @@ export function renderAnimationEditor(
           },
         ),
       );
+    }
+
+    function renderMirroredBox(
+      box: ClsnBox,
+      kind: "clsn1" | "clsn2",
+      index: number,
+    ): void {
+      const el = document.createElement("div");
+      el.className = `animation-editor__box animation-editor__box--${kind} animation-editor__box--mirrored`;
+      el.tabIndex = -1;
+      el.dataset.kind = kind;
+      el.dataset.boxIndex = String(index);
+      el.setAttribute("role", "group");
+      applyBoxRect(el, mirrorBoxForFacing(box, -1), kind, index);
+      boxesLayer.appendChild(el);
     }
 
     function renderBox(
@@ -1205,7 +1496,40 @@ export function renderAnimationEditor(
     });
 
     const previewGuard = createPreviewGuard();
-    const failure = createPreviewFailure(() => requestFramePreview());
+    const failure = createPreviewFailure(() => requestPreview());
+
+    function requestPreview(): void {
+      if (pose) {
+        requestModelPreview(pose);
+        return;
+      }
+      requestFramePreview();
+    }
+
+    function requestModelPreview(poseToDraw: {
+      clip: string;
+      tick: number;
+    }): void {
+      if (!viewControls) {
+        status.textContent = modelPreviewUnavailable();
+        return;
+      }
+      requestModelDraw(previewGuard, canvas, poseToDraw, viewControls, {
+        onLoading() {
+          failure.hide();
+          status.textContent = t("animations.loading", "Loading…");
+        },
+        onDrawn() {
+          canvas.hidden = false;
+          status.textContent = "";
+          resetViewportToFit(viewport);
+        },
+        onFailure(detail) {
+          status.textContent = "";
+          failure.show(detail, false);
+        },
+      });
+    }
 
     function requestFramePreview(): void {
       if (!sffBytesForPreview) return;
@@ -1245,7 +1569,9 @@ export function renderAnimationEditor(
 
     renderBoxes();
 
-    if (spriteReferenceExists(spriteGroups, frame.group, frame.image)) {
+    if (pose) {
+      requestPreview();
+    } else if (spriteReferenceExists(spriteGroups, frame.group, frame.image)) {
       if (sffBytesForPreview) {
         const pendingEdit = spriteEditFor(spriteEdits, {
           group: frame.group,
@@ -1272,8 +1598,10 @@ export function renderAnimationEditor(
       );
     }
 
+    wrapper.append(viewport);
+    if (viewControls) wrapper.append(viewControls.element);
     wrapper.append(
-      viewport,
+      facingNote,
       status,
       live,
       failure.element,
@@ -1310,6 +1638,14 @@ export function renderAnimationEditor(
     const playbackGuard = createPreviewGuard();
     let drawnOnce = false;
     let lastFrameIndex = 0;
+    let hasShownFrame = false;
+    const viewControls = modelSource
+      ? createModelViewControls(paletteSlots, () => {
+          // A new facing or palette redraws the frame on screen when it is a 3D one.
+          if (!hasShownFrame) return;
+          if (getFrames()[lastFrameIndex]?.pose) showFrame(lastFrameIndex);
+        })
+      : null;
     const failure = createPreviewFailure(() => showFrame(lastFrameIndex));
     // The earlier good frame stays on screen, dimmed, and is called outdated.
     function showPlaybackFailure(detail: string): void {
@@ -1360,13 +1696,43 @@ export function renderAnimationEditor(
       );
     }
 
+    function showPoseFrame(pose: { clip: string; tick: number }): void {
+      if (!viewControls) {
+        status.textContent = modelPreviewUnavailable();
+        return;
+      }
+      requestModelDraw(playbackGuard, canvas, pose, viewControls, {
+        onLoading() {
+          failure.hide();
+          status.textContent = t("animations.loading", "Loading…");
+        },
+        onDrawn() {
+          canvas.hidden = false;
+          canvas.classList.remove("is-outdated");
+          drawnOnce = true;
+          status.textContent = "";
+          resetViewportToFit(viewport);
+        },
+        onFailure(detail) {
+          showPlaybackFailure(detail);
+        },
+      });
+    }
+
     function showFrame(index: number): void {
       lastFrameIndex = index;
+      hasShownFrame = true;
+      // Whatever was still being drawn for an earlier frame must not land on this one.
+      playbackGuard.begin();
       updateCanvasLabel();
       const frames = getFrames();
       const frame = frames[index];
       canvas.hidden = true;
       if (!frame) return;
+      if (frame.pose) {
+        showPoseFrame(frame.pose);
+        return;
+      }
       if (
         !sffBytes ||
         !spriteReferenceExists(mergedSpriteGroups(), frame.group, frame.image)
@@ -1488,15 +1854,19 @@ export function renderAnimationEditor(
       }
       if (currentIndex >= frames.length) currentIndex = 0;
       updateCanvasLabel();
+      // Only a 3D frame can face left, so the choice is offered when the action has one.
+      viewControls?.setFacingAvailable(
+        frames.some((f) => f.pose !== undefined),
+      );
     }
 
     playButton.addEventListener("click", play);
     pauseButton.addEventListener("click", pause);
     stepButton.addEventListener("click", step);
 
+    element.append(document.createElement("h4"), viewport);
+    if (viewControls) element.append(viewControls.element);
     element.append(
-      document.createElement("h4"),
-      viewport,
       status,
       failure.element,
       playButton,
@@ -1553,7 +1923,7 @@ export function renderAnimationEditor(
 
   function wrapField(
     labelText: string,
-    input: HTMLInputElement,
+    input: HTMLInputElement | HTMLSelectElement,
     help?: { label: string; text: string },
   ): HTMLElement {
     const label = document.createElement("label");
@@ -1565,6 +1935,36 @@ export function renderAnimationEditor(
     field.className = "animation-editor__field";
     field.append(label, createHelpHint(help.label, help.text));
     return field;
+  }
+
+  /** Draws a 3D frame into `canvas`; the caller checked that a model is loaded. */
+  function requestModelDraw(
+    guard: PreviewGuard,
+    canvas: HTMLCanvasElement,
+    pose: { clip: string; tick: number },
+    view: { facing: 1 | -1; paletteSlot: number },
+    handlers: ModelPreviewHandlers,
+  ): void {
+    if (!modelSource) return;
+    const model = modelSource;
+    const request = {
+      clip: pose.clip,
+      tick: pose.tick,
+      facing: view.facing,
+      paletteSlot: view.paletteSlot,
+    };
+    void runModelPreview(
+      guard,
+      (isCurrent) => renderModel(canvas, model, request, isCurrent),
+      handlers,
+    );
+  }
+
+  function modelPreviewUnavailable(): string {
+    return t(
+      "animations.modelPreviewUnavailable",
+      "The 3D model is unavailable, so this frame cannot be drawn.",
+    );
   }
 
   function emptyState(text: string): HTMLElement {

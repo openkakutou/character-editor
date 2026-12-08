@@ -40,6 +40,11 @@
         "title": "Couldn't load the sound file",
         "cause": "The .snd file may be damaged.",
         "action": "Fix the file, then load the character folder again."
+      },
+      "modelFile": {
+        "title": "Couldn't load the 3D model",
+        "cause": "The .glb file may be missing or damaged.",
+        "action": "Fix the file, then load the character folder again. Clips are free text until then."
       }
     },
     "format": {
@@ -283,6 +288,18 @@
     "frameSpriteGroupAriaLabel": "Frame {{index}} sprite group",
     "frameSpriteImageAriaLabel": "Frame {{index}} sprite image",
     "frameDurationAriaLabel": "Frame {{index}} duration",
+    "clip": "Clip",
+    "tick": "Tick",
+    "tickHelpLabel": "Help: tick",
+    "tickHelp": "Position in the clip. 1 tick = 1/60 s.",
+    "kind": "Frame type",
+    "kindSprite": "Sprite",
+    "kindPose": "3D pose",
+    "frameClipAriaLabel": "Frame {{index}} clip",
+    "frameTickAriaLabel": "Frame {{index}} tick",
+    "frameKindAriaLabel": "Frame {{index}} type",
+    "clipMissingInModel": "Clip {{clip}} does not exist in the model",
+    "modelUnavailable": "The 3D model is unavailable, so the clip cannot be checked.",
     "spriteMissingInSheet": "Sprite {{group}}, {{image}} does not exist in the loaded sprite sheet.",
     "hideClsnBoxes": "Hide hit and hurt boxes",
     "editClsnBoxes": "Edit hit and hurt boxes ({{count}})",
@@ -340,7 +357,13 @@
     "clsnCanvasLabel_other": "Hit and hurt box editor, {{count}} boxes",
     "playbackCanvasLabel": "Playback preview, frame {{index}} of {{total}}",
     "noSprites": "This character has no sprites yet, so frames cannot show an image.",
-    "goToSprites": "Go to Sprites"
+    "goToSprites": "Go to Sprites",
+    "previewFacing": "Facing",
+    "facingRight": "Right",
+    "facingLeft": "Left",
+    "previewPalette": "Palette",
+    "facingNote": "Boxes are mirrored for display. Switch to facing right to edit them.",
+    "modelPreviewUnavailable": "The 3D model is unavailable, so this frame cannot be drawn."
   },
   "commands": {
     "removed": "Command removed: {{name}}",

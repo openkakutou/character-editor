@@ -42,6 +42,31 @@ export function newFrame(): Frame {
   };
 }
 
+/** A newly added 3D frame: the given clip from its start, no sprite. */
+export function newPoseFrame(clip: string): Frame {
+  return { ...newFrame(), group: -1, image: -1, pose: { clip, tick: 0 } };
+}
+
+/** Turns `frame` into a 3D frame in place; its duration and boxes are kept. */
+export function toPoseFrame(frame: Frame, clip: string): void {
+  frame.group = -1;
+  frame.image = -1;
+  frame.pose = { clip, tick: 0 };
+}
+
+/** Turns `frame` back into a sprite frame in place (sprite 0, 0); its duration and boxes are kept. */
+export function toSpriteFrame(frame: Frame): void {
+  frame.group = 0;
+  frame.image = 0;
+  frame.pose = undefined;
+}
+
+/** A tick typed by the user: a whole number from 0, else `previous`. */
+export function parseTick(text: string, previous: number): number {
+  if (!/^\d+$/.test(text.trim())) return previous;
+  return Number.parseInt(text, 10);
+}
+
 /** A newly added Clsn box, a modest default size positioned at the sprite's origin. */
 export function newClsnBox(): ClsnBox {
   return { left: 0, top: 0, right: 20, bottom: 20 };

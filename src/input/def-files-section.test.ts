@@ -13,6 +13,7 @@ cns = kfm.cns
 sprite = kfm.sff
 anim = kfm.air
 sound = kfm.snd
+model = kfm.glb
 st1 = kfm_extra1.st
 pal1 = kfm1.act
 `;
@@ -23,6 +24,7 @@ pal1 = kfm1.act
       constantsFile: "kfm.cns",
       commandFile: "kfm.cmd",
       soundFile: "kfm.snd",
+      modelFile: "kfm.glb",
     });
   });
 
@@ -31,6 +33,7 @@ pal1 = kfm1.act
 SPRITE = Kfm.SFF
 Anim = kfm.AIR
 CNS = kfm.CNS
+Model = Kfm.GLB ; the 3D model
 `;
 
     expect(parseDefFileReferences(src)).toEqual({
@@ -39,6 +42,7 @@ CNS = kfm.CNS
       constantsFile: "kfm.CNS",
       commandFile: "",
       soundFile: "",
+      modelFile: "Kfm.GLB",
     });
   });
 
@@ -55,6 +59,7 @@ cns = kfm.cns
       constantsFile: "kfm.cns",
       commandFile: "",
       soundFile: "",
+      modelFile: "",
     });
   });
 
@@ -69,6 +74,7 @@ name = "No Files Section"
       constantsFile: "",
       commandFile: "",
       soundFile: "",
+      modelFile: "",
     });
   });
 
@@ -81,5 +87,47 @@ sprite = kfm.sff
 `;
 
     expect(parseDefFileReferences(src).spriteFile).toBe("kfm.sff");
+  });
+
+  it("keeps the first value of a key repeated in the [Files] section, like the character parser", () => {
+    const src = `[Files]
+sprite = first.sff
+anim = first.air
+model = first.glb
+sprite = second.sff
+anim = second.air
+model = second.glb
+`;
+
+    const references = parseDefFileReferences(src);
+    expect(references.spriteFile).toBe("first.sff");
+    expect(references.animationFile).toBe("first.air");
+    expect(references.modelFile).toBe("first.glb");
+  });
+  it("reads only the first [Files] section, like the character parser", () => {
+    const src = `[Files]
+sprite = kfm.sff
+[Files]
+cmd = missing.cmd
+model = hero.glb
+`;
+
+    const references = parseDefFileReferences(src);
+    expect(references.spriteFile).toBe("kfm.sff");
+    expect(references.commandFile).toBe("");
+    expect(references.modelFile).toBe("");
+  });
+
+  it("removes a pair of double quotes around a file name, like the character parser", () => {
+    const src = `[Files]
+sprite = "kfm.sff"   ; quoted
+model = "hero
+anim = "
+`;
+
+    const references = parseDefFileReferences(src);
+    expect(references.spriteFile).toBe("kfm.sff");
+    expect(references.modelFile).toBe('"hero');
+    expect(references.animationFile).toBe('"');
   });
 });

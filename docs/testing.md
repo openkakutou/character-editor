@@ -379,3 +379,7 @@ org-wide rationale in roadmap's
 ```sh
 npm run test:visual
 ```
+
+## 3D preview: a real-browser end-to-end check (backlog item 027)
+
+The 3D model is drawn with three.js and WebGL, which jsdom does not have, so the Vitest suite tests the preview math and the editor wiring with a fake renderer. `tests/e2e/model-preview.e2e.spec.ts` (Playwright project `e2e`, run with `npx playwright test --project=e2e`, also run by `npm run test:visual` in CI) loads the vendored mannequin fixture (`src/model3d/testdata/mannequin/`) through the folder input and checks the real drawing: palette 1 is orange and palette 2 blue, facing left matches the mirrored silhouette of facing right, two ticks of a clip give different poses, and a tick past the clip's end holds its last pose.

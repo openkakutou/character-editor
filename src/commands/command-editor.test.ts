@@ -13,6 +13,7 @@ function fixtureCharacter(
     spriteFile: "kfm.sff",
     animationFile: "kfm.air",
     soundFile: "kfm.snd",
+    model: "",
     commandFile: "kfm.cmd",
     constantsFile: "kfm.cns",
     stateFiles: [],

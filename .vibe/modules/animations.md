@@ -5,3 +5,5 @@
 **Depends on:** `modules/wasm.md` (`resolveSpritePixels`, `CharacterData`/`Animation`/`Frame`/`ClsnBox`), `modules/sprites.md` (`mergeSpriteGroups`/`spriteEditFor`/`SpriteEdit`, so a frame's sprite reference is checked against the sprite browser's own pending edits, not just WASM-parsed metadata), `modules/i18n.md`, `@openkakutou/web-ui-kit` (`<wuik-viewport>`, `<wuik-button>`)
 
 The Clsn editor and playback previews use the shared request token and failure placeholder; a rejected request is reported as an engine failure.
+
+3D frames (item 027): a frame with a `pose` shows a Clip choice (the model's clips; a clip missing from the model is kept and warned, free text without a usable model) and a Tick instead of Group/Image; with a model, a Sprite / 3D pose switch per frame, and Add frame after a 3D frame adds one. Both previews draw 3D frames through the `renderModel` option (`modules/model3d.md`) with Facing (left = half turn, boxes mirrored read-only) and Palette controls (`model-view-controls.ts`); editing a frame's clip, tick, group or image redraws its open box editor.

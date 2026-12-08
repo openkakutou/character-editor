@@ -31,6 +31,7 @@ function character(sounds: CharacterData["sounds"]): CharacterData {
     spriteFile: "",
     animationFile: "",
     soundFile: "",
+    model: "",
     commandFile: "",
     constantsFile: "",
     stateFiles: [],

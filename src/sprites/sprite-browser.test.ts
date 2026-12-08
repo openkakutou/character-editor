@@ -13,6 +13,7 @@ function characterWithSprites(animations: Animation[] = []): CharacterData {
     spriteFile: "",
     animationFile: "",
     soundFile: "",
+    model: "",
     commandFile: "",
     constantsFile: "",
     stateFiles: [],

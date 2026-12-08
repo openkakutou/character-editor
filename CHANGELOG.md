@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- 3D characters open in the editor, and their actions can be previewed and edited. A 3D frame shows the character's model in the pose it names, in the hit and hurt box editor and in playback, next to the sprite frames of the same action. Its clip is picked from the model's animations, and its position in the clip is set in ticks; both are saved. A frame can be switched between a sprite and a 3D pose. The preview can turn the model to face left, a half turn rather than a mirror image, and can show each of the model's palettes. A missing or unreadable model is reported, and the rest of the character still opens.
+
 ## [0.18.0] - 2026-11-06
 
 ### Added

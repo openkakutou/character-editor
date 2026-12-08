@@ -11,6 +11,7 @@ function minimalCharacter(): CharacterData {
     spriteFile: "",
     animationFile: "",
     soundFile: "",
+    model: "",
     commandFile: "",
     constantsFile: "",
     stateFiles: [],

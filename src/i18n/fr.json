@@ -40,6 +40,11 @@
         "title": "Impossible de charger le fichier son",
         "cause": "Le fichier .snd est peut-être endommagé.",
         "action": "Corrigez le fichier puis rechargez le dossier du personnage."
+      },
+      "modelFile": {
+        "title": "Impossible de charger le modèle 3D",
+        "cause": "Le fichier .glb est peut-être absent ou endommagé.",
+        "action": "Corrigez le fichier puis rechargez le dossier du personnage. Les clips sont en saisie libre en attendant."
       }
     },
     "format": {
@@ -283,6 +288,18 @@
     "frameSpriteGroupAriaLabel": "Groupe de sprite de l'image {{index}}",
     "frameSpriteImageAriaLabel": "Image de sprite de l'image {{index}}",
     "frameDurationAriaLabel": "Durée de l'image {{index}}",
+    "clip": "Clip",
+    "tick": "Tick",
+    "tickHelpLabel": "Aide : tick",
+    "tickHelp": "Position dans le clip. 1 tick = 1/60 s.",
+    "kind": "Type d'image",
+    "kindSprite": "Sprite",
+    "kindPose": "Pose 3D",
+    "frameClipAriaLabel": "Clip de l'image {{index}}",
+    "frameTickAriaLabel": "Tick de l'image {{index}}",
+    "frameKindAriaLabel": "Type de l'image {{index}}",
+    "clipMissingInModel": "Le clip {{clip}} n'existe pas dans le modèle",
+    "modelUnavailable": "Le modèle 3D est indisponible : le clip ne peut pas être vérifié.",
     "spriteMissingInSheet": "Le sprite {{group}}, {{image}} n'existe pas dans la feuille de sprites chargée.",
     "hideClsnBoxes": "Masquer les zones d'attaque et vulnérables",
     "editClsnBoxes": "Modifier les zones d'attaque et vulnérables ({{count}})",
@@ -340,7 +357,13 @@
     "clsnCanvasLabel_other": "Éditeur de zones, {{count}} zones",
     "playbackCanvasLabel": "Aperçu de l'animation, image {{index}} sur {{total}}",
     "noSprites": "Ce personnage n'a pas encore de sprite : les images ne peuvent rien afficher.",
-    "goToSprites": "Aller aux sprites"
+    "goToSprites": "Aller aux sprites",
+    "previewFacing": "Orientation",
+    "facingRight": "Vers la droite",
+    "facingLeft": "Vers la gauche",
+    "previewPalette": "Palette",
+    "facingNote": "Les zones sont affichées en miroir. Repassez à l'orientation vers la droite pour les modifier.",
+    "modelPreviewUnavailable": "Le modèle 3D est indisponible : cette image ne peut pas être dessinée."
   },
   "commands": {
     "removed": "Commande supprimée : {{name}}",

@@ -1,0 +1,16 @@
+; 3D character fixture (docs/3d-character-extension.md): a Quaternius mannequin with OpenKakutou moves, CC0 1.0
+[Info]
+name = "Mannequin"
+displayname = "Mannequin"
+author = "Quaternius (base model and clips), OpenKakutou (added clips, actions, states)"
+versiondate = 12,07,2026
+mugenversion = 1.1
+pal.defaults = 1, 2
+
+[Files]
+cmd = mannequin.cmd
+cns = mannequin.cns
+st = mannequin.cns
+stcommon = common1.cns   ; the engine's own common states, not shipped here
+anim = mannequin.air
+model = mannequin.glb    ; glTF binary, never opened by character; pal1 and pal2 are its material variants
