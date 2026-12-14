@@ -103,7 +103,7 @@ A `.air` `[Begin Action N]` block (`Animation`), its ordered Frames, and each Fr
 | Frame | flip | Flip (`""` \| `"H"` \| `"V"` \| `"HV"`) | Mirroring axis |
 | Frame | blend | BlendMode (string) | Blend mode token, e.g. `"A"` for additive |
 | Frame | clsn1, clsn2 | ClsnBox[] | Hit boxes / hurt boxes, editable in `animations`' Clsn editor |
-| ClsnBox | left, top, right, bottom | number | Axis-aligned box in the sprite's own pixel coordinates, always integers once committed by `animations` (see `.vibe/decisions/007`) |
+| ClsnBox | left, top, right, bottom | number | Axis-aligned box in the sprite's own pixel coordinates, always integers once committed by `animations` (see `.vibe/decisions/007`); the two corners are kept in file order, which may be bottom-first or right-first (item 029) |
 
 Defined in: `src/wasm/types.ts`
 

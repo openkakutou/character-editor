@@ -1244,3 +1244,164 @@ describe("renderAnimationEditor — character without sprites (flow 001 leftover
     expect(root.querySelector(".animation-editor__no-sprites")).not.toBeNull();
   });
 });
+
+describe("renderAnimationEditor — Clsn boxes written in any corner order", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  function mountWithClsn2(box: {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+  }) {
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    const onChange = vi.fn();
+    renderAnimationEditor(
+      root,
+      fixtureCharacter({
+        animations: [
+          { number: 0, frames: [frame({ clsn2: [box] })], loopStart: 0 },
+        ],
+      }),
+      null,
+      [],
+      { onChange },
+    );
+    toggleAnimation(root, 0);
+    openClsnEditor(root, 0);
+    return { root, onChange };
+  }
+
+  const bottomFirst = { left: -16, top: 0, right: 16, bottom: -165 };
+
+  function boxEl(root: HTMLElement): HTMLElement {
+    return need(
+      root.querySelector<HTMLElement>(
+        '.animation-editor__box[data-kind="clsn2"][data-box-index="0"]',
+      ),
+      "box",
+    );
+  }
+
+  function fieldsEl(root: HTMLElement): HTMLElement {
+    return need(
+      root.querySelector<HTMLElement>(
+        '.animation-editor__box-fields[data-kind="clsn2"][data-box-index="0"]',
+      ),
+      "box fields",
+    );
+  }
+
+  function keydown(el: Element, k: string): void {
+    el.dispatchEvent(
+      new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }),
+    );
+  }
+
+  function lastBox(onChange: ReturnType<typeof vi.fn>) {
+    return onChange.mock.calls.at(-1)?.[0].animations[0].frames[0].clsn2[0];
+  }
+
+  it("draws a bottom-first box over the area it covers", () => {
+    const { root } = mountWithClsn2(bottomFirst);
+    const el = boxEl(root);
+    expect(el.style.top).toBe("-165px");
+    expect(el.style.left).toBe("-16px");
+    expect(el.style.width).toBe("32px");
+    expect(el.style.height).toBe("165px");
+  });
+
+  it("draws a right-first box over the area it covers", () => {
+    const { root } = mountWithClsn2({
+      left: 16,
+      top: -165,
+      right: -16,
+      bottom: 0,
+    });
+    const el = boxEl(root);
+    expect(el.style.left).toBe("-16px");
+    expect(el.style.width).toBe("32px");
+  });
+
+  it("shows the covered area in the numeric fields of a bottom-first box", () => {
+    const { root } = mountWithClsn2(bottomFirst);
+    expect(field(fieldsEl(root), "y").value).toBe("-165");
+    expect(field(fieldsEl(root), "height").value).toBe("165");
+  });
+
+  it("keeps the bottom-first order when moving a box with the keyboard", () => {
+    const { root, onChange } = mountWithClsn2(bottomFirst);
+    keydown(boxEl(root), "ArrowDown");
+    expect(lastBox(onChange)).toEqual({
+      left: -16,
+      top: 1,
+      right: 16,
+      bottom: -164,
+    });
+  });
+
+  it("widens a bottom-first box by one pixel and keeps its order when resizing with the keyboard", () => {
+    const { root, onChange } = mountWithClsn2(bottomFirst);
+    keydown(boxEl(root), "r");
+    keydown(boxEl(root), "ArrowRight");
+    expect(lastBox(onChange)).toEqual({
+      left: -16,
+      top: 0,
+      right: 17,
+      bottom: -165,
+    });
+  });
+
+  it("keeps the bottom-first order when moving a box with the pointer", () => {
+    const { root, onChange } = mountWithClsn2(bottomFirst);
+    boxEl(root).dispatchEvent(
+      new MouseEvent("pointerdown", { clientX: 100, clientY: 100 }),
+    );
+    window.dispatchEvent(
+      new MouseEvent("pointermove", { clientX: 105, clientY: 97 }),
+    );
+    window.dispatchEvent(
+      new MouseEvent("pointerup", { clientX: 105, clientY: 97 }),
+    );
+    expect(lastBox(onChange)).toEqual({
+      left: -11,
+      top: -3,
+      right: 21,
+      bottom: -168,
+    });
+  });
+
+  it("keeps the bottom-first order when resizing a box with a corner handle", () => {
+    const { root, onChange } = mountWithClsn2(bottomFirst);
+    const handle = need(
+      boxEl(root).querySelector<HTMLElement>(
+        ".animation-editor__box-handle--se",
+      ),
+      "se resize handle",
+    );
+    handle.dispatchEvent(
+      new MouseEvent("pointerdown", { clientX: 0, clientY: 0 }),
+    );
+    window.dispatchEvent(
+      new MouseEvent("pointermove", { clientX: 6, clientY: 6 }),
+    );
+    window.dispatchEvent(
+      new MouseEvent("pointerup", { clientX: 6, clientY: 6 }),
+    );
+    expect(lastBox(onChange)).toEqual({
+      left: -16,
+      top: 6,
+      right: 22,
+      bottom: -165,
+    });
+  });
+
+  it("leaves the stored box unchanged when its fields are blurred without an edit", () => {
+    const { root, onChange } = mountWithClsn2(bottomFirst);
+    field(fieldsEl(root), "x").dispatchEvent(new Event("blur"));
+    expect(lastBox(onChange)).toEqual(bottomFirst);
+  });
+});

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Hit and hurt boxes written with their corners in any order, such as from the feet up, are now drawn over the area they cover, as Ikemen GO reads them, instead of collapsing to a thin line that could not be grabbed. They can be moved and resized like any other box, an edited box keeps the corner order its file used, and a box left untouched is saved exactly as it was written.
+
 ## [0.19.0] - 2026-12-08
 
 ### Added

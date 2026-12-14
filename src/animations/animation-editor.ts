@@ -58,8 +58,10 @@ import {
   newFrame,
   newPoseFrame,
   nextAnimationNumber,
+  normalizeClsnBox,
   parseTick,
   resizeClsnBox,
+  restoreClsnBoxOrder,
   setClsnBoxBounds,
   spriteReferenceExists,
   toPoseFrame,
@@ -1076,10 +1078,11 @@ export function renderAnimationEditor(
     /** Applies `box`'s geometry (and its describing aria-label) to `el` — the single place both the initial render and a live drag update this, so the two can never drift apart. */
     function applyBoxRect(
       el: HTMLElement,
-      box: ClsnBox,
+      stored: ClsnBox,
       kind: "clsn1" | "clsn2",
       index: number,
     ): void {
+      const box = normalizeClsnBox(stored);
       el.style.left = `${box.left}px`;
       el.style.top = `${box.top}px`;
       // The viewport clips what leaves it: a box near the top shows its badge below.
@@ -1188,7 +1191,9 @@ export function renderAnimationEditor(
       next: ClsnBox,
     ): void {
       const boxes = boxesFor(kind);
-      boxes[index] = next;
+      const stored = boxes[index];
+      if (!stored) return;
+      boxes[index] = restoreClsnBoxOrder(stored, next);
       deps.onCommit();
       renderBoxes();
     }
@@ -1212,8 +1217,9 @@ export function renderAnimationEditor(
         if ((e.target as HTMLElement).dataset.handle) return;
         e.preventDefault();
         deps.onPause();
-        let current = boxesFor(kind)[index];
-        if (!current) return;
+        const stored = boxesFor(kind)[index];
+        if (!stored) return;
+        let current = normalizeClsnBox(stored);
         let lastX = e.clientX;
         let lastY = e.clientY;
         const onMove = (moveEvent: PointerEvent) => {
@@ -1246,8 +1252,9 @@ export function renderAnimationEditor(
         e.preventDefault();
         e.stopPropagation();
         deps.onPause();
-        let current = boxesFor(kind)[index];
-        if (!current) return;
+        const stored = boxesFor(kind)[index];
+        if (!stored) return;
+        let current = normalizeClsnBox(stored);
         let lastX = e.clientX;
         let lastY = e.clientY;
         const onMove = (moveEvent: PointerEvent) => {
@@ -1338,8 +1345,9 @@ export function renderAnimationEditor(
       const delta = deltas[e.key];
       if (!delta) return;
       e.preventDefault();
-      const current = boxesFor(kind)[index];
-      if (!current) return;
+      const stored = boxesFor(kind)[index];
+      if (!stored) return;
+      const current = normalizeClsnBox(stored);
       const next =
         mode === "resize"
           ? resizeClsnBox(current, "se", delta[0], delta[1])
@@ -1365,10 +1373,11 @@ export function renderAnimationEditor(
     }
 
     function renderBoxFields(
-      box: ClsnBox,
+      stored: ClsnBox,
       kind: "clsn1" | "clsn2",
       index: number,
     ): HTMLElement {
+      const box = normalizeClsnBox(stored);
       const row = document.createElement("div");
       row.className = "animation-editor__box-fields";
       row.dataset.kind = kind;

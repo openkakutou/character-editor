@@ -77,6 +77,36 @@ function snap(n: number): number {
   return Math.round(n);
 }
 
+/**
+ * The area `box` covers, smaller value first on each axis — what Ikemen GO
+ * reads whatever order the file wrote the corners in (NormalizeRect, called
+ * from anim.go's Clsn parsing; common.go).
+ */
+export function normalizeClsnBox(box: ClsnBox): ClsnBox {
+  return {
+    left: Math.min(box.left, box.right),
+    top: Math.min(box.top, box.bottom),
+    right: Math.max(box.left, box.right),
+    bottom: Math.max(box.top, box.bottom),
+  };
+}
+
+/**
+ * `area` (a normalized box) written in the corner order of `stored`, so an
+ * edit keeps the order its file used and an untouched box stays byte-equal
+ * to its original line.
+ */
+export function restoreClsnBoxOrder(stored: ClsnBox, area: ClsnBox): ClsnBox {
+  const leftFirst = stored.left <= stored.right;
+  const topFirst = stored.top <= stored.bottom;
+  return {
+    left: leftFirst ? area.left : area.right,
+    right: leftFirst ? area.right : area.left,
+    top: topFirst ? area.top : area.bottom,
+    bottom: topFirst ? area.bottom : area.top,
+  };
+}
+
 /** Translates `box` by (dx, dy), snapped to integer pixels. Width/height are preserved exactly. */
 export function moveClsnBox(box: ClsnBox, dx: number, dy: number): ClsnBox {
   const left = snap(box.left + dx);

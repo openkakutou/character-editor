@@ -6,7 +6,9 @@ import {
   newClsnBox,
   newFrame,
   nextAnimationNumber,
+  normalizeClsnBox,
   resizeClsnBox,
+  restoreClsnBoxOrder,
   setClsnBoxBounds,
   spriteReferenceExists,
 } from "./animation-logic.ts";
@@ -161,5 +163,59 @@ describe("spriteReferenceExists", () => {
 
   it("is false for a group that doesn't exist at all", () => {
     expect(spriteReferenceExists(spriteGroups(), 4, 0)).toBe(false);
+  });
+});
+
+describe("normalizeClsnBox", () => {
+  it("puts the smaller value first when the box is written bottom-first", () => {
+    expect(
+      normalizeClsnBox({ left: -16, top: 0, right: 16, bottom: -165 }),
+    ).toEqual({ left: -16, top: -165, right: 16, bottom: 0 });
+  });
+
+  it("puts the smaller value first when the box is written right-first", () => {
+    expect(
+      normalizeClsnBox({ left: 16, top: -165, right: -16, bottom: 0 }),
+    ).toEqual({ left: -16, top: -165, right: 16, bottom: 0 });
+  });
+
+  it("orders both axes when both are inverted", () => {
+    expect(
+      normalizeClsnBox({ left: 16, top: 0, right: -16, bottom: -165 }),
+    ).toEqual({ left: -16, top: -165, right: 16, bottom: 0 });
+  });
+
+  it("leaves an already ordered box unchanged", () => {
+    expect(
+      normalizeClsnBox({ left: -16, top: -165, right: 16, bottom: 0 }),
+    ).toEqual({ left: -16, top: -165, right: 16, bottom: 0 });
+  });
+});
+
+describe("restoreClsnBoxOrder", () => {
+  const area = { left: -16, top: -164, right: 17, bottom: 1 };
+
+  it("restores bottom-first order", () => {
+    expect(
+      restoreClsnBoxOrder({ left: -16, top: 0, right: 16, bottom: -165 }, area),
+    ).toEqual({ left: -16, top: 1, right: 17, bottom: -164 });
+  });
+
+  it("restores right-first order", () => {
+    expect(
+      restoreClsnBoxOrder({ left: 16, top: -165, right: -16, bottom: 0 }, area),
+    ).toEqual({ left: 17, top: -164, right: -16, bottom: 1 });
+  });
+
+  it("restores the order of both axes", () => {
+    expect(
+      restoreClsnBoxOrder({ left: 16, top: 0, right: -16, bottom: -165 }, area),
+    ).toEqual({ left: 17, top: 1, right: -16, bottom: -164 });
+  });
+
+  it("returns the area as is for an ordered stored box", () => {
+    expect(
+      restoreClsnBoxOrder({ left: -16, top: -165, right: 16, bottom: 0 }, area),
+    ).toEqual(area);
   });
 });
