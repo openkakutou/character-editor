@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.1] - 2026-12-15
+
 ### Fixed
 
 - Hit and hurt boxes written with their corners in any order, such as from the feet up, are now drawn over the area they cover, as Ikemen GO reads them, instead of collapsing to a thin line that could not be grabbed. They can be moved and resized like any other box, an edited box keeps the corner order its file used, and a box left untouched is saved exactly as it was written.
@@ -159,7 +161,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fixed the GitHub Pages deployment failing on every push since the character file input landed, by fetching the `character` library's WebAssembly build before running the test suite in CI.
 
-[Unreleased]: https://github.com/openkakutou/character-editor/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/openkakutou/character-editor/compare/v0.19.1...HEAD
+[0.19.1]: https://github.com/openkakutou/character-editor/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/openkakutou/character-editor/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/openkakutou/character-editor/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/openkakutou/character-editor/compare/v0.16.0...v0.17.0
