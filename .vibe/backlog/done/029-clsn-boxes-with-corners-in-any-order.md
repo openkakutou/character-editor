@@ -1,5 +1,5 @@
 ---
-status: todo
+status: done
 ---
 # Hit and hurt boxes written with their corners in any order display correctly
 
