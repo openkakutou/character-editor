@@ -235,10 +235,7 @@ describe("loadCmd", () => {
   });
 
   it("returns a typed error instead of throwing for a malformed .cmd file", async () => {
-    const result = await loadCmd(
-      textBytes("[Command\nthis is not closed"),
-      testOptions,
-    );
+    const result = await loadCmd(textBytes("[Statedef abc]\n"), testOptions);
 
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error("expected error result");
@@ -246,10 +243,7 @@ describe("loadCmd", () => {
   });
 
   it("still returns a correct result after a prior call reported an error", async () => {
-    const failed = await loadCmd(
-      textBytes("[Command\nthis is not closed"),
-      testOptions,
-    );
+    const failed = await loadCmd(textBytes("[Statedef abc]\n"), testOptions);
     expect(failed.ok).toBe(false);
 
     const succeeded = await loadCmd(fixture("sample.cmd"), testOptions);
@@ -637,7 +631,7 @@ describe("saveCmd", () => {
 
   it("returns a typed error instead of throwing when the original bytes are malformed", async () => {
     const result = await saveCmd(
-      textBytes("[Command\nthis is not closed"),
+      textBytes("[Statedef abc]\n"),
       {
         remap: {},
         defaults: { time: 0, bufferTime: 0 },
