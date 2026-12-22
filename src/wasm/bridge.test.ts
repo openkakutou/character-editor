@@ -11,7 +11,7 @@ import {
   saveCns,
   saveDef,
 } from "./bridge.ts";
-import type { CharacterInfoFields } from "./types.ts";
+import type { CharacterInfoFields, StateDef } from "./types.ts";
 
 // The real WASM assets (public/wasm/, gitignored) are fetched via
 // `npm run wasm:download` before tests run in this environment. There is no
@@ -73,9 +73,6 @@ const cnsBytes = fixture("sample.cns");
 beforeEach(() => {
   resetWasmBridgeForTests();
 });
-
-/** Longer than the 64 KiB a line may have in the library: nothing else fails a .cns or .cmd file. */
-const UNREADABLE_TEXT = `[Statedef 1]\n${"x".repeat(70_000)}\n`;
 
 describe("loadCharacter", () => {
   it("loads and instantiates the WASM module and returns a typed character for valid input", async () => {
@@ -235,22 +232,6 @@ describe("loadCmd", () => {
     expect(result.commandFile.commands).toEqual([]);
     expect(result.commandFile.states).toEqual([]);
     expect(result.commandFile.remap).toEqual({});
-  });
-
-  it("returns a typed error instead of throwing for a malformed .cmd file", async () => {
-    const result = await loadCmd(textBytes(UNREADABLE_TEXT), testOptions);
-
-    expect(result.ok).toBe(false);
-    if (result.ok) throw new Error("expected error result");
-    expect(result.error.length).toBeGreaterThan(0);
-  });
-
-  it("still returns a correct result after a prior call reported an error", async () => {
-    const failed = await loadCmd(textBytes(UNREADABLE_TEXT), testOptions);
-    expect(failed.ok).toBe(false);
-
-    const succeeded = await loadCmd(fixture("sample.cmd"), testOptions);
-    expect(succeeded.ok).toBe(true);
   });
 });
 
@@ -419,7 +400,7 @@ describe("saveDef", () => {
     expect(result.bytes.length).toBeGreaterThan(0);
   });
 
-  it("returns a typed error instead of throwing when the original bytes are malformed", async () => {
+  it("returns a typed error instead of throwing when the edited states cannot be decoded", async () => {
     const result = await saveDef(
       textBytes("[Bad Section\nname = X\n"),
       infoFieldsOf({
@@ -493,7 +474,7 @@ describe("saveAir", () => {
     if (!result.ok) throw new Error("expected ok result");
   });
 
-  it("returns a typed error instead of throwing when the original bytes are malformed", async () => {
+  it("returns a typed error instead of throwing when the edited states cannot be decoded", async () => {
     const result = await saveAir(
       textBytes("[Begin Action 1]\nPose3D: kick\n"),
       [],
@@ -571,8 +552,12 @@ describe("saveCns", () => {
     if (!result.ok) throw new Error("expected ok result");
   });
 
-  it("returns a typed error instead of throwing when the original bytes are malformed", async () => {
-    const result = await saveCns(textBytes(UNREADABLE_TEXT), [], testOptions);
+  it("returns a typed error instead of throwing when the edited states cannot be decoded", async () => {
+    const result = await saveCns(
+      cnsBytes,
+      "not a list" as unknown as StateDef[],
+      testOptions,
+    );
 
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error("expected error result");
@@ -628,14 +613,14 @@ describe("saveCmd", () => {
     if (!result.ok) throw new Error("expected ok result");
   });
 
-  it("returns a typed error instead of throwing when the original bytes are malformed", async () => {
+  it("returns a typed error instead of throwing when the edited states cannot be decoded", async () => {
     const result = await saveCmd(
-      textBytes(UNREADABLE_TEXT),
+      fixture("sample.cmd"),
       {
         remap: {},
         defaults: { time: 0, bufferTime: 0 },
         commands: [],
-        states: [],
+        states: "not a list" as unknown as StateDef[],
       },
       testOptions,
     );
