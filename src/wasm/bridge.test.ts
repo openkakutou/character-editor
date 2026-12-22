@@ -74,6 +74,9 @@ beforeEach(() => {
   resetWasmBridgeForTests();
 });
 
+/** Longer than the 64 KiB a line may have in the library: nothing else fails a .cns or .cmd file. */
+const UNREADABLE_TEXT = `[Statedef 1]\n${"x".repeat(70_000)}\n`;
+
 describe("loadCharacter", () => {
   it("loads and instantiates the WASM module and returns a typed character for valid input", async () => {
     const result = await loadCharacter(
@@ -235,7 +238,7 @@ describe("loadCmd", () => {
   });
 
   it("returns a typed error instead of throwing for a malformed .cmd file", async () => {
-    const result = await loadCmd(textBytes("[Statedef abc]\n"), testOptions);
+    const result = await loadCmd(textBytes(UNREADABLE_TEXT), testOptions);
 
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error("expected error result");
@@ -243,7 +246,7 @@ describe("loadCmd", () => {
   });
 
   it("still returns a correct result after a prior call reported an error", async () => {
-    const failed = await loadCmd(textBytes("[Statedef abc]\n"), testOptions);
+    const failed = await loadCmd(textBytes(UNREADABLE_TEXT), testOptions);
     expect(failed.ok).toBe(false);
 
     const succeeded = await loadCmd(fixture("sample.cmd"), testOptions);
@@ -569,11 +572,7 @@ describe("saveCns", () => {
   });
 
   it("returns a typed error instead of throwing when the original bytes are malformed", async () => {
-    const result = await saveCns(
-      textBytes("[Statedef abc]\n"),
-      [],
-      testOptions,
-    );
+    const result = await saveCns(textBytes(UNREADABLE_TEXT), [], testOptions);
 
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error("expected error result");
@@ -631,7 +630,7 @@ describe("saveCmd", () => {
 
   it("returns a typed error instead of throwing when the original bytes are malformed", async () => {
     const result = await saveCmd(
-      textBytes("[Statedef abc]\n"),
+      textBytes(UNREADABLE_TEXT),
       {
         remap: {},
         defaults: { time: 0, bufferTime: 0 },
