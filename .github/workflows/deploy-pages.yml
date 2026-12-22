@@ -17,7 +17,7 @@ concurrency:
 # Bumped by the producer's own release step, per roadmap decision 016.
 env:
   CHARACTER_WASM_VERSION: v0.31.0
-  SND_WASM_VERSION: v0.7.1
+  SND_WASM_VERSION: v0.7.2
 
 jobs:
   build:

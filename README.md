@@ -51,7 +51,7 @@ npm run wasm:download -- v0.31.0
 Download the `snd` library's WebAssembly build too (needed to import, replace and delete sounds):
 
 ```sh
-npm run wasm:download -- v0.7.1 --repo openkakutou/snd --out public/wasm/snd
+npm run wasm:download -- v0.7.2 --repo openkakutou/snd --out public/wasm/snd
 ```
 <!-- vibe:end:install -->
 

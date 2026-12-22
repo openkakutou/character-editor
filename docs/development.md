@@ -19,7 +19,7 @@ Implementation: `scripts/download-wasm.mjs`. It downloads both `character.wasm` 
 The sound editor also needs the `snd` module (it validates and writes `.snd` files), a separate WASM build with its own `wasm_exec.js`, kept in `public/wasm/snd/`:
 
 ```sh
-npm run wasm:download -- v0.7.1 --repo openkakutou/snd --out public/wasm/snd
+npm run wasm:download -- v0.7.2 --repo openkakutou/snd --out public/wasm/snd
 ```
 
 `--repo owner/name` selects another repository (assets `<name>.wasm` and that release's `wasm_exec.js`) and `--out dir` the output directory. `npm test` needs both downloads: the `snd` bridge and sound-editing tests run the real module.
