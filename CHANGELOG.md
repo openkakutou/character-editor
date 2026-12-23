@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.1] - 2026-12-23
+
+### Fixed
+
+- Editing one command, one state or one definition field of a character whose files are written in Shift-JIS no longer damages the other names: every byte that was not edited is kept (character library v0.36.0, measured on every file of a collection of 470 characters).
+- Adding or changing a box of one animation frame no longer rewrites the whole animation.
+- A save that would not read back as asked is refused, and the message names the field.
+
 ## [0.20.0] - 2026-12-23
 
 ### Added
@@ -182,7 +190,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fixed the GitHub Pages deployment failing on every push since the character file input landed, by fetching the `character` library's WebAssembly build before running the test suite in CI.
 
-[Unreleased]: https://github.com/openkakutou/character-editor/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/openkakutou/character-editor/compare/v0.20.1...HEAD
+[0.20.1]: https://github.com/openkakutou/character-editor/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/openkakutou/character-editor/compare/v0.19.1...v0.20.0
 [0.19.1]: https://github.com/openkakutou/character-editor/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/openkakutou/character-editor/compare/v0.18.0...v0.19.0
