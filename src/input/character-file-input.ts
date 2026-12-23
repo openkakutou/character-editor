@@ -183,6 +183,8 @@ export interface FileReadError {
 /** Raw bytes read for every kind actually resolved — required kinds always present, optional kinds only when found. */
 export type LoadedFileBytes = Record<RequiredFileKind, Uint8Array> &
   Partial<Record<OptionalFileKind, Uint8Array>> & {
+    /** The file name of the `.def` that was loaded, so saving gives it back under the same name. */
+    defFileName?: string;
     /** Raw `.snd` bytes, when the `.def` references one that was found and read. */
     snd?: Uint8Array;
     /**
@@ -516,7 +518,10 @@ export async function loadCharacterFromChosenDef(
   if (cmdEntry) toRead.push({ kind: "cmd", entry: cmdEntry });
   if (zssEntry) toRead.push({ kind: "zss", entry: zssEntry });
 
-  const bytesByKind = { def: defBytes } as LoadedFileBytes;
+  const bytesByKind = {
+    def: defBytes,
+    defFileName: entry.file.name,
+  } as LoadedFileBytes;
   const unreadable: UnreadableFile[] = [];
   for (const [index, { kind, entry: fileEntry }] of toRead.entries()) {
     options.onProgress?.({ step: "files", done: index, total: toRead.length });

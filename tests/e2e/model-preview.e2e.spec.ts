@@ -23,8 +23,12 @@ async function openBoxEditorOfFrame(
   await page.goto("/");
   await page.locator("#character-folder-picker").setInputFiles(fixtureDir);
   await page.locator('wuik-nav-item[value="animations"]').click();
-  const animation = page.locator('[data-animation="200"]');
-  await animation.locator(".animation-editor__animation-toggle").click();
+  const animation = page.locator(
+    '.animation-editor__animation-body[data-animation="200"]',
+  );
+  await page
+    .locator('.animation-editor__animation-toggle[data-animation="200"]')
+    .click();
   await animation
     .locator(".animation-editor__frame")
     .nth(frameIndex)

@@ -3,6 +3,7 @@
     "languageLabel": "Language",
     "title": "{{title}} — v{{version}}",
     "unsavedChanges": "Unsaved changes",
+    "noUnsavedChanges": "No unsaved changes",
     "undo": "Undo",
     "undoAriaLabel": "Undo last change",
     "redo": "Redo",
@@ -118,13 +119,13 @@
     "labelSeparator": " — ",
     "export": {
       "failed": {
-        "title": "The export didn't finish",
-        "action": "Try again, and check the problems listed in the Export section."
+        "title": "Saving didn't finish",
+        "action": "Try again, and check the problems listed in the Save section."
       },
       "fileFailed": {
-        "title": "The export is blocked",
+        "title": "Saving is blocked",
         "cause": "{{fileName}} could not be saved.",
-        "action": "Check the problems listed in the Export section, then try again."
+        "action": "Check the problems listed in the Save section, then try again."
       }
     }
   },
@@ -381,7 +382,6 @@
     "unnamed": "(unnamed)",
     "remove": "Remove",
     "nameEmpty": "Name cannot be empty.",
-    "nameDuplicate": "Another command already uses this name.",
     "inputEmpty": "Input sequence cannot be empty.",
     "targetStateNotWholeNumber": "Target state must be a whole number.",
     "targetStateNotFound": "No state {{state}} exists.",
@@ -452,16 +452,15 @@
     "commandNameEmpty": "Command {{n}} has no name.",
     "commandInputEmpty": "Command {{n}} has no input sequence.",
     "animationMissingSprite_one": "Animation {{number}} uses {{count}} sprite that does not exist.",
-    "animationMissingSprite_other": "Animation {{number}} uses {{count}} sprites that do not exist.",
-    "commandNameDuplicate": "Command \"{{name}}\" is defined more than once."
+    "animationMissingSprite_other": "Animation {{number}} uses {{count}} sprites that do not exist."
   },
   "export": {
-    "savedAnnounce": "Export complete. All files downloaded.",
-    "blockedByErrors": "Fix the problems listed here before exporting.",
-    "running": "Export {{done}}/{{total}}",
-    "working": "Exporting…",
+    "savedAnnounce": "Saved. All files downloaded.",
+    "blockedByErrors": "Fix the problems listed here before saving.",
+    "running": "Saving {{done}}/{{total}}",
+    "working": "Saving…",
     "saved": "Saved at {{time}}",
-    "failed": "Export failed. See the Export section."
+    "failed": "Saving failed. See the Save section."
   },
   "undo": {
     "announce": "Undone: {{action}}",
@@ -510,15 +509,15 @@
       "help": "A hit box is where an attack touches; a hurt box is where the character can be hit. In the files they are called Clsn1 and Clsn2."
     },
     "output": {
-      "title": "Export",
-      "description": "Review the problems found, then export the character files."
+      "title": "Save",
+      "description": "Review the problems found, then save the character files."
     }
   },
   "toolbar": {
-    "export": "Export",
+    "export": "Save",
     "menu": "Menu",
     "menuLabel": "Open sections",
-    "openAnother": "Open another character",
+    "openAnother": "Open another character…",
     "help": "Help",
     "helpLabel": "Help and keyboard shortcuts"
   },
@@ -544,10 +543,11 @@
     "notice": "This window is narrow for editing; widen it to at least 1024 px."
   },
   "home": {
-    "hint": "Drop a character folder, or start from scratch.",
+    "hint": "Open a MUGEN or Ikemen GO character folder to change it, or start a new one.",
+    "sectionsHeading": "What you can edit",
     "save": {
       "note": {
-        "export": "Changes are saved by exporting."
+        "export": "Nothing is uploaded. Saving downloads the changed files, to put back in the character's folder."
       }
     },
     "title": "Character Editor",
@@ -559,7 +559,7 @@
     "body": "Changes since the last export will be lost.",
     "cancel": "Cancel",
     "discard": "Discard changes",
-    "exportFirst": "Export first"
+    "exportFirst": "Save first"
   },
   "help": {
     "title": "Keyboard shortcuts",
@@ -589,7 +589,7 @@
     "goTo": "Go to problem",
     "goToLabel": "Go to problem: {{message}}",
     "noFiles": "The files cannot be prepared until the problem above is fixed.",
-    "filesNote": "Use Export in the toolbar to download all of them.",
+    "filesNote": "Use Save in the toolbar to download all of them.",
     "errors_one": "{{count}} error",
     "errors_other": "{{count}} errors",
     "warnings_one": "{{count}} warning",

@@ -271,11 +271,8 @@ function stateIssues(doc: CharacterDocument): ValidationIssue[] {
 function commandIssues(doc: CharacterDocument): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
   const { commands } = doc.commandFile;
-  const names = commands.map((command) => command.name.trim());
   commands.forEach((command, index) => {
-    const others = names.filter((_, i) => i !== index);
-    const row = validateCommandRow(command.name, command.input, "", others, []);
-    // A duplicated name is reported once, on the later occurrences.
+    const row = validateCommandRow(command.name, command.input, "", []);
     const target: IssueTarget = { selector: "[data-command-row]", index };
     if (command.name.trim() === "") {
       issues.push(
@@ -287,21 +284,6 @@ function commandIssues(doc: CharacterDocument): ValidationIssue[] {
           t("validation.commandNameEmpty", "Command {{n}} has no name.", {
             n: String(index + 1),
           }),
-          target,
-        ),
-      );
-    } else if (row.nameError !== null && names.indexOf(names[index]) < index) {
-      issues.push(
-        issue(
-          "commands",
-          "duplicate-name",
-          index,
-          "error",
-          t(
-            "validation.commandNameDuplicate",
-            'Command "{{name}}" is defined more than once.',
-            { name: command.name.trim() },
-          ),
           target,
         ),
       );

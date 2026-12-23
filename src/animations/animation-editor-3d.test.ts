@@ -97,7 +97,7 @@ function render(
   });
   click(
     root.querySelector(
-      '[data-animation="0"] .animation-editor__animation-toggle',
+      '.animation-editor__animation-toggle[data-animation="0"]',
     ),
   );
   return { root, onChange };
@@ -175,7 +175,7 @@ describe("animation editor, 3D frames", () => {
     });
     click(
       root.querySelector(
-        '[data-animation="0"] .animation-editor__animation-toggle',
+        '.animation-editor__animation-toggle[data-animation="0"]',
       ),
     );
     const row = rows(root)[0];

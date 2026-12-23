@@ -133,7 +133,7 @@ export function renderOutputSection(
     }
     filesNote.textContent = t(
       "output.filesNote",
-      "Use Export in the toolbar to download all of them.",
+      "Use Save in the toolbar to download all of them.",
     );
     fileList.replaceChildren(
       ...files.map((file) => {

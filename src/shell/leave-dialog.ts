@@ -1,5 +1,5 @@
 // The confirmation shown when leaving a character with changes that were not
-// exported (UX flow 001, screen leave-dialog): Export first, Discard or
+// exported (UX flow 001, screen leave-dialog): Save first, Discard or
 // Cancel, with Cancel focused so a stray Enter never loses work.
 import { onLocaleChange, t } from "../i18n/i18n.ts";
 import type { ExportController } from "../save/export-controller.ts";
@@ -79,11 +79,11 @@ export function createLeaveDialog(
     const state = controller.state;
     exportFirst.textContent =
       state.phase === "running" && state.total > 0
-        ? t("export.running", "Export {{done}}/{{total}}", {
+        ? t("export.running", "Saving {{done}}/{{total}}", {
             done: String(state.done),
             total: String(state.total),
           })
-        : t("leave.exportFirst", "Export first");
+        : t("leave.exportFirst", "Save first");
   }
   renderText();
 

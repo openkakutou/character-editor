@@ -97,6 +97,11 @@ export function renderStateEditor(
     options.onChange({ stateDefs });
   }
 
+  interface OpenStateDef {
+    toggle: HTMLElement;
+    body: HTMLElement;
+  }
+
   function renderList(): void {
     if (stateDefs.length === 0) {
       list.replaceChildren(
@@ -104,21 +109,60 @@ export function renderStateEditor(
       );
       return;
     }
-    list.replaceChildren(
-      ...stateDefs.map((stateDef) => renderStateDefPanel(stateDef)),
+    // The states are listed on one side; the open one is edited beside them.
+    // One is open at a time.
+    const index = document.createElement("div");
+    index.className = "state-editor__index";
+    const detail = document.createElement("div");
+    detail.className = "state-editor__detail";
+    const detailEmpty = document.createElement("p");
+    detailEmpty.className = "state-editor__detail-empty";
+    detailEmpty.textContent = t(
+      "stateEditor.selectOne",
+      "Choose a state in the list to edit its controllers.",
     );
+    const openOnes = new Map<number, OpenStateDef>();
+    for (const def of stateDefs) {
+      const parts = renderStateDefPanel(def);
+      openOnes.set(def.number, parts);
+      index.appendChild(parts.toggle);
+      detail.appendChild(parts.body);
+    }
+    // Several states expanded in a restored state: only the last stays.
+    const restored = [...expanded];
+    for (const number of restored.slice(0, -1)) expanded.delete(number);
+    for (const [number, parts] of openOnes) {
+      const isOpen = expanded.has(number);
+      parts.body.hidden = !isOpen;
+      parts.toggle.toggleAttribute("expanded", isOpen);
+    }
+    detailEmpty.hidden = expanded.size > 0;
+    detail.appendChild(detailEmpty);
+
+    for (const [number, parts] of openOnes) {
+      parts.toggle.addEventListener("click", () => {
+        const nowOpen = parts.body.hidden;
+        for (const [otherNumber, other] of openOnes) {
+          if (otherNumber === number) continue;
+          other.body.hidden = true;
+          other.toggle.removeAttribute("expanded");
+          expanded.delete(otherNumber);
+        }
+        parts.body.hidden = !nowOpen;
+        parts.toggle.toggleAttribute("expanded", nowOpen);
+        if (nowOpen) expanded.add(number);
+        else expanded.delete(number);
+        detailEmpty.hidden = expanded.size > 0;
+      });
+    }
+    list.replaceChildren(index, detail);
   }
 
-  function renderStateDefPanel(def: StateDef): HTMLElement {
-    const panel = document.createElement("div");
-    panel.className = "state-editor__statedef";
-    panel.dataset.statedef = String(def.number);
-
-    const isExpanded = expanded.has(def.number);
-    const toggleButton = createListRow({
+  function renderStateDefPanel(def: StateDef): OpenStateDef {
+    const toggle = createListRow({
       className: "state-editor__statedef-toggle",
       expandable: true,
-      expanded: isExpanded,
+      expanded: false,
       text: t(
         "stateEditor.statedefSummary",
         "State {{number}} (type: {{type}}, move type: {{moveType}}, physics: {{physics}})",
@@ -130,25 +174,13 @@ export function renderStateEditor(
         },
       ),
     });
+    toggle.dataset.statedef = String(def.number);
 
     const body = document.createElement("div");
     body.className = "state-editor__statedef-body";
-    body.hidden = !isExpanded;
+    body.dataset.statedef = String(def.number);
     renderStateDefBody(body, def);
-
-    toggleButton.addEventListener("click", () => {
-      const nowExpanded = body.hidden;
-      body.hidden = !nowExpanded;
-      toggleButton.toggleAttribute("expanded", nowExpanded);
-      if (nowExpanded) {
-        expanded.add(def.number);
-      } else {
-        expanded.delete(def.number);
-      }
-    });
-
-    panel.append(toggleButton, body);
-    return panel;
+    return { toggle, body };
   }
 
   function renderStateDefBody(body: HTMLElement, def: StateDef): void {

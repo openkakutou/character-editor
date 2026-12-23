@@ -181,6 +181,14 @@ function shouldExportCmd(doc: CharacterDocument): boolean {
   return doc.files.cmd !== undefined || doc.commandFile.commands.length > 0;
 }
 
+/** Whether the commands are still exactly what the file held when it was loaded. */
+function commandsUntouched(doc: CharacterDocument): boolean {
+  if (doc.loadedCommandFile === undefined) return false;
+  return (
+    JSON.stringify(doc.commandFile) === JSON.stringify(doc.loadedCommandFile)
+  );
+}
+
 function blockedBySerializeError(
   fileKind: ExportFileKind,
   fileName: string,
@@ -219,7 +227,8 @@ export async function exportCharacterFiles(
   const saveCmdFn = options.saveCmd ?? defaultSaveCmd;
   const buildSndFn = options.buildSnd ?? defaultBuildEditedSnd;
 
-  const defFileName = fileNameFor("def", "");
+  const loadedDefName = doc.files.defFileName ?? "";
+  const defFileName = fileNameFor("def", loadedDefName);
   const defResult = await saveDefFn(
     doc.files.def,
     toCharacterInfoFields(doc.character),
@@ -273,22 +282,31 @@ export async function exportCharacterFiles(
   if (shouldExportCmd(doc)) {
     const cmdFileName = fileNameFor("cmd", doc.character.commandFile);
     const originalCmdBytes = doc.files.cmd ?? new Uint8Array(0);
-    const cmdResult = await saveCmdFn(
-      originalCmdBytes,
-      doc.commandFile,
-      options.bridgeOptions,
-    );
-    if (!cmdResult.ok) {
-      return blockedBySerializeError("cmd", cmdFileName, cmdResult.error);
+    if (doc.files.cmd !== undefined && commandsUntouched(doc)) {
+      files.push({
+        kind: "cmd",
+        fileName: cmdFileName,
+        bytes: doc.files.cmd,
+        unchanged: true,
+      });
+    } else {
+      const cmdResult = await saveCmdFn(
+        originalCmdBytes,
+        doc.commandFile,
+        options.bridgeOptions,
+      );
+      if (!cmdResult.ok) {
+        return blockedBySerializeError("cmd", cmdFileName, cmdResult.error);
+      }
+      files.push({
+        kind: "cmd",
+        fileName: cmdFileName,
+        bytes: cmdResult.bytes,
+        unchanged:
+          doc.files.cmd !== undefined &&
+          bytesEqual(cmdResult.bytes, doc.files.cmd),
+      });
     }
-    files.push({
-      kind: "cmd",
-      fileName: cmdFileName,
-      bytes: cmdResult.bytes,
-      unchanged:
-        doc.files.cmd !== undefined &&
-        bytesEqual(cmdResult.bytes, doc.files.cmd),
-    });
   }
 
   if (doc.files.snd) {

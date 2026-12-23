@@ -246,13 +246,12 @@ describe("validateCharacterDocument", () => {
   });
 
   describe("commands", () => {
-    it("reports duplicated command names as an error", () => {
+    it("accepts commands that share a name: either input triggers the same moves in MUGEN and Ikemen GO", () => {
       const doc = documentWith({}, [command("fireball"), command("fireball")]);
-      const errors = validateCharacterDocument(doc).filter(
+      const issues = validateCharacterDocument(doc).filter(
         (i) => i.section === "commands",
       );
-      expect(errors).toHaveLength(1);
-      expect(errors[0].severity).toBe("error");
+      expect(issues).toEqual([]);
     });
 
     it("reports an empty input sequence as an error", () => {
@@ -269,7 +268,7 @@ describe("validateCharacterDocument", () => {
   it("returns every issue with a stable, unique id", () => {
     const doc = documentWith(
       { name: "", palettes: [], stateDefs: [stateDef(1), stateDef(1)] },
-      [command("a"), command("a", "")],
+      [command("a"), command("b", "")],
     );
     const all = ids(doc);
     expect(new Set(all).size).toBe(all.length);

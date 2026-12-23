@@ -28,6 +28,7 @@ import {
 import { createHelpHint } from "../ui/help-hint.ts";
 import { focusKitControl } from "../ui/list-row.ts";
 import { createListRow } from "../ui/list-row.ts";
+import { createViewportFit } from "../ui/viewport-fit.ts";
 // Animation editor (backlog item 006): create and edit `.air` animations —
 // add/remove/reorder Frames, edit each Frame's sprite reference and
 // duration, add/drag/resize/delete Clsn1 (hitbox) / Clsn2 (hurtbox) boxes
@@ -49,7 +50,9 @@ import type {
   CharacterData,
   ClsnBox,
   Frame,
+  Sprite,
 } from "../wasm/types.ts";
+import { composeAnimationBox } from "./animation-box.ts";
 import {
   type ClsnResizeHandle,
   moveClsnBox,
@@ -73,6 +76,7 @@ import {
   stepFrame,
 } from "./animation-playback.ts";
 import { createModelViewControls } from "./model-view-controls.ts";
+import { type StagePlacement, defaultDrawStagePixels } from "./stage-draw.ts";
 
 /** Draws pixels onto `canvas` — same real/test-injectable split as sprite-browser.ts's own defaultDrawPixels. */
 export function defaultDrawPixels(
@@ -152,11 +156,13 @@ export interface AnimationEditorOptions {
     options?: WasmBridgeOptions,
   ) => Promise<SpritePixelResult[]>;
   bridgeOptions?: WasmBridgeOptions;
+  /** Draws a sprite; the playback stage also hands over where the sprite sits in its animation's box. */
   drawPixels?: (
     canvas: HTMLCanvasElement,
     pixels: Uint8Array,
     width: number,
     height: number,
+    placed?: StagePlacement,
   ) => void;
   playbackTimer?: PlaybackTimer;
   /** Called when a preview request rejects: the engine itself is unavailable. */
@@ -224,7 +230,7 @@ export function renderAnimationEditor(
 
   const resolvePixels =
     options.resolveSpritePixels ?? defaultResolveSpritePixels;
-  const drawPixels = options.drawPixels ?? defaultDrawPixels;
+  const drawPixels = options.drawPixels ?? defaultDrawStagePixels;
   const timer = options.playbackTimer ?? defaultPlaybackTimer;
   const renderModel = options.renderModel ?? renderModelFrame;
   const modelSource = options.modelSource;
@@ -305,6 +311,16 @@ export function renderAnimationEditor(
     return mergeSpriteGroups(characterNonNull.sprites, spriteEdits);
   }
 
+  function spriteMetadataByKey(): Map<string, Sprite> {
+    const byKey = new Map<string, Sprite>();
+    for (const group of mergedSpriteGroups()) {
+      for (const sprite of group.sprites) {
+        byKey.set(`${sprite.group},${sprite.image}`, sprite);
+      }
+    }
+    return byKey;
+  }
+
   function commit(): void {
     options.onChange({ animations });
   }
@@ -316,21 +332,75 @@ export function renderAnimationEditor(
       );
       return;
     }
-    list.replaceChildren(
-      ...animations.map((anim) => renderAnimationPanel(anim)),
+    // The animations are listed on one side; the open one is edited beside
+    // them, its stage and its frames together. One is open at a time.
+    const index = document.createElement("div");
+    index.className = "animation-editor__index";
+    const detail = document.createElement("div");
+    detail.className = "animation-editor__detail";
+    const detailEmpty = document.createElement("p");
+    detailEmpty.className = "animation-editor__detail-empty";
+    detailEmpty.textContent = t(
+      "animations.selectOne",
+      "Choose an animation in the list to edit its frames and boxes.",
     );
+    const openOnes = new Map<number, OpenAnimation>();
+    for (const anim of animations) {
+      const parts = renderAnimationPanel(anim);
+      openOnes.set(anim.number, parts);
+      index.appendChild(parts.toggle);
+      detail.appendChild(parts.body);
+    }
+    // Several animations expanded in a restored state: only the last stays.
+    const restored = [...expanded];
+    for (const number of restored.slice(0, -1)) expanded.delete(number);
+    for (const [number, parts] of openOnes) {
+      const isOpen = expanded.has(number);
+      parts.body.hidden = !isOpen;
+      parts.toggle.toggleAttribute("expanded", isOpen);
+    }
+    detailEmpty.hidden = expanded.size > 0;
+    detail.appendChild(detailEmpty);
+
+    function toggleAnimationOpen(number: number): void {
+      const parts = openOnes.get(number);
+      if (parts === undefined) return;
+      const nowOpen = parts.body.hidden;
+      for (const [otherNumber, other] of openOnes) {
+        if (otherNumber === number) continue;
+        if (!other.body.hidden) other.state.stopPlayback();
+        other.body.hidden = true;
+        other.toggle.removeAttribute("expanded");
+        expanded.delete(otherNumber);
+      }
+      parts.body.hidden = !nowOpen;
+      parts.toggle.toggleAttribute("expanded", nowOpen);
+      if (nowOpen) {
+        expanded.add(number);
+        parts.state.showCurrent();
+      } else {
+        expanded.delete(number);
+        parts.state.stopPlayback();
+      }
+      detailEmpty.hidden = expanded.size > 0;
+    }
+    for (const [number, parts] of openOnes) {
+      parts.toggle.addEventListener("click", () => toggleAnimationOpen(number));
+    }
+    list.replaceChildren(index, detail);
   }
 
-  function renderAnimationPanel(anim: Animation): HTMLElement {
-    const panel = document.createElement("div");
-    panel.className = "animation-editor__animation";
-    panel.dataset.animation = String(anim.number);
+  interface OpenAnimation {
+    toggle: HTMLElement;
+    body: HTMLElement;
+    state: { stopPlayback: () => void; showCurrent: () => void };
+  }
 
-    const isExpanded = expanded.has(anim.number);
-    const toggleButton = createListRow({
+  function renderAnimationPanel(anim: Animation): OpenAnimation {
+    const toggle = createListRow({
       className: "animation-editor__animation-toggle",
       expandable: true,
-      expanded: isExpanded,
+      expanded: false,
       text: tCount(
         "animations.animationToggle",
         anim.frames.length,
@@ -341,32 +411,19 @@ export function renderAnimationEditor(
         { number: String(anim.number) },
       ),
     });
+    toggle.dataset.animation = String(anim.number);
 
     const body = document.createElement("div");
     body.className = "animation-editor__animation-body";
-    body.hidden = !isExpanded;
-    const bodyState = renderAnimationBody(body, anim);
-
-    toggleButton.addEventListener("click", () => {
-      const nowExpanded = body.hidden;
-      body.hidden = !nowExpanded;
-      toggleButton.toggleAttribute("expanded", nowExpanded);
-      if (nowExpanded) {
-        expanded.add(anim.number);
-      } else {
-        expanded.delete(anim.number);
-        bodyState.stopPlayback();
-      }
-    });
-
-    panel.append(toggleButton, body);
-    return panel;
+    body.dataset.animation = String(anim.number);
+    const state = renderAnimationBody(body, anim);
+    return { toggle, body, state };
   }
 
   function renderAnimationBody(
     body: HTMLElement,
     anim: Animation,
-  ): { stopPlayback: () => void } {
+  ): { stopPlayback: () => void; showCurrent: () => void } {
     let frames: Frame[] = anim.frames;
     let loopStart = anim.loopStart;
 
@@ -547,17 +604,24 @@ export function renderAnimationEditor(
 
     renderFrames();
     renderClsnPanel();
-    body.append(
+    const stage = document.createElement("div");
+    stage.className = "animation-editor__stage";
+    stage.append(playback.element, clsnPanel);
+    const fields = document.createElement("div");
+    fields.className = "animation-editor__fields";
+    fields.append(
       loopStartLabel,
       framesList,
       addFrameButton,
       removeAnimationButton,
       removeConfirmArea,
-      clsnPanel,
-      playback.element,
     );
+    body.append(stage, fields);
 
-    return { stopPlayback: playback.pause };
+    return {
+      stopPlayback: playback.pause,
+      showCurrent: playback.showCurrent,
+    };
   }
 
   function renderFrameRow(
@@ -918,17 +982,43 @@ export function renderAnimationEditor(
     boxesLayer.className = "animation-editor__boxes-layer";
     overlayWrapper.append(canvas, boxesLayer);
     viewport.appendChild(overlayWrapper);
+    // The viewport zooms everything it holds, labels and handles included:
+    // the boxes read the zoom from here to draw those at their normal size.
+    viewport.addEventListener("wuik-viewport-change", (event) => {
+      const { scale } = (event as CustomEvent<{ scale: number }>).detail;
+      overlayWrapper.style.setProperty("--stage-scale", String(scale));
+    });
 
-    // A 3D frame's canvas is larger than the model: the character axis, where
-    // the Clsn boxes are measured from, sits inside it, so the boxes layer
-    // moves there. A sprite frame keeps its canvas corner as the origin.
+    // The Clsn boxes are measured from the character's axis, not from the
+    // corner of an image. A 3D frame's canvas is larger than the model, with
+    // the axis inside it. A sprite is drawn in a box that holds its axis (the
+    // same box the playback stage uses), and the boxes layer sits there.
     const pose = frame.pose;
+    let placed: StagePlacement | undefined;
     if (pose) {
       canvas.width = PREVIEW_LAYOUT.width;
       canvas.height = PREVIEW_LAYOUT.height;
       boxesLayer.classList.add("animation-editor__boxes-layer--model");
       boxesLayer.style.left = `${PREVIEW_LAYOUT.axisX}px`;
       boxesLayer.style.top = `${PREVIEW_LAYOUT.axisY}px`;
+    } else {
+      const spriteByKey = new Map<string, Sprite>();
+      for (const group of spriteGroups) {
+        for (const sprite of group.sprites) {
+          spriteByKey.set(`${sprite.group},${sprite.image}`, sprite);
+        }
+      }
+      const box = composeAnimationBox([frame], spriteByKey, {
+        includeClsn: false,
+        includeOrigin: true,
+      });
+      const placement = box.placements[0];
+      if (placement !== null && placement !== undefined) {
+        placed = { box, placement };
+        boxesLayer.classList.add("animation-editor__boxes-layer--model");
+        boxesLayer.style.left = `${box.originX}px`;
+        boxesLayer.style.top = `${box.originY}px`;
+      }
     }
     const viewControls =
       pose && modelSource
@@ -1558,7 +1648,13 @@ export function renderAnimationEditor(
             status.textContent = t("animations.loading", "Loading…");
           },
           onPixels(result) {
-            deps.drawPixels(canvas, result.pixels, result.width, result.height);
+            deps.drawPixels(
+              canvas,
+              result.pixels,
+              result.width,
+              result.height,
+              placed,
+            );
             canvas.hidden = false;
             status.textContent = "";
             resetViewportToFit(viewport);
@@ -1592,6 +1688,7 @@ export function renderAnimationEditor(
             pendingEdit.pixels,
             pendingEdit.width,
             pendingEdit.height,
+            placed,
           );
           canvas.hidden = false;
           resetViewportToFit(viewport);
@@ -1628,6 +1725,8 @@ export function renderAnimationEditor(
     element: HTMLElement;
     pause: () => void;
     refreshControlsState: () => void;
+    /** Draws the frame the playback is on, for when its animation is opened. */
+    showCurrent: () => void;
   } {
     const element = document.createElement("div");
     element.className = "animation-editor__playback";
@@ -1648,6 +1747,16 @@ export function renderAnimationEditor(
     let drawnOnce = false;
     let lastFrameIndex = 0;
     let hasShownFrame = false;
+    // One fit when the stage first has a size, then only when the box changes
+    // size: never at each frame, which would make the picture jump.
+    const viewportFit = createViewportFit(viewport);
+    let fittedSize = "";
+    function fitStage(): void {
+      const size = `${canvas.width}x${canvas.height}`;
+      if (size === fittedSize) return;
+      fittedSize = size;
+      viewportFit.fit();
+    }
     const viewControls = modelSource
       ? createModelViewControls(paletteSlots, () => {
           // A new facing or palette redraws the frame on screen when it is a 3D one.
@@ -1720,7 +1829,7 @@ export function renderAnimationEditor(
           canvas.classList.remove("is-outdated");
           drawnOnce = true;
           status.textContent = "";
-          resetViewportToFit(viewport);
+          fitStage();
         },
         onFailure(detail) {
           showPlaybackFailure(detail);
@@ -1765,10 +1874,11 @@ export function renderAnimationEditor(
           pendingEdit.pixels,
           pendingEdit.width,
           pendingEdit.height,
+          stagePlacement(index),
         );
         canvas.hidden = false;
         status.textContent = "";
-        resetViewportToFit(viewport);
+        fitStage();
         return;
       }
       void runPreview(
@@ -1786,12 +1896,18 @@ export function renderAnimationEditor(
             status.textContent = t("animations.loading", "Loading…");
           },
           onPixels(result) {
-            drawPixels(canvas, result.pixels, result.width, result.height);
+            drawPixels(
+              canvas,
+              result.pixels,
+              result.width,
+              result.height,
+              stagePlacement(index),
+            );
             canvas.hidden = false;
             canvas.classList.remove("is-outdated");
             drawnOnce = true;
             status.textContent = "";
-            resetViewportToFit(viewport);
+            fitStage();
           },
           onFailure(detail) {
             showPlaybackFailure(detail);
@@ -1802,6 +1918,17 @@ export function renderAnimationEditor(
           },
         },
       );
+    }
+
+    /** Where frame `index` sits in the one box of the whole animation, so the axis stays still from frame to frame. */
+    function stagePlacement(index: number): StagePlacement | undefined {
+      const box = composeAnimationBox(getFrames(), spriteMetadataByKey(), {
+        includeClsn: false,
+        includeOrigin: true,
+      });
+      const placement = box.placements[index];
+      if (placement === null || placement === undefined) return undefined;
+      return { box, placement };
     }
 
     function scheduleNext(): void {
@@ -1889,7 +2016,14 @@ export function renderAnimationEditor(
 
     refreshButtons();
 
-    return { element, pause, refreshControlsState: refreshButtons };
+    return {
+      element,
+      pause,
+      refreshControlsState: refreshButtons,
+      showCurrent() {
+        if (getFrames().length > 0) showFrame(currentIndex);
+      },
+    };
   }
 
   function renderRemoveAnimationConfirm(
@@ -2004,7 +2138,7 @@ export function renderAnimationEditor(
       refocus.animation === null
         ? root
         : (root.querySelector<HTMLElement>(
-            `[data-animation="${refocus.animation}"]`,
+            `.animation-editor__animation-body[data-animation="${refocus.animation}"]`,
           ) ?? root);
     // Focusing re-runs the box's focus handler, which keeps the mode badge.
     scope

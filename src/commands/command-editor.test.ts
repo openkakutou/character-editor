@@ -186,7 +186,7 @@ describe("renderCommandEditor", () => {
     expect(onChange).toHaveBeenCalledWith(loadedCommandFile(), true);
   });
 
-  it("clears an existing command's input sequence and shows an inline error instead of committing an invalid command", async () => {
+  it("clears an existing command's input sequence and shows an inline error instead of committing an invalid command, keeping its link", async () => {
     const root = document.createElement("div");
     const onChange = vi.fn();
     renderCommandEditor(root, fixtureCharacter(), new Uint8Array([1]), {
@@ -206,11 +206,15 @@ describe("renderCommandEditor", () => {
     );
     const last = onChange.mock.calls.at(-1)?.[0] as CommandFile;
     expect(last.commands).toEqual([]);
-    // The existing state link is dropped along with the now-invalid
-    // command, not left dangling on a broken row's stale name -- the
-    // always-state container itself is left in place, just with no
-    // ChangeState controller pointing at this command anymore.
-    expect(last.states[0]?.controllers).toEqual([]);
+    // The state link stays while the row is broken: a typo must not delete
+    // a controller, and fixing the row finds it exactly as it was.
+    expect(last.states[0]?.controllers).toEqual([
+      {
+        type: "ChangeState",
+        triggers: ['command = "QCF_a"'],
+        parameters: { value: "1000" },
+      },
+    ]);
   });
 
   it("builds each command as a kit panel whose numeric fields share the one field class (flow 003, F10, F21)", async () => {
@@ -385,32 +389,140 @@ describe("renderCommandEditor", () => {
     expect(controllers[0].parameters.value).toBe("1000");
   });
 
-  it("flags two commands sharing the same name, committing neither", async () => {
+  it("keeps two commands that share a name and shows no error on either", async () => {
     const root = document.createElement("div");
     const onChange = vi.fn();
-    renderCommandEditor(root, fixtureCharacter(), null, { onChange });
-
-    addButton(root).click();
-    addButton(root).click();
+    const twoSameName = loadedCommandFile({
+      commands: [
+        { name: "Twin", input: "~D, F, x", time: 20, bufferTime: 1 },
+        { name: "Twin", input: "~D, F, y", time: 20, bufferTime: 1 },
+      ],
+      states: [],
+    });
+    renderCommandEditor(root, fixtureCharacter(), new Uint8Array([1]), {
+      onChange,
+      loadCmd: stubLoadCmd({ ok: true, commandFile: twoSameName }),
+    });
+    await vi.waitFor(() => {
+      expect(rows(root)).toHaveLength(2);
+    });
     const [first, second] = rows(root);
+    expect(textField(first, "name").getAttribute("error")).toBeNull();
+    expect(textField(second, "name").getAttribute("error")).toBeNull();
 
-    typeText(textField(first, "name"), "Dup");
-    leaveText(textField(first, "name"));
-    typeText(textField(first, "input"), "a");
-    leaveText(textField(first, "input"));
-    typeText(textField(second, "name"), "Dup");
-    leaveText(textField(second, "name"));
-    typeText(textField(second, "input"), "b");
-    leaveText(textField(second, "input"));
+    setValue(numberField(first, "time"), "25");
+    blur(numberField(first, "time"));
 
-    expect(textField(first, "name").getAttribute("error")).toBe(
-      "Another command already uses this name.",
-    );
-    expect(textField(second, "name").getAttribute("error")).toBe(
-      "Another command already uses this name.",
-    );
     const last = onChange.mock.calls.at(-1)?.[0] as CommandFile;
-    expect(last.commands).toEqual([]);
+    expect(last.commands).toEqual([
+      { name: "Twin", input: "~D, F, x", time: 25, bufferTime: 1 },
+      { name: "Twin", input: "~D, F, y", time: 20, bufferTime: 1 },
+    ]);
+  });
+
+  it("leaves a linked controller exactly as loaded when only a command's timing is edited", async () => {
+    const root = document.createElement("div");
+    const onChange = vi.fn();
+    const richController = {
+      type: "ChangeState",
+      triggers: ['command = "QCF_a"', "power >= 1000", "ctrl"],
+      parameters: { value: "1000", ctrl: "0" },
+    };
+    const file = loadedCommandFile({
+      states: [stateDef({ number: -1, controllers: [richController] })],
+    });
+    renderCommandEditor(root, fixtureCharacter(), new Uint8Array([1]), {
+      onChange,
+      loadCmd: stubLoadCmd({ ok: true, commandFile: file }),
+    });
+    await vi.waitFor(() => {
+      expect(rows(root)).toHaveLength(1);
+    });
+    const row = rows(root)[0];
+
+    setValue(numberField(row, "time"), "30");
+    blur(numberField(row, "time"));
+
+    const last = onChange.mock.calls.at(-1)?.[0] as CommandFile;
+    expect(last.commands[0].time).toBe(30);
+    expect(last.states[0]?.controllers).toEqual([richController]);
+  });
+
+  it("keeps a command that changes to a state defined outside the character's own files, such as a common state", async () => {
+    const root = document.createElement("div");
+    const onChange = vi.fn();
+    const file = loadedCommandFile({
+      commands: [
+        { name: "FF", input: "F, F", time: 10, bufferTime: 0 },
+        { name: "QCF_a", input: "~D, DF, F, a", time: 0, bufferTime: 0 },
+      ],
+      states: [
+        stateDef({
+          number: -1,
+          controllers: [
+            {
+              type: "ChangeState",
+              triggers: ['command = "FF"'],
+              parameters: { value: "100" },
+            },
+          ],
+        }),
+      ],
+    });
+    renderCommandEditor(root, fixtureCharacter(), new Uint8Array([1]), {
+      onChange,
+      loadCmd: stubLoadCmd({ ok: true, commandFile: file }),
+    });
+    await vi.waitFor(() => {
+      expect(rows(root)).toHaveLength(2);
+    });
+    const [ff, other] = rows(root);
+    expect(fieldError(ff, "targetState").hidden).toBe(true);
+
+    setValue(numberField(other, "time"), "9");
+    blur(numberField(other, "time"));
+
+    const last = onChange.mock.calls.at(-1)?.[0] as CommandFile;
+    expect(last.commands.map((c) => c.name)).toEqual(["FF", "QCF_a"]);
+  });
+
+  it("keeps a linked controller's other triggers and parameters when its command is renamed", async () => {
+    const root = document.createElement("div");
+    const onChange = vi.fn();
+    const file = loadedCommandFile({
+      states: [
+        stateDef({
+          number: -1,
+          controllers: [
+            {
+              type: "ChangeState",
+              triggers: ['command = "QCF_a"', "power >= 1000"],
+              parameters: { value: "1000", ctrl: "0" },
+            },
+          ],
+        }),
+      ],
+    });
+    renderCommandEditor(root, fixtureCharacter(), new Uint8Array([1]), {
+      onChange,
+      loadCmd: stubLoadCmd({ ok: true, commandFile: file }),
+    });
+    await vi.waitFor(() => {
+      expect(rows(root)).toHaveLength(1);
+    });
+    const row = rows(root)[0];
+
+    typeText(textField(row, "name"), "Fireball");
+    leaveText(textField(row, "name"));
+
+    const last = onChange.mock.calls.at(-1)?.[0] as CommandFile;
+    expect(last.states[0]?.controllers).toEqual([
+      {
+        type: "ChangeState",
+        triggers: ['command = "Fireball"', "power >= 1000"],
+        parameters: { value: "1000", ctrl: "0" },
+      },
+    ]);
   });
 
   it("removes a command and its target-state link immediately", async () => {

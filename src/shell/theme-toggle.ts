@@ -1,6 +1,38 @@
 import { onLocaleChange, t } from "../i18n/i18n.ts";
 
 const THEME_EVENT = "character-editor-theme";
+const THEME_STORAGE_KEY = "character-editor-theme-choice";
+
+function readChoice(): string | null {
+  try {
+    return window.localStorage.getItem(THEME_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeChoice(theme: string): void {
+  try {
+    window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+  } catch {
+    // Storage blocked: the choice simply is not remembered.
+  }
+}
+
+/**
+ * Sets the theme the page starts with: the one chosen last time, else the
+ * system's. The kit follows no system theme by itself, an app sets `data-theme`.
+ */
+export function applyInitialTheme(): void {
+  const choice = readChoice();
+  let theme = "dark";
+  if (choice === "light" || choice === "dark") {
+    theme = choice;
+  } else if (window.matchMedia?.("(prefers-color-scheme: light)").matches) {
+    theme = "light";
+  }
+  document.documentElement.setAttribute("data-theme", theme);
+}
 
 /** Dark is the kit's default: only an explicit `light` makes it light. */
 export function isDarkTheme(): boolean {
@@ -23,10 +55,9 @@ export function createThemeToggle(): { element: HTMLElement; destroy(): void } {
   }
 
   element.addEventListener("click", () => {
-    document.documentElement.setAttribute(
-      "data-theme",
-      isDarkTheme() ? "light" : "dark",
-    );
+    const next = isDarkTheme() ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    writeChoice(next);
     document.dispatchEvent(new Event(THEME_EVENT));
   });
   document.addEventListener(THEME_EVENT, refresh);

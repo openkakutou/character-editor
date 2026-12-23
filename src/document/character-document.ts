@@ -52,6 +52,14 @@ export interface CharacterDocument {
    */
   commandFile: CommandFile;
   /**
+   * The `.cmd` model exactly as it was parsed at load, set by the command
+   * editor's one-time seed. While `commandFile` still equals it, Export passes
+   * the original bytes through: the model alone can not give them back (text
+   * in another encoding than UTF-8, Shift-JIS command names for one, is
+   * decoded lossily).
+   */
+  loadedCommandFile?: CommandFile;
+  /**
    * Files the browser could not read when the folder was opened (UX flow 002):
    * the character is editable without them, and each one leaves this list
    * when replaced (a history entry, so Undo puts it back).
@@ -254,7 +262,8 @@ export function setCommandFile(commandFile: CommandFile): void {
  * every other mutator's guard.
  */
 export function seedCommandFile(commandFile: CommandFile): void {
-  applyCommandFileSnapshot(commandFile);
+  if (current === null) return;
+  current = { ...current, commandFile, loadedCommandFile: commandFile };
 }
 
 interface ReplacementSnapshot {

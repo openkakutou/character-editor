@@ -126,9 +126,25 @@ const fakeTimer: PlaybackTimer = {
 
 function setup(
   frames: Frame[],
-  options: { withModel?: boolean; onChange?: OnChange } = {},
+  options: {
+    withModel?: boolean;
+    onChange?: OnChange;
+    /** Let the playback stage draw through the fake renderer too. */
+    playback?: boolean;
+  } = {},
 ) {
-  const { render, calls } = fakeRenderer();
+  const { render: renderBox, calls } = fakeRenderer();
+  // These tests are about the box editor's preview: the playback stage, which
+  // also draws the first frame when an animation opens, never settles here.
+  const render: RenderModelFrame = (canvas, model, request, isCurrent) => {
+    const isStage = canvas.classList.contains(
+      "animation-editor__playback-canvas",
+    );
+    if (isStage && options.playback !== true) {
+      return new Promise<void>(() => undefined);
+    }
+    return renderBox(canvas, model, request, isCurrent);
+  };
   const root = document.createElement("div");
   const onChange = options.onChange ?? vi.fn<OnChange>();
   const modelOptions =
@@ -146,7 +162,7 @@ function setup(
   });
   click(
     root.querySelector(
-      '[data-animation="0"] .animation-editor__animation-toggle',
+      '.animation-editor__animation-toggle[data-animation="0"]',
     ),
   );
   return { root, calls, onChange };
@@ -221,15 +237,17 @@ describe("animation editor, box editor preview of a 3D frame", () => {
     expect(layer.style.top).toBe(`${PREVIEW_LAYOUT.axisY}px`);
   });
 
-  it("leaves a sprite frame's boxes layer where it was, and never calls the 3D renderer", () => {
+  it("puts a sprite frame's boxes layer on the sprite's axis, and never calls the 3D renderer", () => {
     const { root, calls } = setup([spriteFrame()]);
     const editor = openBoxEditor(root);
     const layer = need(
       editor.querySelector<HTMLElement>(".animation-editor__boxes-layer"),
       "boxes layer",
     );
-    expect(layer.style.left).toBe("");
-    expect(layer.style.top).toBe("");
+    // The sprite is 4x4 with its axis at its corner: the box keeps 4 pixels of
+    // room around the axis for its mark, so the axis lies 4 right and 4 down.
+    expect(layer.style.left).toBe("4px");
+    expect(layer.style.top).toBe("4px");
     expect(calls).toHaveLength(0);
     expect(editor.querySelector('[data-field="preview-facing"]')).toBeNull();
   });
@@ -356,7 +374,7 @@ describe("animation editor, box editor preview of a 3D frame", () => {
     );
     click(
       root.querySelector(
-        '[data-animation="0"] .animation-editor__animation-toggle',
+        '.animation-editor__animation-toggle[data-animation="0"]',
       ),
     );
     openBoxEditor(root);
@@ -395,7 +413,9 @@ describe("animation editor, playback preview with 3D frames", () => {
   }
 
   it("draws a 3D frame with the renderer when stepping onto it, and keeps the sprite path for sprite frames", async () => {
-    const { root, calls } = setup([spriteFrame(), poseFrame()]);
+    const { root, calls } = setup([spriteFrame(), poseFrame()], {
+      playback: true,
+    });
     click(playback(root).querySelector('[data-action="step"]'));
     expect(calls).toHaveLength(1);
     expect(calls[0].request).toEqual({
@@ -424,14 +444,16 @@ describe("animation editor, playback preview with 3D frames", () => {
   }
 
   it("offers facing only for an action that has a 3D frame", () => {
-    const mixed = setup([spriteFrame(), poseFrame()]);
+    const mixed = setup([spriteFrame(), poseFrame()], { playback: true });
     expect(facingLabel(mixed.root).hidden).toBe(false);
     const spritesOnly = setup([spriteFrame()]);
     expect(facingLabel(spritesOnly.root).hidden).toBe(true);
   });
 
   it("uses the facing and palette chosen in the playback controls", () => {
-    const { root, calls } = setup([spriteFrame(), poseFrame()]);
+    const { root, calls } = setup([spriteFrame(), poseFrame()], {
+      playback: true,
+    });
     choose(playback(root), "preview-palette", "2");
     choose(playback(root), "preview-facing", "-1");
     expect(calls).toHaveLength(0);
@@ -445,7 +467,9 @@ describe("animation editor, playback preview with 3D frames", () => {
   });
 
   it("shows the failure placeholder when the renderer rejects", async () => {
-    const { root, calls } = setup([spriteFrame(), poseFrame()]);
+    const { root, calls } = setup([spriteFrame(), poseFrame()], {
+      playback: true,
+    });
     click(playback(root).querySelector('[data-action="step"]'));
     calls[0].reject(new Error("Clip Punch_Jab does not exist in the model"));
     await settle();

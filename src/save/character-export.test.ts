@@ -157,6 +157,83 @@ describe("exportCharacterFiles", () => {
     expect(cmd?.unchanged).toBe(false);
   });
 
+  it("passes the .cmd through byte for byte when its commands were not edited, never re-encoding it", async () => {
+    const loaded: CommandFile = {
+      remap: {},
+      defaults: { time: 15, bufferTime: 1 },
+      commands: [
+        { name: "QCF_a", input: "~D, DF, F, a", time: 0, bufferTime: 0 },
+      ],
+      states: [],
+    };
+    const original = new Uint8Array([0x6e, 0x61, 0x6d, 0x65, 0x94, 0xf9]);
+    const doc = baseDocument({
+      files: {
+        def: textBytes("def"),
+        air: textBytes("air"),
+        sff: textBytes(""),
+        cns: textBytes("cns"),
+        cmd: original,
+      },
+      commandFile: structuredClone(loaded),
+      loadedCommandFile: loaded,
+    });
+    const saveCmd = okSave(textBytes("re-encoded cmd"));
+
+    const result = await exportCharacterFiles(doc, {
+      saveDef: okSave(doc.files.def),
+      saveAir: okSave(doc.files.air),
+      saveCns: okSave(doc.files.cns),
+      saveCmd,
+    });
+
+    if (!result.ok) throw new Error("expected an ok result");
+    const cmd = result.files.find((f) => f.kind === "cmd");
+    expect(cmd?.bytes).toEqual(original);
+    expect(cmd?.unchanged).toBe(true);
+    expect(saveCmd).not.toHaveBeenCalled();
+  });
+
+  it("serializes the .cmd again once a command was edited", async () => {
+    const loaded: CommandFile = {
+      remap: {},
+      defaults: { time: 15, bufferTime: 1 },
+      commands: [
+        { name: "QCF_a", input: "~D, DF, F, a", time: 0, bufferTime: 0 },
+      ],
+      states: [],
+    };
+    const edited: CommandFile = {
+      ...loaded,
+      commands: [{ ...loaded.commands[0], time: 9 }],
+    };
+    const doc = baseDocument({
+      files: {
+        def: textBytes("def"),
+        air: textBytes("air"),
+        sff: textBytes(""),
+        cns: textBytes("cns"),
+        cmd: textBytes("original cmd"),
+      },
+      commandFile: edited,
+      loadedCommandFile: loaded,
+    });
+    const saveCmd = okSave(textBytes("new cmd"));
+
+    const result = await exportCharacterFiles(doc, {
+      saveDef: okSave(doc.files.def),
+      saveAir: okSave(doc.files.air),
+      saveCns: okSave(doc.files.cns),
+      saveCmd,
+    });
+
+    if (!result.ok) throw new Error("expected an ok result");
+    expect(saveCmd).toHaveBeenCalledTimes(1);
+    expect(result.files.find((f) => f.kind === "cmd")?.bytes).toEqual(
+      textBytes("new cmd"),
+    );
+  });
+
   it("excludes .cmd when there was no original file and no commands were added", async () => {
     const doc = baseDocument();
     const saveCmd = okSave(textBytes("cmd"));
@@ -270,6 +347,29 @@ describe("exportCharacterFiles", () => {
     );
     expect(blank.files.find((f) => f.kind === "cns")?.fileName).toBe(
       "character.cns",
+    );
+  });
+
+  it("names the exported definition after the .def file that was loaded", async () => {
+    const doc = baseDocument({
+      files: {
+        def: textBytes("def"),
+        air: textBytes("air"),
+        sff: textBytes(""),
+        cns: textBytes("cns"),
+        defFileName: "Kung Fu Man.def",
+      },
+    });
+
+    const result = await exportCharacterFiles(doc, {
+      saveDef: okSave(doc.files.def),
+      saveAir: okSave(doc.files.air),
+      saveCns: okSave(doc.files.cns),
+    });
+
+    if (!result.ok) throw new Error("expected an ok result");
+    expect(result.files.find((f) => f.kind === "def")?.fileName).toBe(
+      "Kung Fu Man.def",
     );
   });
 

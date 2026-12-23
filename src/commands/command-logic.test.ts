@@ -4,6 +4,7 @@ import type { StateDef } from "../wasm/types.ts";
 import {
   emptyCommandFile,
   findLinkedStateNumber,
+  renameLinkedCommand,
   setLinkedState,
   validateCommandRow,
 } from "./command-logic.ts";
@@ -41,7 +42,7 @@ describe("emptyCommandFile", () => {
 
 describe("validateCommandRow", () => {
   it("passes for a well-formed row with no target state", () => {
-    const result = validateCommandRow("QCF_a", "~D, DF, F, a", "", [], [0]);
+    const result = validateCommandRow("QCF_a", "~D, DF, F, a", "", [0]);
 
     expect(result).toEqual({
       nameError: null,
@@ -52,13 +53,7 @@ describe("validateCommandRow", () => {
   });
 
   it("passes for a well-formed row mapped to an existing target state", () => {
-    const result = validateCommandRow(
-      "QCF_a",
-      "~D, DF, F, a",
-      "1000",
-      [],
-      [1000],
-    );
+    const result = validateCommandRow("QCF_a", "~D, DF, F, a", "1000", [1000]);
 
     expect(result.nameError).toBeNull();
     expect(result.inputError).toBeNull();
@@ -67,25 +62,19 @@ describe("validateCommandRow", () => {
   });
 
   it("flags a blank name", () => {
-    const result = validateCommandRow("  ", "a", "", [], []);
+    const result = validateCommandRow("  ", "a", "", []);
 
     expect(result.nameError).toBe("Name cannot be empty.");
   });
 
-  it("flags a name already used by another command", () => {
-    const result = validateCommandRow("QCF_a", "a", "", ["QCF_a", "b"], []);
-
-    expect(result.nameError).toBe("Another command already uses this name.");
-  });
-
   it("flags an empty input sequence", () => {
-    const result = validateCommandRow("a", "   ", "", [], []);
+    const result = validateCommandRow("a", "   ", "", []);
 
     expect(result.inputError).toBe("Input sequence cannot be empty.");
   });
 
   it("flags a non-numeric target state", () => {
-    const result = validateCommandRow("a", "a", "abc", [], [0, 1]);
+    const result = validateCommandRow("a", "a", "abc", [0, 1]);
 
     expect(result.targetStateError).toBe(
       "Target state must be a whole number.",
@@ -94,14 +83,14 @@ describe("validateCommandRow", () => {
   });
 
   it("flags a target state number that doesn't exist among the character's StateDefs", () => {
-    const result = validateCommandRow("a", "a", "42", [], [0, 1]);
+    const result = validateCommandRow("a", "a", "42", [0, 1]);
 
     expect(result.targetStateError).toBe("No state 42 exists.");
     expect(result.targetState).toBeNull();
   });
 
   it("accumulates independent errors for name, input, and target state at once", () => {
-    const result = validateCommandRow("", "", "42", [], [0]);
+    const result = validateCommandRow("", "", "42", [0]);
 
     expect(result.nameError).not.toBeNull();
     expect(result.inputError).not.toBeNull();
@@ -118,7 +107,7 @@ describe("validateCommandRow", () => {
       await initAppI18n();
       await getI18n()?.changeLanguage("fr");
 
-      const result = validateCommandRow("", "", "99", [], [0]);
+      const result = validateCommandRow("", "", "99", [0]);
       expect(result.nameError).toBe("Le nom ne peut pas être vide.");
       expect(result.inputError).toBe(
         "La séquence d'entrée ne peut pas être vide.",
@@ -244,5 +233,43 @@ describe("setLinkedState", () => {
     const after = setLinkedState(before, "QCF_a", null);
 
     expect(after).toEqual(before);
+  });
+});
+
+describe("renameLinkedCommand", () => {
+  it("re-points only the command trigger and keeps the other triggers and parameters", () => {
+    const states: StateDef[] = [
+      {
+        ...stateDef(),
+        controllers: [
+          {
+            type: "ChangeState",
+            triggers: ['command = "old"', "power >= 1000"],
+            parameters: { value: "3000", ctrl: "0" },
+          },
+          {
+            type: "ChangeState",
+            triggers: ['command = "other"'],
+            parameters: { value: "200" },
+          },
+        ],
+      },
+    ];
+
+    const renamed = renameLinkedCommand(states, "old", "new");
+
+    expect(renamed[0].controllers).toEqual([
+      {
+        type: "ChangeState",
+        triggers: ['command = "new"', "power >= 1000"],
+        parameters: { value: "3000", ctrl: "0" },
+      },
+      {
+        type: "ChangeState",
+        triggers: ['command = "other"'],
+        parameters: { value: "200" },
+      },
+    ]);
+    expect(states[0].controllers[0].triggers[0]).toBe('command = "old"');
   });
 });

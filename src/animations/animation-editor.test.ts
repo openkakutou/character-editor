@@ -121,7 +121,7 @@ function need<T>(el: T | null, what: string): T {
 function toggleAnimation(root: HTMLElement, number: number): void {
   click(
     root.querySelector<HTMLButtonElement>(
-      `[data-animation="${number}"] .animation-editor__animation-toggle`,
+      `.animation-editor__animation-toggle[data-animation="${number}"]`,
     ),
   );
 }
@@ -857,6 +857,178 @@ describe("renderAnimationEditor — keyboard Clsn resize mode", () => {
   });
 });
 
+describe("renderAnimationEditor — box editor origin", () => {
+  it("measures the hit and hurt boxes from the sprite's axis, not from the corner of its image", async () => {
+    const root = document.createElement("div");
+    const drawPixels = vi.fn();
+    renderAnimationEditor(
+      root,
+      fixtureCharacter({
+        animations: [
+          {
+            number: 0,
+            frames: [
+              frame({
+                clsn2: [{ left: -13, top: -79, right: 16, bottom: 0 }],
+              }),
+            ],
+            loopStart: 0,
+          },
+        ],
+        sprites: [
+          {
+            index: 0,
+            sprites: [
+              {
+                group: 0,
+                image: 0,
+                width: 50,
+                height: 100,
+                axisX: 25,
+                axisY: 100,
+                palette: 0,
+              },
+            ],
+          },
+        ],
+      }),
+      new Uint8Array([1]),
+      [],
+      {
+        onChange: vi.fn(),
+        playbackTimer: fakeTimer(),
+        resolveSpritePixels: stubResolvePixels,
+        drawPixels,
+      },
+    );
+    toggleAnimation(root, 0);
+    click(
+      root.querySelector('[data-animation="0"] [data-action="toggle-clsn"]'),
+    );
+
+    const layer = need(
+      root.querySelector<HTMLElement>(".animation-editor__boxes-layer"),
+      "boxes layer",
+    );
+    // The sprite spans x -25..25 and y -100..0 around the axis: the axis
+    // lies 25 pixels right of, and 100 below, the top-left of the box.
+    expect(layer.style.left).toBe("25px");
+    expect(layer.style.top).toBe("100px");
+    await vi.waitFor(() => {
+      const editorDraw = drawPixels.mock.calls.find((call) => call[4]);
+      expect(editorDraw?.[4].box.originX).toBe(25);
+      expect(editorDraw?.[4].box.originY).toBe(100);
+    });
+  });
+});
+
+describe("renderAnimationEditor — box editor zoom", () => {
+  it("tells its boxes how far the viewport is zoomed, so their labels and handles keep their size", () => {
+    const root = document.createElement("div");
+    renderAnimationEditor(
+      root,
+      fixtureCharacter({
+        animations: [{ number: 0, frames: [frame()], loopStart: 0 }],
+        sprites: spriteGroups(),
+      }),
+      null,
+      [],
+      { onChange: vi.fn() },
+    );
+    toggleAnimation(root, 0);
+    click(
+      root.querySelector('[data-animation="0"] [data-action="toggle-clsn"]'),
+    );
+    const viewport = need(
+      root.querySelector<HTMLElement>(".animation-editor__viewport"),
+      "viewport",
+    );
+    const wrapper = need(
+      root.querySelector<HTMLElement>(".animation-editor__overlay-wrapper"),
+      "overlay wrapper",
+    );
+
+    viewport.dispatchEvent(
+      new CustomEvent("wuik-viewport-change", {
+        detail: { scale: 4.5, x: 0, y: 0 },
+      }),
+    );
+
+    expect(wrapper.style.getPropertyValue("--stage-scale")).toBe("4.5");
+  });
+});
+
+describe("renderAnimationEditor — playback stage", () => {
+  it("draws every frame of an animation in one box on one origin, so the axis stays where it is between frames", async () => {
+    const root = document.createElement("div");
+    const drawPixels = vi.fn();
+    renderAnimationEditor(
+      root,
+      fixtureCharacter({
+        animations: [
+          {
+            number: 0,
+            frames: [frame({ image: 0 }), frame({ image: 1 })],
+            loopStart: 0,
+          },
+        ],
+        sprites: [
+          {
+            index: 0,
+            sprites: [
+              {
+                group: 0,
+                image: 0,
+                width: 10,
+                height: 20,
+                axisX: 5,
+                axisY: 20,
+                palette: 0,
+              },
+              {
+                group: 0,
+                image: 1,
+                width: 30,
+                height: 20,
+                axisX: 15,
+                axisY: 20,
+                palette: 0,
+              },
+            ],
+          },
+        ],
+      }),
+      new Uint8Array([1]),
+      [],
+      {
+        onChange: vi.fn(),
+        playbackTimer: fakeTimer(),
+        resolveSpritePixels: stubResolvePixels,
+        drawPixels,
+      },
+    );
+    toggleAnimation(root, 0);
+    const scope = need(
+      root.querySelector<HTMLElement>(
+        '[data-animation="0"] .animation-editor__playback',
+      ),
+      "playback controls scope",
+    );
+
+    await vi.waitFor(() => expect(drawPixels).toHaveBeenCalledTimes(1));
+    click(action(scope, "step"));
+    await vi.waitFor(() => expect(drawPixels).toHaveBeenCalledTimes(2));
+
+    const first = drawPixels.mock.calls[0][4];
+    const second = drawPixels.mock.calls[1][4];
+    expect(first.box).toEqual(second.box);
+    expect(first.box.width).toBe(30);
+    expect(first.box.originX).toBe(15);
+    expect(first.placement.x).toBe(10);
+    expect(second.placement.x).toBe(0);
+  });
+});
+
 describe("renderAnimationEditor — playback preview", () => {
   function playbackControls(root: HTMLElement, animationNumber: number) {
     const scope = need(
@@ -1017,7 +1189,7 @@ describe("renderAnimationEditor — localization (backlog item 012)", () => {
     expect(
       root
         .querySelector(
-          '[data-animation="0"] .animation-editor__animation-toggle',
+          '.animation-editor__animation-toggle[data-animation="0"]',
         )
         ?.hasAttribute("expanded"),
     ).toBe(true);
@@ -1034,10 +1206,22 @@ describe("renderAnimationEditor — localization (backlog item 012)", () => {
       return { step: action(scope, "step") };
     }
 
+    /** Opening an animation draws its first frame once; `resolveSpritePixels` here is what the steps after that get. */
     function render(
-      resolveSpritePixels: AnimationEditorOptions["resolveSpritePixels"],
+      resolveSpritePixels: NonNullable<
+        AnimationEditorOptions["resolveSpritePixels"]
+      >,
       extra: Partial<AnimationEditorOptions> = {},
     ): HTMLElement {
+      let opened = false;
+      const afterOpening: NonNullable<
+        AnimationEditorOptions["resolveSpritePixels"]
+      > = (sff, requests, palette, bridgeOptions) => {
+        if (opened)
+          return resolveSpritePixels(sff, requests, palette, bridgeOptions);
+        opened = true;
+        return stubResolvePixels();
+      };
       const root = document.createElement("div");
       renderAnimationEditor(
         root,
@@ -1056,7 +1240,7 @@ describe("renderAnimationEditor — localization (backlog item 012)", () => {
         {
           onChange: vi.fn(),
           playbackTimer: fakeTimer(),
-          resolveSpritePixels,
+          resolveSpritePixels: afterOpening,
           drawPixels: noopDrawPixels,
           ...extra,
         },
@@ -1154,14 +1338,15 @@ describe("renderAnimationEditor — localization (backlog item 012)", () => {
         ]);
       const root = render(resolve, { drawPixels: draw });
       const { step } = playbackControls(root, 0);
-      step.click();
-      step.click();
       await vi.waitFor(() => expect(draw).toHaveBeenCalledTimes(1));
+      step.click();
+      step.click();
+      await vi.waitFor(() => expect(draw).toHaveBeenCalledTimes(2));
 
       release([{ ok: true, pixels: new Uint8Array(4), width: 1, height: 1 }]);
       await new Promise((r) => setTimeout(r, 20));
-      expect(draw).toHaveBeenCalledTimes(1);
-      expect(draw.mock.calls[0][2]).toBe(2);
+      expect(draw).toHaveBeenCalledTimes(2);
+      expect(draw.mock.calls[1][2]).toBe(2);
     });
   });
 });

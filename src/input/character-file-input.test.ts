@@ -595,6 +595,20 @@ describe("loadCharacterFromChosenDef / loadCharacterFromFolderFiles", () => {
     expect(result.status).toBe("success");
   });
 
+  it("remembers the name of the chosen .def file, so saving can give it back", async () => {
+    const folder = completeFolder();
+    const chosen = folder[0];
+
+    const result = await loadCharacterFromChosenDef(
+      chosen,
+      folder,
+      testOptions,
+    );
+
+    if (result.status !== "success") throw new Error("expected success");
+    expect(result.files.defFileName).toBe(chosen.file.name);
+  });
+
   describe("robust loading (flow 002)", () => {
     it("reports each named step in order, with the file count", async () => {
       const steps: string[] = [];

@@ -46,7 +46,7 @@ function stateDef(overrides: Partial<StateDef> = {}): StateDef {
 
 function toggle(root: HTMLElement, statedefNumber: number): HTMLButtonElement {
   const el = root.querySelector<HTMLButtonElement>(
-    `[data-statedef="${statedefNumber}"] .state-editor__statedef-toggle`,
+    `.state-editor__statedef-toggle[data-statedef="${statedefNumber}"]`,
   );
   if (!el) throw new Error(`toggle not found for statedef ${statedefNumber}`);
   return el;
@@ -151,9 +151,10 @@ describe("renderStateEditor", () => {
     click(toggle(root, 0));
 
     expect(controllerRows(root, 0)).toHaveLength(0);
-    expect(root.querySelector(`[data-statedef="0"]`)?.textContent).toMatch(
-      /no state controllers/i,
-    );
+    expect(
+      root.querySelector(`.state-editor__statedef-body[data-statedef="0"]`)
+        ?.textContent,
+    ).toMatch(/no state controllers/i);
   });
 
   it("commits an edited controller type, trigger, and parameter into a patch", () => {
@@ -657,7 +658,7 @@ describe("renderStateEditor", () => {
         "Logique d'état et de combat",
       );
       const toggle = root.querySelector(
-        '[data-statedef="5"] .state-editor__statedef-toggle',
+        '.state-editor__statedef-toggle[data-statedef="5"]',
       );
       // "type: A" (the raw domain value) survives untranslated inside the
       // otherwise-French summary.
@@ -672,13 +673,11 @@ describe("renderStateEditor", () => {
       });
       renderStateEditor(root, character, { onChange: vi.fn() });
       click(
-        root.querySelector(
-          '[data-statedef="0"] .state-editor__statedef-toggle',
-        ),
+        root.querySelector('.state-editor__statedef-toggle[data-statedef="0"]'),
       );
       expect(
         root
-          .querySelector('[data-statedef="0"] .state-editor__statedef-body')
+          .querySelector('.state-editor__statedef-body[data-statedef="0"]')
           ?.hasAttribute("hidden"),
       ).toBe(false);
 
@@ -690,7 +689,7 @@ describe("renderStateEditor", () => {
 
       expect(
         root
-          .querySelector('[data-statedef="0"] .state-editor__statedef-body')
+          .querySelector('.state-editor__statedef-body[data-statedef="0"]')
           ?.hasAttribute("hidden"),
       ).toBe(false);
     });

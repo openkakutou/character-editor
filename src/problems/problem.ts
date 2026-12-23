@@ -120,13 +120,13 @@ export const PROBLEM_DEFAULTS: Record<ProblemCode, ProblemDefaults> = {
     action: "Check your connection, then retry.",
   },
   "export.failed": {
-    title: "The export didn't finish",
-    action: "Try again, and check the problems listed in the Export section.",
+    title: "Saving didn't finish",
+    action: "Try again, and check the problems listed in the Save section.",
   },
   "export.fileFailed": {
-    title: "The export is blocked",
+    title: "Saving is blocked",
     cause: "{{fileName}} could not be saved.",
-    action: "Check the problems listed in the Export section, then try again.",
+    action: "Check the problems listed in the Save section, then try again.",
   },
   unknown: {
     title: "Something went wrong",

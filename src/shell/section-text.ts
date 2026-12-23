@@ -44,8 +44,8 @@ const DEFAULTS: Record<SectionId, SectionDefaults> = {
     help: "A hit box is where an attack touches; a hurt box is where the character can be hit. In the files they are called Clsn1 and Clsn2.",
   },
   output: {
-    title: "Export",
-    description: "Review the problems found, then export the character files.",
+    title: "Save",
+    description: "Review the problems found, then save the character files.",
   },
 };
 

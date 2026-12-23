@@ -3,6 +3,7 @@
     "languageLabel": "Langue",
     "title": "{{title}} — v{{version}}",
     "unsavedChanges": "Modifications non enregistrées",
+    "noUnsavedChanges": "Aucune modification non enregistrée",
     "undo": "Annuler",
     "undoAriaLabel": "Annuler la dernière modification",
     "redo": "Rétablir",
@@ -118,13 +119,13 @@
     "labelSeparator": " : ",
     "export": {
       "failed": {
-        "title": "L'export ne s'est pas terminé",
-        "action": "Réessayez, et vérifiez les problèmes listés dans la section Export."
+        "title": "L'enregistrement ne s'est pas terminé",
+        "action": "Réessayez, et vérifiez les problèmes listés dans la section Enregistrer."
       },
       "fileFailed": {
-        "title": "L'export est bloqué",
+        "title": "L'enregistrement est bloqué",
         "cause": "{{fileName}} n'a pas pu être enregistré.",
-        "action": "Vérifiez les problèmes listés dans la section Export, puis réessayez."
+        "action": "Vérifiez les problèmes listés dans la section Enregistrer, puis réessayez."
       }
     }
   },
@@ -381,7 +382,6 @@
     "unnamed": "(sans nom)",
     "remove": "Supprimer",
     "nameEmpty": "Le nom ne peut pas être vide.",
-    "nameDuplicate": "Une autre commande utilise déjà ce nom.",
     "inputEmpty": "La séquence d'entrée ne peut pas être vide.",
     "targetStateNotWholeNumber": "L'état cible doit être un nombre entier.",
     "targetStateNotFound": "Aucun état {{state}} n'existe.",
@@ -452,16 +452,15 @@
     "commandNameEmpty": "La commande {{n}} n'a pas de nom.",
     "commandInputEmpty": "La commande {{n}} n'a pas de séquence de touches.",
     "animationMissingSprite_one": "L'animation {{number}} utilise {{count}} sprite qui n'existe pas.",
-    "animationMissingSprite_other": "L'animation {{number}} utilise {{count}} sprites qui n'existent pas.",
-    "commandNameDuplicate": "La commande « {{name}} » est définie plusieurs fois."
+    "animationMissingSprite_other": "L'animation {{number}} utilise {{count}} sprites qui n'existent pas."
   },
   "export": {
-    "savedAnnounce": "Export terminé. Tous les fichiers sont téléchargés.",
-    "blockedByErrors": "Corrigez les problèmes listés ici avant d'exporter.",
-    "running": "Export {{done}}/{{total}}",
-    "working": "Export en cours…",
+    "savedAnnounce": "Enregistré. Tous les fichiers sont téléchargés.",
+    "blockedByErrors": "Corrigez les problèmes listés ici avant d'enregistrer.",
+    "running": "Enregistrement {{done}}/{{total}}",
+    "working": "Enregistrement…",
     "saved": "Enregistré à {{time}}",
-    "failed": "Échec de l'export. Voir la section Export."
+    "failed": "Échec de l'enregistrement. Voir la section Enregistrer."
   },
   "undo": {
     "announce": "Annulé : {{action}}",
@@ -510,15 +509,15 @@
       "help": "Une zone d'attaque est l'endroit où un coup touche ; une zone vulnérable est l'endroit où le personnage peut être touché. Dans les fichiers, elles s'appellent Clsn1 et Clsn2."
     },
     "output": {
-      "title": "Export",
-      "description": "Vérifiez les problèmes trouvés, puis exportez les fichiers du personnage."
+      "title": "Enregistrer",
+      "description": "Vérifiez les problèmes trouvés, puis enregistrez les fichiers du personnage."
     }
   },
   "toolbar": {
-    "export": "Exporter",
+    "export": "Enregistrer",
     "menu": "Menu",
     "menuLabel": "Ouvrir les sections",
-    "openAnother": "Ouvrir un autre personnage",
+    "openAnother": "Ouvrir un autre personnage…",
     "help": "Aide",
     "helpLabel": "Aide et raccourcis clavier"
   },
@@ -544,10 +543,11 @@
     "notice": "Cette fenêtre est étroite pour l'édition ; élargissez-la à au moins 1024 px."
   },
   "home": {
-    "hint": "Déposez un dossier de personnage ou partez de zéro.",
+    "hint": "Ouvrez un dossier de personnage MUGEN ou Ikemen GO pour le modifier, ou commencez-en un nouveau.",
+    "sectionsHeading": "Ce que vous pouvez modifier",
     "save": {
       "note": {
-        "export": "Les modifications sont enregistrées par export."
+        "export": "Rien n'est envoyé. Enregistrer télécharge les fichiers modifiés, à remettre dans le dossier du personnage."
       }
     },
     "title": "Éditeur de personnage",
@@ -559,7 +559,7 @@
     "body": "Les modifications depuis le dernier export seront perdues.",
     "cancel": "Annuler",
     "discard": "Abandonner les modifications",
-    "exportFirst": "Exporter d'abord"
+    "exportFirst": "Enregistrer d'abord"
   },
   "help": {
     "title": "Raccourcis clavier",
@@ -589,7 +589,7 @@
     "goTo": "Aller au problème",
     "goToLabel": "Aller au problème : {{message}}",
     "noFiles": "Les fichiers ne peuvent pas être préparés tant que le problème ci-dessus n'est pas corrigé.",
-    "filesNote": "Utilisez Exporter dans la barre d'outils pour tous les télécharger.",
+    "filesNote": "Utilisez Enregistrer dans la barre d'outils pour tous les télécharger.",
     "errors_one": "{{count}} erreur",
     "errors_other": "{{count}} erreurs",
     "warnings_one": "{{count}} avertissement",

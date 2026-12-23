@@ -55,6 +55,8 @@ export interface AppShell {
   setBadges(countsFor: (id: SectionId) => SectionCounts | null): void;
   setUndoRedoEnabled(canUndo: boolean, canRedo: boolean): void;
   setModified(modified: boolean): void;
+  /** The name of the loaded character, shown in the toolbar; empty hides it. */
+  setCharacterName(name: string): void;
   setExportState(state: ExportState): void;
   /** Polite announcement for assistive technology. */
   announce(message: string): void;
@@ -153,6 +155,7 @@ export function createAppShell(options: AppShellOptions): AppShell {
   const openAnotherButton = button("open-another", "ghost");
   const undoButton = button("undo", "secondary");
   const redoButton = button("redo", "secondary");
+  const loadedName = element("span", "app-character");
   const modifiedIndicator = element("span", "app-unsaved-indicator");
   const spacer = element("div", "toolbar-spacer");
   const helpButton = button("help", "ghost");
@@ -167,6 +170,7 @@ export function createAppShell(options: AppShellOptions): AppShell {
   toolbar.append(
     menuButton,
     title,
+    loadedName,
     openAnotherButton,
     undoButton,
     redoButton,
@@ -272,6 +276,7 @@ export function createAppShell(options: AppShellOptions): AppShell {
   let collapsed = readFoldPreference();
   let drawerOpen = false;
   let modified = false;
+  let characterName = "";
   let exportState: ExportState = { phase: "idle" };
   let lastCounts: (id: SectionId) => SectionCounts | null = () => null;
 
@@ -314,18 +319,18 @@ export function createAppShell(options: AppShellOptions): AppShell {
   }
 
   function renderExportState(): void {
-    const label = t("toolbar.export", "Export");
+    const label = t("toolbar.export", "Save");
     switch (exportState.phase) {
       case "running":
         exportButton.textContent =
           exportState.total > 0
-            ? t("export.running", "Export {{done}}/{{total}}", {
+            ? t("export.running", "Saving {{done}}/{{total}}", {
                 done: String(exportState.done),
                 total: String(exportState.total),
               })
             : label;
         setAria(exportButton, "aria-busy", "true");
-        saveStatus.textContent = t("export.working", "Exporting…");
+        saveStatus.textContent = t("export.working", "Saving…");
         return;
       case "saved":
         exportButton.textContent = label;
@@ -341,7 +346,7 @@ export function createAppShell(options: AppShellOptions): AppShell {
         setAria(exportButton, "aria-busy", null);
         saveStatus.textContent = t(
           "export.failed",
-          "Export failed. See the Export section.",
+          "Saving failed. See the Save section.",
         );
         return;
       default:
@@ -361,7 +366,7 @@ export function createAppShell(options: AppShellOptions): AppShell {
     setAria(menuButton, "aria-label", t("toolbar.menuLabel", "Open sections"));
     openAnotherButton.textContent = t(
       "toolbar.openAnother",
-      "Open another character",
+      "Open another character…",
     );
     undoButton.textContent = t("app.undo", "Undo");
     setAria(
@@ -384,7 +389,11 @@ export function createAppShell(options: AppShellOptions): AppShell {
     localeSwitcher.setAttribute("label", t("app.languageLabel", "Language"));
     modifiedIndicator.textContent = modified
       ? t("app.unsavedChanges", "Unsaved changes")
-      : "";
+      : t("app.noUnsavedChanges", "No unsaved changes");
+    modifiedIndicator.dataset.state = modified ? "unsaved" : "saved";
+    loadedName.textContent = characterName;
+    loadedName.title = characterName;
+    loadedName.hidden = characterName === "";
     nav.setAttribute("label", t("nav.label", "Sections"));
     for (const { id, el } of navGroups)
       el.setAttribute("label", groupLabel(id));
@@ -545,6 +554,10 @@ export function createAppShell(options: AppShellOptions): AppShell {
     setUndoRedoEnabled,
     setModified(next) {
       modified = next;
+      renderStaticText();
+    },
+    setCharacterName(name) {
+      characterName = name;
       renderStaticText();
     },
     setExportState(next) {

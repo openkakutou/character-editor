@@ -26,6 +26,10 @@ async function createBasicCharacter(
   section: string,
   readySelector: string,
 ): Promise<void> {
+  // The theme follows the system on a first visit; the baselines are dark.
+  await page.addInitScript(() => {
+    window.localStorage.setItem("character-editor-theme-choice", "dark");
+  });
   await page.goto("/");
   await page.locator('[data-action="open-wizard"]').click();
   await page
@@ -119,8 +123,10 @@ test.describe("animation editor", () => {
   }) => {
     await createBasicCharacter(page, "animations", ".animation-editor");
 
-    const animationPanel = page.locator(".animation-editor__animation").first();
-    await animationPanel.locator(".animation-editor__animation-toggle").click();
+    const animationPanel = page
+      .locator(".animation-editor__animation-body")
+      .first();
+    await page.locator(".animation-editor__animation-toggle").first().click();
 
     const frame = animationPanel.locator(".animation-editor__frame").first();
     await frame.locator('[data-action="toggle-clsn"]').click();

@@ -459,21 +459,21 @@ describe("renderApp", () => {
 
       const addStateDefButton = requireButton(root, "add-statedef");
       const statedefCountBefore = root.querySelectorAll(
-        ".state-editor__statedef",
+        ".state-editor__statedef-toggle",
       ).length;
       addStateDefButton.click();
-      expect(root.querySelectorAll(".state-editor__statedef")).toHaveLength(
-        statedefCountBefore + 1,
-      );
+      expect(
+        root.querySelectorAll(".state-editor__statedef-toggle"),
+      ).toHaveLength(statedefCountBefore + 1);
 
       // Undo the state-editor edit: only the statedef count reverts, the
       // characteristics-editor rename is untouched.
       requireButton(root, "undo").dispatchEvent(
         new Event("click", { bubbles: true }),
       );
-      expect(root.querySelectorAll(".state-editor__statedef")).toHaveLength(
-        statedefCountBefore,
-      );
+      expect(
+        root.querySelectorAll(".state-editor__statedef-toggle"),
+      ).toHaveLength(statedefCountBefore);
       expect(getCharacterDocument()?.character.name).toBe("Renamed");
       expect(requireButton(root, "redo").hasAttribute("disabled")).toBe(false);
 
@@ -494,9 +494,9 @@ describe("renderApp", () => {
       requireButton(root, "redo").dispatchEvent(
         new Event("click", { bubbles: true }),
       );
-      expect(root.querySelectorAll(".state-editor__statedef")).toHaveLength(
-        statedefCountBefore + 1,
-      );
+      expect(
+        root.querySelectorAll(".state-editor__statedef-toggle"),
+      ).toHaveLength(statedefCountBefore + 1);
       expect(requireButton(root, "redo").hasAttribute("disabled")).toBe(true);
     });
 
@@ -525,16 +525,47 @@ describe("renderApp", () => {
       renderApp(root, "0.1.0", "0.17.0", { bridgeOptions });
       expect(isDirty()).toBe(false);
       expect(root.querySelector(".app-unsaved-indicator")?.textContent).toBe(
-        "",
+        "No unsaved changes",
       );
 
       const nameInput = await loadAndRename(root);
+      expect(root.querySelector(".app-unsaved-indicator")?.textContent).toBe(
+        "No unsaved changes",
+      );
       typeIntoTextInput(nameInput, "Renamed");
 
       expect(isDirty()).toBe(true);
+      expect(root.querySelector(".app-unsaved-indicator")?.textContent).toBe(
+        "Unsaved changes",
+      );
+    });
+
+    it("names the loaded character in the toolbar, in full as a tooltip, and follows a rename", async () => {
+      const root = newRoot();
+      renderApp(root, "0.1.0", "0.17.0", { bridgeOptions });
+      const nameInput = await loadAndRename(root);
+      const loaded = root.querySelector<HTMLElement>(".app-character");
+      expect(loaded?.textContent).toBe("Main Wiring Test Character");
+      expect(loaded?.title).toBe("Main Wiring Test Character");
+
+      typeIntoTextInput(nameInput, "Renamed");
+
+      expect(root.querySelector(".app-character")?.textContent).toBe("Renamed");
+    });
+
+    it("offers Save as the one primary action and marks Open another character as opening a dialog", async () => {
+      const root = newRoot();
+      renderApp(root, "0.1.0", "0.17.0", { bridgeOptions });
+      await loadAndRename(root);
+      const save = root.querySelector('[data-action="download-all"]');
+      expect(save?.textContent).toBe("Save");
+      expect(save?.getAttribute("variant")).toBe("primary");
       expect(
-        root.querySelector(".app-unsaved-indicator")?.textContent,
-      ).not.toBe("");
+        root.querySelectorAll('.shell__toolbar wuik-button[variant="primary"]'),
+      ).toHaveLength(1);
+      expect(
+        root.querySelector('[data-action="open-another"]')?.textContent,
+      ).toBe("Open another character…");
     });
 
     it("keeps the shared history usable directly, not just through the toolbar buttons", async () => {
@@ -676,7 +707,7 @@ describe("renderApp", () => {
       ?.click();
     root
       .querySelector<HTMLButtonElement>(
-        '[data-animation="0"] .animation-editor__animation-toggle',
+        '.animation-editor__animation-toggle[data-animation="0"]',
       )
       ?.click();
     root
@@ -794,7 +825,7 @@ describe("renderApp", () => {
       (el) => el.textContent,
     );
     expect(names).toEqual([
-      "character.def (unchanged)",
+      "ryu.def (unchanged)",
       "ryu.air (unchanged)",
       "ryu.cns (unchanged)",
     ]);
@@ -1066,7 +1097,7 @@ describe("renderApp", () => {
       expect(triggerDownload).toHaveBeenCalledTimes(3);
       expect(isDirty()).toBe(false);
       expect(root.querySelector(".app-unsaved-indicator")?.textContent).toBe(
-        "",
+        "No unsaved changes",
       );
     });
 

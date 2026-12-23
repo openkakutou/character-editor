@@ -71,6 +71,7 @@ import { createLeaveDialog } from "./shell/leave-dialog.ts";
 import { renderOutputSection } from "./shell/output-section.ts";
 import type { SectionId } from "./shell/sections.ts";
 import { installShellShortcuts } from "./shell/shell-shortcuts.ts";
+import { applyInitialTheme } from "./shell/theme-toggle.ts";
 import { installGlobalShortcutListener } from "./shortcuts/global-shortcut-listener.ts";
 import {
   type SoundBrowserEditing,
@@ -515,6 +516,10 @@ export function renderApp(
     const history = getAppHistory();
     shell.setUndoRedoEnabled(history.canUndo, history.canRedo);
     shell.setModified(isDirty());
+    let characterName = "";
+    const loaded = getCharacterDocument();
+    if (loaded !== null) characterName = loaded.character.name;
+    shell.setCharacterName(characterName);
     revalidate();
     refreshBanner();
   }
@@ -949,6 +954,7 @@ let shellShortcutsRemoval: (() => void) | undefined;
  * first paint already has the right language.
  */
 async function mount(): Promise<void> {
+  applyInitialTheme();
   await initAppI18n();
   const app = document.querySelector<HTMLDivElement>("#app");
   if (app) {

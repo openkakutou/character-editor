@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-23
+
+### Added
+
+- The toolbar names the character that is open (cut with an ellipsis when long, in full as a tooltip) and always says whether there are unsaved changes: "No unsaved changes" or "Unsaved changes" with a mark besides the colour.
+- The start screen says what the editor does in one sentence, lists what each of the eight sections is for, and says that nothing is uploaded and that saving downloads the changed files.
+- The theme follows the system on the first visit and remembers the choice made with the toggle.
+- The animation editor plays an animation on one fixed axis: every frame is drawn in the same box and at the same scale, so a frame no longer jumps from one image size to the next, and the first frame is shown as soon as an animation is opened.
+
+### Changed
+
+- Export is now called Save everywhere (toolbar button, section, messages), and "Open another character…" shows with an ellipsis as it opens a question when there are unsaved changes.
+- Animations and States are a list on one side and the open one beside it: its stage and its frames together for an animation, its controllers for a state. One is open at a time.
+- web-ui-kit is updated to 0.24.0.
+
+### Fixed
+
+- Saving a character saved its definition as `character.def`; it now keeps the name of the file that was opened (`kfm.def`), so it replaces the original in the folder.
+- Editing one command in a real character (Kung Fu Man) deleted the commands that share a name with another (its super moves), the double taps (`FF`, `BB`) and every other line of its `ChangeState` controllers in `[Statedef -1]`. Two commands may now share a name, as MUGEN and Ikemen GO allow; a command that changes to a state defined in a common file is kept; editing a command's timing or input no longer rewrites its controller, and renaming a command keeps the other triggers of its controller.
+- A `.cmd` file whose commands were not touched is saved byte for byte as it was read. Before, command names written in Shift-JIS were turned into replacement characters on every save, even when no command was edited.
+
 ## [0.19.1] - 2026-12-15
 
 ### Fixed
@@ -161,7 +182,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fixed the GitHub Pages deployment failing on every push since the character file input landed, by fetching the `character` library's WebAssembly build before running the test suite in CI.
 
-[Unreleased]: https://github.com/openkakutou/character-editor/compare/v0.19.1...HEAD
+[Unreleased]: https://github.com/openkakutou/character-editor/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/openkakutou/character-editor/compare/v0.19.1...v0.20.0
 [0.19.1]: https://github.com/openkakutou/character-editor/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/openkakutou/character-editor/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/openkakutou/character-editor/compare/v0.17.0...v0.18.0

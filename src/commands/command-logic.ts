@@ -36,27 +36,21 @@ const WHOLE_NUMBER_PATTERN = /^-?\d+$/;
 /**
  * Validates one command row's Name/Input/Target-state fields independently
  * — each field gets its own error message so a user can tell which one
- * failed without re-reading the whole row. `otherNames` is every other
- * row's current (untrimmed-caller-trimmed) name, for duplicate detection;
- * `availableStateNumbers` is the character's own StateDef numbers a target
- * state must reference.
+ * failed without re-reading the whole row. `availableStateNumbers` is the
+ * character's own StateDef numbers a target state must reference. Two
+ * commands may share a name: either input triggers `command = "name"`
+ * (the character's own kfm.cmd does so for its super moves).
  */
 export function validateCommandRow(
   name: string,
   input: string,
   targetStateText: string,
-  otherNames: readonly string[],
   availableStateNumbers: readonly number[],
 ): CommandRowValidation {
   const trimmedName = name.trim();
   let nameError: string | null = null;
   if (trimmedName === "") {
     nameError = t("commands.nameEmpty", "Name cannot be empty.");
-  } else if (otherNames.includes(trimmedName)) {
-    nameError = t(
-      "commands.nameDuplicate",
-      "Another command already uses this name.",
-    );
   }
 
   const inputError =
@@ -124,6 +118,33 @@ export function findLinkedStateNumber(
     }
   }
   return null;
+}
+
+/**
+ * Points every `ChangeState` controller triggered by `command = "<from>"` at
+ * `command = "<to>"` instead, leaving its other triggers and parameters as
+ * they were. Never mutates `states`.
+ */
+export function renameLinkedCommand(
+  states: readonly StateDef[],
+  from: string,
+  to: string,
+): StateDef[] {
+  const fromTrigger = commandTrigger(from);
+  const toTrigger = commandTrigger(to);
+  return states.map((def) => ({
+    ...def,
+    controllers: def.controllers.map((controller) =>
+      isLinkedController(controller, fromTrigger)
+        ? {
+            ...controller,
+            triggers: controller.triggers.map((trigger) =>
+              trigger === fromTrigger ? toTrigger : trigger,
+            ),
+          }
+        : controller,
+    ),
+  }));
 }
 
 /**

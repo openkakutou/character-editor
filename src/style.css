@@ -111,7 +111,29 @@ body {
  */
 .app-unsaved-indicator {
   font-size: var(--wuik-font-size-sm);
+  color: var(--wuik-color-text-muted);
+  white-space: nowrap;
+}
+
+/* Unsaved: stronger text and a mark that is not colour alone (a leading dot). */
+.app-unsaved-indicator[data-state="unsaved"] {
   color: var(--wuik-color-text);
+  font-weight: var(--wuik-font-weight-medium);
+}
+
+.app-unsaved-indicator[data-state="unsaved"]::before {
+  content: "\25CF\00a0";
+  color: var(--wuik-color-warning);
+}
+
+/* The loaded character: one line with an ellipsis, the full name in its tooltip. */
+.app-character {
+  min-width: 0;
+  max-width: 24ch;
+  overflow: hidden;
+  font-weight: var(--wuik-font-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /*
@@ -651,12 +673,14 @@ label[hidden]:has(> .field-select) {
 }
 
 .animation-editor__box--clsn1 {
-  border: var(--wuik-border-width-strong) solid var(--wuik-color-error);
+  border: var(--box-line, var(--wuik-border-width-strong)) solid
+    var(--wuik-color-error);
   background-color: color-mix(in srgb, var(--wuik-color-error) 20%, transparent);
 }
 
 .animation-editor__box--clsn2 {
-  border: var(--wuik-border-width-strong) solid var(--wuik-color-primary);
+  border: var(--box-line, var(--wuik-border-width-strong)) solid
+    var(--wuik-color-primary);
   background-color: color-mix(
     in srgb,
     var(--wuik-color-primary) 20%,
@@ -669,9 +693,19 @@ label[hidden]:has(> .field-select) {
   outline-offset: 2px;
 }
 
+/*
+ * The viewport zooms its content, so labels, handles and borders are drawn
+ * against `--stage-scale` (set from the viewport's zoom) to keep their size.
+ */
+.animation-editor__box {
+  --box-line: calc(var(--wuik-border-width-strong) / var(--stage-scale, 1));
+}
+
 /* Labels sit outside the box, off the corner handles, so small boxes never hide them. */
 .animation-editor__box-badge {
   position: absolute;
+  transform: scale(calc(1 / var(--stage-scale, 1)));
+  transform-origin: left bottom;
   bottom: 100%;
   left: calc(var(--wuik-target-min) / 2);
   white-space: nowrap;
@@ -687,12 +721,13 @@ label[hidden]:has(> .field-select) {
   > .animation-editor__box-badge {
   bottom: auto;
   top: 100%;
+  transform-origin: left top;
 }
 
 /* The mode badge also sits below, so it steps down past the name badge. */
 .animation-editor__box[data-badge-placement="below"]
   > .animation-editor__box-mode {
-  top: calc(100% + 1.75em);
+  top: calc(100% + 1.75em / var(--stage-scale, 1));
 }
 
 .animation-editor__box--clsn1 > .animation-editor__box-badge {
@@ -706,7 +741,7 @@ label[hidden]:has(> .field-select) {
 /* A transparent hit zone (the kit's minimum target size); the visible handle is the smaller dot drawn by ::after. */
 .animation-editor__box-handle {
   position: absolute;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) scale(calc(1 / var(--stage-scale, 1)));
   box-sizing: border-box;
   cursor: nwse-resize;
 }
@@ -736,6 +771,8 @@ label[hidden]:has(> .field-select) {
 
 .animation-editor__box-mode {
   position: absolute;
+  transform: scale(calc(1 / var(--stage-scale, 1)));
+  transform-origin: left top;
   top: 100%;
   left: calc(var(--wuik-target-min) / 2);
   white-space: nowrap;
@@ -954,6 +991,21 @@ label[hidden]:has(> .field-select) {
   color: var(--wuik-color-text-muted);
 }
 
+.home__sections-heading {
+  margin: 0;
+  font-size: var(--wuik-font-size-md);
+  font-weight: var(--wuik-font-weight-medium);
+}
+
+.home__sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-1);
+  margin: 0;
+  padding-left: var(--wuik-space-4);
+  color: var(--wuik-color-text-muted);
+}
+
 .file-input__dropzone {
   display: block;
   text-align: center;
@@ -1045,7 +1097,6 @@ label[hidden]:has(> .field-select) {
 }
 
 /* What a disclosure row opens: parts wrap with one gap, blocks take a full line. */
-.animation-editor__animation-body,
 .state-editor__statedef-body {
   display: flex;
   flex-wrap: wrap;
@@ -1054,12 +1105,10 @@ label[hidden]:has(> .field-select) {
   padding: var(--wuik-space-2) 0 var(--wuik-space-3) var(--wuik-space-3);
 }
 
-.animation-editor__animation-body[hidden],
 .state-editor__statedef-body[hidden] {
   display: none;
 }
 
-.animation-editor__animation-body > :is(div, label),
 .state-editor__statedef-body > div {
   flex-basis: 100%;
 }
@@ -1145,4 +1194,97 @@ label[hidden]:has(> .field-select) {
 
 .state-editor__controller wuik-text-input {
   width: min(14rem, 100%);
+}
+
+/*
+ * Animations: the list of animations on one side, the open one beside it --
+ * its stage (playback and box editor) and its frames, each with room.
+ * Stacks on a narrow window.
+ */
+.shell__section[data-section="animations"] {
+  max-width: none;
+}
+
+.animation-editor__list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--wuik-space-4);
+}
+
+.animation-editor__index {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-direction: column;
+  max-height: 70vh;
+  overflow: auto;
+}
+
+.animation-editor__detail {
+  flex: 6 1 24rem;
+  min-width: 0;
+}
+
+.animation-editor__detail-empty {
+  margin: 0;
+  color: var(--wuik-color-text-muted);
+}
+
+.animation-editor__animation-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--wuik-space-4);
+}
+
+.animation-editor__animation-body[hidden] {
+  display: none;
+}
+
+.animation-editor__stage {
+  display: flex;
+  flex: 3 1 24rem;
+  flex-direction: column;
+  gap: var(--wuik-space-3);
+  min-width: 0;
+}
+
+.animation-editor__fields {
+  display: flex;
+  flex: 2 1 20rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--wuik-space-2);
+  min-width: 0;
+}
+
+.animation-editor__stage .animation-editor__playback-viewport {
+  max-width: none;
+  height: clamp(18rem, 55vh, 40rem);
+}
+
+/* States: the list on one side, the open state's controllers beside it. */
+.state-editor__list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--wuik-space-4);
+}
+
+.state-editor__index {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-direction: column;
+  max-height: 70vh;
+  overflow: auto;
+}
+
+.state-editor__detail {
+  flex: 5 1 24rem;
+  min-width: 0;
+}
+
+.state-editor__detail-empty {
+  margin: 0;
+  color: var(--wuik-color-text-muted);
 }

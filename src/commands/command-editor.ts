@@ -27,10 +27,16 @@ import {
   type WasmBridgeOptions,
   loadCmd as defaultLoadCmd,
 } from "../wasm/bridge.ts";
-import type { CharacterData, Command, CommandFile } from "../wasm/types.ts";
+import type {
+  CharacterData,
+  Command,
+  CommandFile,
+  StateDef,
+} from "../wasm/types.ts";
 import {
   emptyCommandFile,
   findLinkedStateNumber,
+  renameLinkedCommand,
   setLinkedState,
   validateCommandRow,
 } from "./command-logic.ts";
@@ -62,8 +68,10 @@ interface CommandRow {
   targetStateText: string;
   /** Whether the user has left (blurred) a required field on this row yet -- gates only the *visual* invalid styling, never whether the row is actually committed. A freshly added row starts false; a loaded one starts true (see .vibe/decisions/008). */
   touched: boolean;
-  /** The command name this row's ChangeState controller is currently keyed to in `commandFile.states`, or null if not linked -- tracked so a rename or invalidation can remove the *old* link before applying the new one. */
+  /** The command name this row's ChangeState controller is currently keyed to in `commandFile.states`, or null if not linked -- tracked so a rename can re-point the *old* link instead of rebuilding it. */
   lastLinkedName: string | null;
+  /** The state number that link points to, or null when not linked -- compared with the field so a commit only touches the controller when the link itself changed. */
+  linkedTarget: number | null;
 }
 
 function emptyState(text: string): HTMLElement {
@@ -172,33 +180,71 @@ export function renderCommandEditor(
   }
 
   function validateRow(row: CommandRow) {
-    const otherNames = rows
-      .filter((r) => r.id !== row.id)
-      .map((r) => r.command.name.trim());
+    // The state a loaded command already changes to is accepted as it is: it
+    // may live in a common state file (common1.cns) the editor never loads.
+    const known = availableStateNumbers();
+    if (row.linkedTarget !== null) known.push(row.linkedTarget);
     return validateCommandRow(
       row.command.name,
       row.command.input,
       row.targetStateText,
-      otherNames,
-      availableStateNumbers(),
+      known,
     );
+  }
+
+  /** Whether a row other than `row` is still linked under `name`: the controllers keyed to a shared name belong to all of them. */
+  function nameSharedWithOtherRow(row: CommandRow, name: string): boolean {
+    return rows.some((r) => r.id !== row.id && r.lastLinkedName === name);
+  }
+
+  /**
+   * Brings the `ChangeState` controller of one valid row in line with its
+   * fields, touching it only when the link itself changed: editing a
+   * command's timing or input never rewrites a controller, and a rename
+   * re-points the controller's `command = "..."` trigger without dropping the
+   * other triggers it carries.
+   */
+  function syncLink(
+    states: StateDef[],
+    row: CommandRow,
+    name: string,
+    target: number | null,
+  ): StateDef[] {
+    let next = states;
+    const previous = row.lastLinkedName;
+    if (previous !== null && previous !== name) {
+      if (nameSharedWithOtherRow(row, previous)) {
+        row.lastLinkedName = null;
+        row.linkedTarget = null;
+      } else {
+        next = renameLinkedCommand(next, previous, name);
+        row.lastLinkedName = name;
+      }
+    }
+    if (target === null) {
+      if (row.lastLinkedName !== null && !nameSharedWithOtherRow(row, name)) {
+        next = setLinkedState(next, name, null);
+      }
+      row.lastLinkedName = null;
+      row.linkedTarget = null;
+      return next;
+    }
+    if (row.lastLinkedName === name && row.linkedTarget === target) {
+      return next;
+    }
+    row.lastLinkedName = name;
+    row.linkedTarget = target;
+    return setLinkedState(next, name, target);
   }
 
   /**
    * Recomputes `commandFile.commands`/`states` from every row and reports
-   * it via `onChange`. Every row's state link is removed and re-applied
-   * from scratch on every commit (not patched incrementally) so a rename,
-   * a newly broken row, or a cleared target state can never leave a stale
-   * link behind under a name nothing points to anymore.
+   * it via `onChange`. A row that is invalid right now is left out of the
+   * committed commands but its controller stays as it is until the row is
+   * fixed or removed.
    */
   function commitAll(): void {
     let states = commandFile.states;
-    for (const row of rows) {
-      if (row.lastLinkedName !== null) {
-        states = setLinkedState(states, row.lastLinkedName, null);
-        row.lastLinkedName = null;
-      }
-    }
     const commands: Command[] = [];
     for (const row of rows) {
       const validation = validateRow(row);
@@ -211,10 +257,7 @@ export function renderCommandEditor(
       }
       const name = row.command.name.trim();
       commands.push({ ...row.command, name });
-      if (validation.targetState !== null) {
-        states = setLinkedState(states, name, validation.targetState);
-        row.lastLinkedName = name;
-      }
+      states = syncLink(states, row, name, validation.targetState);
     }
     commandFile = { ...commandFile, commands, states };
     options.onChange(commandFile);
@@ -493,7 +536,10 @@ export function renderCommandEditor(
       const index = rows.findIndex((r) => r.id === row.id);
       const removedName = row.command.name;
       rows = rows.filter((r) => r.id !== row.id);
-      if (row.lastLinkedName !== null) {
+      if (
+        row.lastLinkedName !== null &&
+        !nameSharedWithOtherRow(row, row.lastLinkedName)
+      ) {
         commandFile = {
           ...commandFile,
           states: setLinkedState(commandFile.states, row.lastLinkedName, null),
@@ -564,6 +610,7 @@ export function renderCommandEditor(
         targetStateText: "",
         touched: false,
         lastLinkedName: null,
+        linkedTarget: null,
       },
     ];
     renderList();
@@ -582,6 +629,7 @@ export function renderCommandEditor(
         // immediately, unlike a row the user just added.
         touched: true,
         lastLinkedName: linked === null ? null : command.name,
+        linkedTarget: linked,
       };
     });
     // Hands the parsed data to the caller as-is, before any edit, so the

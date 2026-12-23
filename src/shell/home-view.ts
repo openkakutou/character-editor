@@ -13,6 +13,8 @@ import {
   type NewCharacterWizardOptions,
   renderNewCharacterWizard,
 } from "../wizard/new-character-wizard-view.ts";
+import { sectionDescription, sectionTitle } from "./section-text.ts";
+import { SECTION_IDS } from "./sections.ts";
 import { createThemeToggle } from "./theme-toggle.ts";
 
 const APP_TITLE = "Character Editor";
@@ -73,7 +75,11 @@ export function createHomeView(options: HomeViewOptions): HomeView {
   const wizardRoot = document.createElement("div");
   const note = document.createElement("p");
   note.className = "home__note";
-  column.append(title, hint, inputRoot, note);
+  const sectionsHeading = document.createElement("h2");
+  sectionsHeading.className = "home__sections-heading";
+  const sectionList = document.createElement("ul");
+  sectionList.className = "home__sections";
+  column.append(title, hint, inputRoot, note, sectionsHeading, sectionList);
 
   // The blocking screen for a file of a version this editor cannot open: it
   // replaces the column, nothing else is mounted, and it always leads back.
@@ -195,11 +201,24 @@ export function createHomeView(options: HomeViewOptions): HomeView {
     title.textContent = t("home.title", APP_TITLE);
     hint.textContent = t(
       "home.hint",
-      "Drop a character folder, or start from scratch.",
+      "Open a MUGEN or Ikemen GO character folder to change it, or start a new one.",
     );
     note.textContent = t(
       "home.save.note.export",
-      "Changes are saved by exporting.",
+      "Nothing is uploaded. Saving downloads the changed files, to put back in the character's folder.",
+    );
+    sectionsHeading.textContent = t(
+      "home.sectionsHeading",
+      "What you can edit",
+    );
+    sectionList.replaceChildren(
+      ...SECTION_IDS.map((id) => {
+        const line = document.createElement("li");
+        const name = document.createElement("strong");
+        name.textContent = sectionTitle(id);
+        line.append(name, `: ${sectionDescription(id)}`);
+        return line;
+      }),
     );
     renderBlocked();
   }
