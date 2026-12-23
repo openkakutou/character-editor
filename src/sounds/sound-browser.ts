@@ -15,6 +15,7 @@ import {
 } from "../problems/inline-error.ts";
 import { createProblemView } from "../problems/problem-view.ts";
 import { type FilePicker, createFilePicker } from "../ui/file-picker.ts";
+import { attachListNavigation } from "../ui/list-navigation.ts";
 import { createListRow, focusKitControl } from "../ui/list-row.ts";
 import type { CharacterData, Sound } from "../wasm/types.ts";
 import type {
@@ -191,12 +192,13 @@ export function renderSoundBrowser(
   const status = document.createElement("p");
   status.className = "sound-browser__status";
   const body = document.createElement("div");
+  body.className = "sound-browser__body";
   const importSection = editing ? createImportSection() : undefined;
   const selectedPanel = document.createElement("div");
   selectedPanel.className = "sound-browser__selected";
-  panel.append(heading, status);
-  if (importSection) panel.append(importSection.element, selectedPanel);
-  panel.append(body);
+  // The list comes first in the tab order too: it is the one on the left.
+  panel.append(heading, status, body);
+  if (importSection) panel.append(selectedPanel, importSection.element);
   root.replaceChildren(panel);
 
   function groups() {
@@ -298,6 +300,7 @@ export function renderSoundBrowser(
   function renderGroups(): HTMLElement {
     const list = document.createElement("div");
     list.className = "sound-browser__list";
+    attachListNavigation(list);
     for (const group of groups()) {
       const expanded = expandedGroups.has(group.index);
       const toggleButton = createListRow({
@@ -330,23 +333,25 @@ export function renderSoundBrowser(
     const element = document.createElement("div");
     element.className = "sound-browser__import";
 
-    const groupLabel = document.createElement("label");
-    const groupLabelText = document.createTextNode("");
-    const groupInput = document.createElement("input");
-    groupInput.type = "number";
-    groupInput.min = "0";
-    groupInput.step = "1";
-    groupInput.className = "sound-browser__import-group field-number";
-    groupLabel.append(groupLabelText, groupInput);
+    const groupInput = document.createElement(
+      "wuik-text-input",
+    ) as HTMLElement & {
+      value: string;
+    };
+    groupInput.setAttribute("type", "number");
+    groupInput.setAttribute("min", "0");
+    groupInput.setAttribute("step", "1");
+    groupInput.className = "sound-browser__import-group";
 
-    const sampleLabel = document.createElement("label");
-    const sampleLabelText = document.createTextNode("");
-    const sampleInput = document.createElement("input");
-    sampleInput.type = "number";
-    sampleInput.min = "0";
-    sampleInput.step = "1";
-    sampleInput.className = "sound-browser__import-sample field-number";
-    sampleLabel.append(sampleLabelText, sampleInput);
+    const sampleInput = document.createElement(
+      "wuik-text-input",
+    ) as HTMLElement & {
+      value: string;
+    };
+    sampleInput.setAttribute("type", "number");
+    sampleInput.setAttribute("min", "0");
+    sampleInput.setAttribute("step", "1");
+    sampleInput.className = "sound-browser__import-sample";
 
     const picker = createFilePicker({
       ...WAV_PICKER,
@@ -371,11 +376,11 @@ export function renderSoundBrowser(
       onDismiss: () => picker.focus(),
     });
 
-    groupInput.addEventListener("input", () => {
+    groupInput.addEventListener("wuik-input", () => {
       groupInput.dataset.touched = "true";
       if (sampleInput.dataset.touched !== "true") syncSampleDefault();
     });
-    sampleInput.addEventListener("input", () => {
+    sampleInput.addEventListener("wuik-input", () => {
       sampleInput.dataset.touched = "true";
     });
     submit.addEventListener("click", () => {
@@ -384,8 +389,8 @@ export function renderSoundBrowser(
     });
 
     function retranslate(): void {
-      groupLabelText.textContent = t("sounds.groupLabel", "Group");
-      sampleLabelText.textContent = t("sounds.sampleLabel", "Number");
+      groupInput.setAttribute("label", t("sounds.groupLabel", "Group"));
+      sampleInput.setAttribute("label", t("sounds.sampleLabel", "Number"));
       submit.textContent = busy
         ? t("sounds.importing", "Importing…")
         : t("sounds.importSound", "Import sound");
@@ -489,8 +494,8 @@ export function renderSoundBrowser(
     }
 
     element.append(
-      groupLabel,
-      sampleLabel,
+      groupInput,
+      sampleInput,
       picker.element,
       submit,
       hint,

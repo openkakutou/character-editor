@@ -695,3 +695,45 @@ describe("renderStateEditor", () => {
     });
   });
 });
+
+/** The tab order of a list of kit rows: the inner button of each row, as the kit builds it. */
+function tabIndexes(root: HTMLElement): (number | undefined)[] {
+  return [...root.querySelectorAll<HTMLElement>("wuik-list-row")].map(
+    (row) => row.shadowRoot?.querySelector("button")?.tabIndex,
+  );
+}
+
+describe("renderStateEditor list keyboard (item 031)", () => {
+  it("is one tab stop that the arrow keys and typing a number move along", async () => {
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    renderStateEditor(
+      root,
+      fixtureCharacter({
+        stateDefs: [
+          stateDef({ number: 0 }),
+          stateDef({ number: 200 }),
+          stateDef({ number: 5120 }),
+        ],
+      }),
+      { onChange: vi.fn() },
+    );
+    await Promise.resolve();
+    expect(tabIndexes(root)).toEqual([0, -1, -1]);
+
+    toggle(root, 0).dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "ArrowDown",
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    expect(tabIndexes(root)).toEqual([-1, 0, -1]);
+
+    toggle(root, 200).dispatchEvent(
+      new KeyboardEvent("keydown", { key: "5", bubbles: true, composed: true }),
+    );
+    expect(tabIndexes(root)).toEqual([-1, -1, 0]);
+    root.remove();
+  });
+});

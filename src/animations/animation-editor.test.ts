@@ -1352,7 +1352,7 @@ describe("renderAnimationEditor — localization (backlog item 012)", () => {
 });
 
 describe("renderAnimationEditor — plain-language labels (flow 003, F22)", () => {
-  it("labels the duration in ticks and explains it with a help hint", () => {
+  it("labels the duration column in ticks once, above the frames, and explains it with a help hint", () => {
     const root = document.createElement("div");
     renderAnimationEditor(root, fixtureCharacter(), null, [], {
       onChange: vi.fn(),
@@ -1360,13 +1360,25 @@ describe("renderAnimationEditor — plain-language labels (flow 003, F22)", () =
     addAnimation(root);
     toggleAnimation(root, 0);
     addFrame(root, 0);
-    const row = frameRows(root, 0)[0] as HTMLElement;
-    expect(row.textContent).toContain("Duration (ticks)");
-    const hint = row.querySelector("wuik-help-hint");
+    addFrame(root, 0);
+    const head = need(
+      root.querySelector<HTMLElement>(
+        '[data-animation="0"] .animation-editor__frames-head',
+      ),
+      "frames head",
+    );
+    expect(head.textContent).toContain("Duration (ticks)");
+    const hint = head.querySelector("wuik-help-hint");
     expect(hint?.textContent).toBe(
       "1 tick = 1/60 s. Use -1 to hold the frame.",
     );
-    expect(hint?.closest("label")).toBeNull();
+    for (const row of frameRows(root, 0)) {
+      expect(row.textContent).not.toContain("Duration");
+      expect(row.querySelector("label")).toBeNull();
+      expect(
+        need(field(row, "time"), "duration").getAttribute("aria-label"),
+      ).toContain("duration");
+    }
   });
 
   it("uses a plural-aware frame count, with 0, 1 and 2 frames", () => {
@@ -1588,5 +1600,184 @@ describe("renderAnimationEditor — Clsn boxes written in any corner order", () 
     const { root, onChange } = mountWithClsn2(bottomFirst);
     field(fieldsEl(root), "x").dispatchEvent(new Event("blur"));
     expect(lastBox(onChange)).toEqual(bottomFirst);
+  });
+});
+
+/** The tab order of a list of kit rows: the inner button of each row, as the kit builds it. */
+function tabIndexes(root: HTMLElement): (number | undefined)[] {
+  return [...root.querySelectorAll<HTMLElement>("wuik-list-row")].map(
+    (row) => row.shadowRoot?.querySelector("button")?.tabIndex,
+  );
+}
+
+describe("renderAnimationEditor list keyboard (item 031)", () => {
+  it("is one tab stop that the arrow keys and End move along", async () => {
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    renderAnimationEditor(
+      root,
+      fixtureCharacter({
+        animations: [
+          { number: 0, frames: [], loopStart: 0 },
+          { number: 5, frames: [], loopStart: 0 },
+          { number: 200, frames: [], loopStart: 0 },
+        ],
+      }),
+      null,
+      [],
+      { onChange: vi.fn() },
+    );
+    await Promise.resolve();
+    expect(tabIndexes(root)).toEqual([0, -1, -1]);
+
+    const first = need(
+      root.querySelector<HTMLElement>('[data-animation="0"]'),
+      "first animation",
+    );
+    first.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "ArrowDown",
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    expect(tabIndexes(root)).toEqual([-1, 0, -1]);
+    const second = need(
+      root.querySelector<HTMLElement>('[data-animation="5"]'),
+      "second animation",
+    );
+    second.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "End",
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    expect(tabIndexes(root)).toEqual([-1, -1, 0]);
+    root.remove();
+  });
+});
+
+describe("renderAnimationEditor frame lines and the shown frame (item 031)", () => {
+  function threeFrames(root: HTMLElement) {
+    document.body.appendChild(root);
+    renderAnimationEditor(
+      root,
+      fixtureCharacter({
+        animations: [
+          {
+            number: 0,
+            loopStart: 0,
+            frames: [
+              frame({ group: 0, image: 0, time: 5 }),
+              frame({ group: 0, image: 1, time: 6 }),
+              frame({ group: 0, image: 2, time: 7 }),
+            ],
+          },
+        ],
+      }),
+      null,
+      [],
+      { onChange: vi.fn() },
+    );
+    toggleAnimation(root, 0);
+  }
+
+  it("names the icon buttons of a frame by what they do to that frame", () => {
+    const root = document.createElement("div");
+    threeFrames(root);
+    const row = frameRows(root, 0)[1] as HTMLElement;
+    expect(action(row, "move-up").getAttribute("aria-label")).toBe(
+      "Move frame 2 up",
+    );
+    expect(action(row, "move-down").getAttribute("aria-label")).toBe(
+      "Move frame 2 down",
+    );
+    expect(action(row, "remove-frame").getAttribute("aria-label")).toBe(
+      "Remove frame 2",
+    );
+    expect(action(row, "toggle-clsn").getAttribute("aria-label")).toBe(
+      "Hit and hurt boxes of frame 2 (0)",
+    );
+    const tip = need(
+      action(row, "remove-frame").closest("wuik-tooltip"),
+      "tooltip",
+    );
+    expect(tip.getAttribute("text")).toBe("Remove frame 2");
+    root.remove();
+  });
+
+  it("marks the frame the stage shows, first at the start", () => {
+    const root = document.createElement("div");
+    threeFrames(root);
+    const current = () =>
+      frameRows(root, 0).map((row) => row.getAttribute("aria-current"));
+    expect(current()).toEqual(["true", null, null]);
+    root.remove();
+  });
+
+  it("marks the next frame in the list and on the stage when a frame is stepped to", () => {
+    const root = document.createElement("div");
+    threeFrames(root);
+    const scope = need(
+      root.querySelector<HTMLElement>(
+        '[data-animation="0"] .animation-editor__playback',
+      ),
+      "playback",
+    );
+    click(action(scope, "step"));
+    expect(
+      frameRows(root, 0).map((row) => row.getAttribute("aria-current")),
+    ).toEqual([null, "true", null]);
+    expect(
+      scope.querySelector(".animation-editor__playback-frame")?.textContent,
+    ).toBe("Frame 2 of 3");
+    root.remove();
+  });
+
+  it("shows a frame on the stage when its number is clicked, and keeps it marked after an edit", () => {
+    const root = document.createElement("div");
+    threeFrames(root);
+    const rows = frameRows(root, 0);
+    click(action(rows[2] as HTMLElement, "show-frame"));
+    expect(
+      frameRows(root, 0).map((row) => row.getAttribute("aria-current")),
+    ).toEqual([null, null, "true"]);
+    expect(
+      root.querySelector(".animation-editor__playback-frame")?.textContent,
+    ).toBe("Frame 3 of 3");
+
+    const third = frameRows(root, 0)[2] as HTMLElement;
+    const duration = field(third, "time");
+    duration.value = "9";
+    duration.dispatchEvent(new Event("blur"));
+    expect(
+      frameRows(root, 0).map((row) => row.getAttribute("aria-current")),
+    ).toEqual([null, null, "true"]);
+    root.remove();
+  });
+
+  it("shows a frame when a click lands on its line outside the fields", () => {
+    const root = document.createElement("div");
+    threeFrames(root);
+    click(frameRows(root, 0)[1] as HTMLElement);
+    expect(
+      frameRows(root, 0).map((row) => row.getAttribute("aria-current")),
+    ).toEqual([null, "true", null]);
+    root.remove();
+  });
+
+  it("opens the boxes of a frame and shows that frame on the stage", () => {
+    const root = document.createElement("div");
+    threeFrames(root);
+    click(action(frameRows(root, 0)[1] as HTMLElement, "toggle-clsn"));
+    expect(
+      frameRows(root, 0).map((row) => row.getAttribute("aria-current")),
+    ).toEqual([null, "true", null]);
+    expect(
+      root.querySelector('[data-animation="0"] .animation-editor__clsn-panel')
+        ?.children.length,
+    ).toBeGreaterThan(0);
+    root.remove();
   });
 });

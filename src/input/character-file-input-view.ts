@@ -466,7 +466,7 @@ export function renderCharacterFileInput(
       ),
     );
     selectionGroup?.setAttribute(
-      "aria-label",
+      "label",
       t("input.candidateGroupLabel", "Candidate character files"),
     );
     if (selectionConfirmButton) {
@@ -638,10 +638,9 @@ export function renderCharacterFileInput(
     );
     selectionPrompt = prompt;
 
-    const group = document.createElement("div");
-    group.setAttribute("role", "radiogroup");
+    const group = document.createElement("wuik-radio-group");
     group.setAttribute(
-      "aria-label",
+      "label",
       t("input.candidateGroupLabel", "Candidate character files"),
     );
     selectionGroup = group;
@@ -657,24 +656,15 @@ export function renderCharacterFileInput(
     selectionConfirmButton = confirmButton;
 
     candidates.forEach((candidate, index) => {
-      const optionLabel = document.createElement("label");
-      const input = document.createElement("input");
-      input.type = "radio";
-      input.name = "character-def-candidate";
-      input.value = String(index);
-      // A jsdom quirk: `.click()` on a radio reliably toggles `.checked`
-      // but doesn't reliably synthesize a "change" event under this
-      // project's pinned jsdom — read the selection from "click" instead,
-      // the same workaround `stage-editor`/`lifebar-editor` use.
-      input.addEventListener("click", () => {
-        selectedIndex = index;
-        confirmButton.removeAttribute("disabled");
-      });
-      optionLabel.append(
-        input,
-        document.createTextNode(` ${candidate.relativePath}`),
-      );
-      group.appendChild(optionLabel);
+      const option = document.createElement("wuik-radio-option");
+      option.setAttribute("value", String(index));
+      option.textContent = candidate.relativePath;
+      group.appendChild(option);
+    });
+    group.addEventListener("wuik-change", (event) => {
+      const value = (event as CustomEvent<{ value: string }>).detail.value;
+      selectedIndex = Number.parseInt(value, 10);
+      confirmButton.removeAttribute("disabled");
     });
 
     confirmButton.addEventListener("click", () => {

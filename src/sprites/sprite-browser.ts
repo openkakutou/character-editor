@@ -16,6 +16,7 @@ import { detailOf } from "../problems/problem.ts";
 // sprite-edits.ts. Persisting these edits into a real `.sff` file is out of
 // scope here — see .vibe/decisions/004-sprite-edits-in-memory-overlay-not-persisted.md.
 import { type FilePicker, createFilePicker } from "../ui/file-picker.ts";
+import { attachListNavigation } from "../ui/list-navigation.ts";
 import { createListRow, focusKitControl } from "../ui/list-row.ts";
 import {
   type SpritePixelResult,
@@ -192,11 +193,17 @@ export function renderSpriteBrowser(
   heading.className = "editor-title";
   panel.appendChild(heading);
 
+  // Said before the user does any work: the .sff file cannot be written yet.
+  const cannotSave = document.createElement("p");
+  cannotSave.className = "sprite-browser__cannot-save";
+  cannotSave.setAttribute("role", "note");
+  panel.appendChild(cannotSave);
+
   const unsavedBanner = document.createElement("p");
   unsavedBanner.className = "sprite-browser__unsaved";
   unsavedBanner.setAttribute("role", "status");
 
-  let importGroupInput: HTMLInputElement;
+  let importGroupInput: HTMLElement & { value: string };
   let importFileInput: HTMLInputElement;
   let importPicker: FilePicker;
   let importError: HTMLParagraphElement;
@@ -271,6 +278,10 @@ export function renderSpriteBrowser(
     heading.textContent = t("sprites.browserHeading", "Sprites ({{count}})", {
       count: String(totalSpriteCount(mergedGroups)),
     });
+    cannotSave.textContent = t(
+      "sprites.cannotSave",
+      "The sprite file (.sff) cannot be written yet. You can import, replace or delete sprites here and see the result, but Save is refused while any such change remains: undo it to save your other changes.",
+    );
     refreshUnsavedBanner();
     updateImportDefaultGroup(mergedGroups);
 
@@ -288,6 +299,7 @@ export function renderSpriteBrowser(
 
     const list = document.createElement("div");
     list.className = "sprite-browser__list";
+    attachListNavigation(list);
 
     const preview = document.createElement("div");
     preview.className = "sprite-browser__preview";
@@ -312,23 +324,17 @@ export function renderSpriteBrowser(
     const section = document.createElement("div");
     section.className = "sprite-browser__import";
 
-    const groupLabel = document.createElement("label");
-    // A text node (not `groupLabel.textContent`) so its own visible text
-    // can be retranslated in place without wiping out the nested `<input>`
-    // appended right after it -- see `retranslateImportSection` below, the
-    // same trick `new-character-wizard-view.ts`'s `nameLabelText` uses.
-    const groupLabelText = document.createTextNode("");
-    groupLabel.appendChild(groupLabelText);
-    importGroupInput = document.createElement("input");
-    importGroupInput.type = "number";
-    importGroupInput.min = "0";
-    importGroupInput.step = "1";
-    importGroupInput.className = "sprite-browser__import-group field-number";
-    importGroupInput.value = "0";
-    importGroupInput.addEventListener("input", () => {
+    importGroupInput = document.createElement(
+      "wuik-text-input",
+    ) as HTMLElement & { value: string };
+    importGroupInput.setAttribute("type", "number");
+    importGroupInput.setAttribute("min", "0");
+    importGroupInput.setAttribute("step", "1");
+    importGroupInput.setAttribute("value", "0");
+    importGroupInput.className = "sprite-browser__import-group";
+    importGroupInput.addEventListener("wuik-input", () => {
       importGroupInput.dataset.touched = "true";
     });
-    groupLabel.appendChild(importGroupInput);
 
     importPicker = createFilePicker({
       accept: "image/*",
@@ -356,7 +362,7 @@ export function renderSpriteBrowser(
     });
 
     retranslateImportSection = () => {
-      groupLabelText.textContent = t("sprites.groupLabel", "Group");
+      importGroupInput.setAttribute("label", t("sprites.groupLabel", "Group"));
       submit.textContent = importing
         ? t("sprites.importing", "Importing…")
         : t("sprites.importSprite", "Import sprite");
@@ -371,7 +377,7 @@ export function renderSpriteBrowser(
       onDismiss: () => importPicker.focus(),
     });
     section.append(
-      groupLabel,
+      importGroupInput,
       importPicker.element,
       submit,
       importError,

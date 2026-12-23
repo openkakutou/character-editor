@@ -74,30 +74,28 @@ function stubLoadCmd(
   return async () => result;
 }
 
-/** Time/Buffer time/Target state stay plain native `<input type="number">` -- no equivalent component exists, see .vibe/decisions/019. */
-function setValue(input: HTMLInputElement, value: string): void {
-  input.value = value;
-  input.dispatchEvent(new Event("input", { bubbles: true }));
-}
-
-function blur(input: HTMLInputElement): void {
-  input.dispatchEvent(new Event("blur", { bubbles: true }));
-}
-
 function rows(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>(".command-editor__row"));
 }
 
-function numberField(row: HTMLElement, name: string): HTMLInputElement {
-  const el = row.querySelector<HTMLInputElement>(`input[data-field="${name}"]`);
-  if (!el) throw new Error(`field ${name} not found`);
+/** Time, Buffer time and Target state are the kit's text input in number mode. */
+function numberField(row: HTMLElement, name: string): HTMLElement {
+  const el = row.querySelector<HTMLElement>(
+    `wuik-text-input[type="number"][data-field="${name}"]`,
+  );
+  if (!el) throw new Error(`number field ${name} not found`);
   return el;
 }
 
-function fieldError(row: HTMLElement, name: string): HTMLElement {
-  const el = row.querySelector<HTMLElement>(`[data-field-error="${name}"]`);
-  if (!el) throw new Error(`error slot ${name} not found`);
-  return el;
+/** The user types in a number field (the kit reports each keystroke). */
+function typeNumber(el: HTMLElement, value: string): void {
+  el.dispatchEvent(new CustomEvent("wuik-input", { detail: { value } }));
+}
+
+/** The user types in a number field and leaves it (the kit reports the change). */
+function commitNumber(el: HTMLElement, value: string): void {
+  typeNumber(el, value);
+  el.dispatchEvent(new CustomEvent("wuik-change", { detail: { value } }));
 }
 
 /** Name/Input sequence are `<wuik-text-input>` (backlog item 013), never a plain `<input>` -- see .vibe/decisions/019. */
@@ -182,7 +180,7 @@ describe("renderCommandEditor", () => {
     const row = rows(root)[0];
     expect(textField(row, "name").getAttribute("value")).toBe("QCF_a");
     expect(textField(row, "input").getAttribute("value")).toBe("~D, DF, F, a");
-    expect(numberField(row, "targetState").value).toBe("1000");
+    expect(numberField(row, "targetState").getAttribute("value")).toBe("1000");
     expect(onChange).toHaveBeenCalledWith(loadedCommandFile(), true);
   });
 
@@ -217,7 +215,7 @@ describe("renderCommandEditor", () => {
     ]);
   });
 
-  it("builds each command as a kit panel whose numeric fields share the one field class (flow 003, F10, F21)", async () => {
+  it("builds each command as a kit panel whose numeric fields are kit number inputs (flow 003, F10, F21)", async () => {
     const root = document.createElement("div");
     renderCommandEditor(root, fixtureCharacter(), new Uint8Array([1]), {
       onChange: vi.fn(),
@@ -229,14 +227,13 @@ describe("renderCommandEditor", () => {
     const row = rows(root)[0];
 
     expect(row.localName).toBe("wuik-panel");
+    expect(row.querySelector('input[type="number"]')).toBeNull();
     for (const field of ["time", "bufferTime", "targetState"]) {
-      expect(numberField(row, field).classList.contains("field-number")).toBe(
-        true,
-      );
+      expect(numberField(row, field).localName).toBe("wuik-text-input");
     }
   });
 
-  it("shows an inline error for a target state number that doesn't exist, without touching an existing link until fixed", async () => {
+  it("shows an error for a target state number that doesn't exist, without touching an existing link until fixed", async () => {
     const root = document.createElement("div");
     const onChange = vi.fn();
     renderCommandEditor(root, fixtureCharacter(), new Uint8Array([1]), {
@@ -248,46 +245,19 @@ describe("renderCommandEditor", () => {
     });
     const row = rows(root)[0];
 
-    setValue(numberField(row, "targetState"), "42");
-    blur(numberField(row, "targetState"));
+    commitNumber(numberField(row, "targetState"), "42");
 
-    expect(
-      numberField(row, "targetState").classList.contains("is-invalid"),
-    ).toBe(true);
-    expect(fieldError(row, "targetState").textContent).toBe(
+    expect(numberField(row, "targetState").getAttribute("error")).toBe(
       "No state 42 exists.",
     );
     const last = onChange.mock.calls.at(-1)?.[0] as CommandFile;
     expect(last.commands).toEqual([]);
-  });
+    expect(last.states[0]?.controllers).toHaveLength(1);
 
-  it("links an invalid field to its visible error with aria-invalid and aria-describedby, and removes both once fixed", async () => {
-    const root = document.createElement("div");
-    renderCommandEditor(root, fixtureCharacter(), new Uint8Array([1]), {
-      onChange: vi.fn(),
-      loadCmd: stubLoadCmd({ ok: true, commandFile: loadedCommandFile() }),
-    });
-    await vi.waitFor(() => {
-      expect(rows(root)).toHaveLength(1);
-    });
-    const row = rows(root)[0];
-    const field = numberField(row, "targetState");
-
-    setValue(field, "42");
-
-    const error = fieldError(row, "targetState");
-    expect(field.getAttribute("aria-invalid")).toBe("true");
-    expect(field.getAttribute("aria-describedby")).toBe(error.id);
-    expect(error.id).not.toBe("");
-    expect(error.hidden).toBe(false);
-    expect(error.getAttribute("role")).toBe("alert");
-    expect(error.hasAttribute("aria-live")).toBe(false);
-
-    setValue(field, "");
-    expect(error.hasAttribute("role")).toBe(false);
-
-    expect(field.hasAttribute("aria-invalid")).toBe(false);
-    expect(field.hasAttribute("aria-describedby")).toBe(false);
+    commitNumber(numberField(row, "targetState"), "1000");
+    expect(numberField(row, "targetState").hasAttribute("error")).toBe(false);
+    const fixed = onChange.mock.calls.at(-1)?.[0] as CommandFile;
+    expect(fixed.commands).toHaveLength(1);
   });
 
   it("moves focus to the first invalid field when Enter is pressed in an invalid row", async () => {
@@ -302,13 +272,19 @@ describe("renderCommandEditor", () => {
     });
     const row = rows(root)[0];
     const time = numberField(row, "time");
-    setValue(numberField(row, "targetState"), "42");
+    typeNumber(numberField(row, "targetState"), "42");
 
     time.dispatchEvent(
       new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
     );
 
-    expect(document.activeElement).toBe(numberField(row, "targetState"));
+    const inner = numberField(row, "targetState").shadowRoot?.querySelector(
+      "input",
+    );
+    expect(inner).toBeTruthy();
+    expect(numberField(row, "targetState").shadowRoot?.activeElement).toBe(
+      inner,
+    );
     root.remove();
   });
 
@@ -323,7 +299,7 @@ describe("renderCommandEditor", () => {
       expect(rows(root)).toHaveLength(1);
     });
     const row = rows(root)[0];
-    setValue(numberField(row, "targetState"), "42");
+    typeNumber(numberField(row, "targetState"), "42");
     const event = new KeyboardEvent("keydown", {
       key: "Enter",
       bubbles: true,
@@ -331,11 +307,13 @@ describe("renderCommandEditor", () => {
     });
     removeButton(row).dispatchEvent(event);
     expect(event.defaultPrevented).toBe(false);
-    expect(document.activeElement).not.toBe(numberField(row, "targetState"));
+    expect(
+      numberField(row, "targetState").shadowRoot?.activeElement,
+    ).toBeNull();
     root.remove();
   });
 
-  it("moves focus to the adjacent row (or Add command) and announces a removal", async () => {
+  it("moves focus to the adjacent line of the list (or Add command) and announces a removal", async () => {
     const root = document.createElement("div");
     document.body.appendChild(root);
     renderCommandEditor(root, fixtureCharacter(), new Uint8Array([1]), {
@@ -354,13 +332,12 @@ describe("renderCommandEditor", () => {
     expect(root.querySelector('[aria-live="polite"]')?.textContent).toContain(
       "removed",
     );
-    const inner = textField(rows(root)[0], "name").shadowRoot?.querySelector(
-      "input",
+    const remaining = root.querySelector<HTMLElement>(
+      ".command-editor__toggle",
     );
+    const inner = remaining?.shadowRoot?.querySelector("button");
     expect(inner).toBeTruthy();
-    expect(textField(rows(root)[0], "name").shadowRoot?.activeElement).toBe(
-      inner,
-    );
+    expect(remaining?.shadowRoot?.activeElement).toBe(inner);
     root.remove();
   });
 
@@ -410,8 +387,7 @@ describe("renderCommandEditor", () => {
     expect(textField(first, "name").getAttribute("error")).toBeNull();
     expect(textField(second, "name").getAttribute("error")).toBeNull();
 
-    setValue(numberField(first, "time"), "25");
-    blur(numberField(first, "time"));
+    commitNumber(numberField(first, "time"), "25");
 
     const last = onChange.mock.calls.at(-1)?.[0] as CommandFile;
     expect(last.commands).toEqual([
@@ -440,8 +416,7 @@ describe("renderCommandEditor", () => {
     });
     const row = rows(root)[0];
 
-    setValue(numberField(row, "time"), "30");
-    blur(numberField(row, "time"));
+    commitNumber(numberField(row, "time"), "30");
 
     const last = onChange.mock.calls.at(-1)?.[0] as CommandFile;
     expect(last.commands[0].time).toBe(30);
@@ -477,10 +452,9 @@ describe("renderCommandEditor", () => {
       expect(rows(root)).toHaveLength(2);
     });
     const [ff, other] = rows(root);
-    expect(fieldError(ff, "targetState").hidden).toBe(true);
+    expect(numberField(ff, "targetState").hasAttribute("error")).toBe(false);
 
-    setValue(numberField(other, "time"), "9");
-    blur(numberField(other, "time"));
+    commitNumber(numberField(other, "time"), "9");
 
     const last = onChange.mock.calls.at(-1)?.[0] as CommandFile;
     expect(last.commands.map((c) => c.name)).toEqual(["FF", "QCF_a"]);
@@ -568,6 +542,183 @@ describe("renderCommandEditor", () => {
 
     addButton(root).click();
     expect(rows(root)).toHaveLength(1);
+  });
+
+  describe("list with the open command beside it (item 031)", () => {
+    const twoCommands = loadedCommandFile({
+      commands: [
+        { name: "QCF_a", input: "~D, DF, F, a", time: 0, bufferTime: 0 },
+        { name: "FF", input: "F, F", time: 10, bufferTime: 0 },
+      ],
+    });
+
+    async function mountTwo(onChange = vi.fn()): Promise<HTMLElement> {
+      const root = document.createElement("div");
+      document.body.appendChild(root);
+      renderCommandEditor(root, fixtureCharacter(), new Uint8Array([1]), {
+        onChange,
+        loadCmd: stubLoadCmd({ ok: true, commandFile: twoCommands }),
+      });
+      await vi.waitFor(() => {
+        expect(rows(root)).toHaveLength(2);
+      });
+      return root;
+    }
+
+    function toggles(root: HTMLElement): HTMLElement[] {
+      return [...root.querySelectorAll<HTMLElement>(".command-editor__toggle")];
+    }
+
+    it("lists each command on one line with its name, its input and its target state", async () => {
+      const root = await mountTwo();
+      expect(toggles(root).map((row) => row.textContent)).toEqual([
+        "QCF_a · ~D, DF, F, a → state 1000",
+        "FF · F, F",
+      ]);
+      root.remove();
+    });
+
+    it("shows no command's fields until one is chosen, then only that one's", async () => {
+      const root = await mountTwo();
+      const [first, second] = rows(root);
+      expect([first.hidden, second.hidden]).toEqual([true, true]);
+
+      toggles(root)[1]?.click();
+      expect([first.hidden, second.hidden]).toEqual([true, false]);
+      expect(toggles(root)[1]?.hasAttribute("expanded")).toBe(true);
+
+      toggles(root)[0]?.click();
+      expect([first.hidden, second.hidden]).toEqual([false, true]);
+      root.remove();
+    });
+
+    it("follows an edit of the name in the list line", async () => {
+      const root = await mountTwo();
+      typeText(textField(rows(root)[1], "name"), "Dash");
+      expect(toggles(root)[1]?.textContent).toBe("Dash · F, F");
+      root.remove();
+    });
+
+    it("says the input sequence sentence once, not in each command", async () => {
+      const root = await mountTwo();
+      const sentence =
+        "does not check it against the MUGEN/Ikemen input syntax";
+      expect(root.textContent?.split(sentence).length).toBe(2);
+      expect(
+        root.querySelector(".command-editor__row .command-editor__hint"),
+      ).toBeNull();
+      root.remove();
+    });
+
+    it("opens a command just added, with the focus in its name", async () => {
+      const root = await mountTwo();
+      addButton(root).click();
+      const added = rows(root)[2];
+      expect(added.hidden).toBe(false);
+      expect(rows(root)[0].hidden).toBe(true);
+      const name = textField(added, "name");
+      expect(name.shadowRoot?.activeElement).toBe(
+        name.shadowRoot?.querySelector("input"),
+      );
+      root.remove();
+    });
+
+    it("makes the list one tab stop that the arrow keys move along", async () => {
+      const root = await mountTwo();
+      await Promise.resolve();
+      const stops = () =>
+        toggles(root).map(
+          (row) => row.shadowRoot?.querySelector("button")?.tabIndex,
+        );
+      expect(stops()).toEqual([0, -1]);
+      toggles(root)[0]?.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "ArrowDown",
+          bubbles: true,
+          composed: true,
+        }),
+      );
+      expect(stops()).toEqual([-1, 0]);
+      root.remove();
+    });
+
+    it("keeps the other commands and their links when one is removed", async () => {
+      const onChange = vi.fn();
+      const root = await mountTwo(onChange);
+      removeButton(rows(root)[1]).click();
+      const last = onChange.mock.calls.at(-1)?.[0] as CommandFile;
+      expect(last.commands.map((c) => c.name)).toEqual(["QCF_a"]);
+      expect(last.states[0]?.controllers).toHaveLength(1);
+      root.remove();
+    });
+  });
+
+  describe("a screen that was replaced", () => {
+    it("does not report to its caller when a field of the removed screen loses focus, so another character's commands are left alone", async () => {
+      const first = document.createElement("div");
+      const onChangeFirst = vi.fn();
+      renderCommandEditor(first, fixtureCharacter(), new Uint8Array([1]), {
+        onChange: onChangeFirst,
+        loadCmd: stubLoadCmd({ ok: true, commandFile: loadedCommandFile() }),
+      });
+      await vi.waitFor(() => {
+        expect(rows(first)).toHaveLength(1);
+      });
+      const staleRow = rows(first)[0];
+      onChangeFirst.mockClear();
+
+      const second = document.createElement("div");
+      renderCommandEditor(second, fixtureCharacter(), null, {
+        onChange: vi.fn(),
+      });
+      leaveText(textField(staleRow, "name"));
+      commitNumber(numberField(staleRow, "time"), "33");
+
+      expect(onChangeFirst).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("resuming from the document after an undo or a redo", () => {
+    it("shows the given commands without parsing a file or reporting a first load", async () => {
+      const root = document.createElement("div");
+      const onChange = vi.fn();
+      const loadCmd = vi.fn();
+      renderCommandEditor(root, fixtureCharacter(), new Uint8Array([1]), {
+        onChange,
+        loadCmd,
+        resume: loadedCommandFile(),
+      });
+      expect(loadCmd).not.toHaveBeenCalled();
+      expect(onChange).not.toHaveBeenCalled();
+      expect(rows(root)).toHaveLength(1);
+      expect(textField(rows(root)[0], "name").getAttribute("value")).toBe(
+        "QCF_a",
+      );
+      expect(
+        numberField(rows(root)[0], "targetState").getAttribute("value"),
+      ).toBe("1000");
+    });
+
+    it("builds its next edit on the given commands, not on the ones it had before", async () => {
+      const root = document.createElement("div");
+      const onChange = vi.fn();
+      const restored = loadedCommandFile({
+        commands: [
+          { name: "QCF_a", input: "~D, DF, F, a", time: 0, bufferTime: 0 },
+          { name: "FF", input: "F, F", time: 10, bufferTime: 0 },
+        ],
+      });
+      renderCommandEditor(root, fixtureCharacter(), null, {
+        onChange,
+        resume: restored,
+      });
+      commitNumber(numberField(rows(root)[1], "time"), "11");
+      const last = onChange.mock.calls.at(-1)?.[0] as CommandFile;
+      expect(last.commands.map((c) => [c.name, c.time])).toEqual([
+        ["QCF_a", 0],
+        ["FF", 11],
+      ]);
+    });
   });
 
   describe("localization (backlog item 012)", () => {

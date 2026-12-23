@@ -404,3 +404,32 @@ describe("createWebAudioPlayer", () => {
     expect(buffers[1].rate).toBe(8000);
   });
 });
+
+/** The tab order of a list of kit rows: the inner button of each row, as the kit builds it. */
+function tabIndexes(root: HTMLElement): (number | undefined)[] {
+  return [...root.querySelectorAll<HTMLElement>("wuik-list-row")].map(
+    (row) => row.shadowRoot?.querySelector("button")?.tabIndex,
+  );
+}
+
+describe("renderSoundBrowser list keyboard (item 031)", () => {
+  it("is one tab stop that the arrow keys move along", async () => {
+    const root = mount(character(twoGroups), fakePlayer());
+    document.body.appendChild(root);
+    await Promise.resolve();
+    expect(tabIndexes(root)).toEqual([0, -1]);
+
+    const groups = root.querySelectorAll<HTMLElement>(
+      ".sound-browser__group-toggle",
+    );
+    groups[0]?.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "ArrowDown",
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    expect(tabIndexes(root)).toEqual([-1, 0]);
+    root.remove();
+  });
+});

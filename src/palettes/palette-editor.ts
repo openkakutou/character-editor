@@ -353,7 +353,16 @@ export function renderPaletteEditor(
       ? (document.activeElement as HTMLElement).dataset.swatchIndex
       : undefined;
     bodyContainer.replaceChildren();
-    if (activePalette === null) return;
+    if (activePalette === null) {
+      const empty = document.createElement("p");
+      empty.className = "palette-editor__empty";
+      empty.textContent = t(
+        "palettes.noPaletteOpen",
+        "No palette is open. Load an .act file to edit, or start from a blank palette.",
+      );
+      bodyContainer.appendChild(empty);
+      return;
+    }
 
     const body = document.createElement("div");
     body.className = "palette-editor__body";
@@ -606,5 +615,6 @@ export function renderPaletteEditor(
     renderBody();
   });
 
+  renderBody();
   return { refresh: renderBody };
 }

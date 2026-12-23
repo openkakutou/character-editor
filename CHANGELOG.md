@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-23
+
+### Added
+
+- Commands are a list (name, input, target state) with the open command beside it, like States and Animations; the sentence about input sequences is said once.
+- A frame of an animation is one line (number, group, image, duration, boxes, and icon buttons named by what they do). The frame the stage shows is marked in the list and captioned on the stage, and a click on a frame shows it; opening the boxes of a frame shows that frame.
+- The lists (Animations, States, Commands, Sprites, Sounds) are one tab stop each: the arrow keys, Home and End move along them, and typing a number or the start of a name goes to the next row that has it.
+- The Sprites screen says, before any work, that the sprite file cannot be written yet and that Save is refused while an imported, replaced or deleted sprite remains.
+- The Palettes screen says what to do while no palette is open.
+
+### Changed
+
+- Sounds, Palettes and Identity are laid out like the other screens (Sounds: the groups beside the import form and the selected sound; Identity: the two field groups side by side).
+- On a window as narrow as a phone the toolbar is two rows: the menu, the character, undo, redo and save, then open, help, language and theme.
+- The shortcuts table in the help dialog is a real table: its header sits over its columns.
+- The choice among several definition files, the group and number of an imported sprite or sound, the command numbers and the loop start use the kit's radio group and number input instead of native ones.
+
+### Fixed
+
+- Undo (and Redo) of a change in Commands now updates the Commands screen: before, the list kept showing the commands as they were before the undo, and the next edit built on that stale list.
+
 ## [0.20.1] - 2026-12-23
 
 ### Fixed
@@ -190,7 +211,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fixed the GitHub Pages deployment failing on every push since the character file input landed, by fetching the `character` library's WebAssembly build before running the test suite in CI.
 
-[Unreleased]: https://github.com/openkakutou/character-editor/compare/v0.20.1...HEAD
+[Unreleased]: https://github.com/openkakutou/character-editor/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/openkakutou/character-editor/compare/v0.20.1...v0.21.0
 [0.20.1]: https://github.com/openkakutou/character-editor/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/openkakutou/character-editor/compare/v0.19.1...v0.20.0
 [0.19.1]: https://github.com/openkakutou/character-editor/compare/v0.19.0...v0.19.1

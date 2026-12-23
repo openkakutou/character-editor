@@ -143,6 +143,12 @@ describe("sound browser without editing", () => {
   });
 });
 
+/** The user types in a kit number field: the kit reports each keystroke. */
+function typeInto(field: HTMLElement & { value: string }, value: string): void {
+  field.value = value;
+  field.dispatchEvent(new CustomEvent("wuik-input", { detail: { value } }));
+}
+
 describe("importing a sound", () => {
   it("defaults the group to the first group and the number to its first free one", () => {
     const root = mount(fakeEditing());
@@ -165,14 +171,11 @@ describe("importing a sound", () => {
     expect(group.value).toBe("5");
     expect(sample.value).toBe("0");
 
-    group.value = "0";
-    group.dispatchEvent(new Event("input"));
+    typeInto(group, "0");
     expect(sample.value).toBe("1");
 
-    sample.value = "9";
-    sample.dispatchEvent(new Event("input"));
-    group.value = "5";
-    group.dispatchEvent(new Event("input"));
+    typeInto(sample, "9");
+    typeInto(group, "5");
     expect(sample.value).toBe("9");
   });
 

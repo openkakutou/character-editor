@@ -22,7 +22,7 @@ import {
   type SectionId,
   sectionNumber,
 } from "./sections.ts";
-import { createThemeToggle } from "./theme-toggle.ts";
+import { COMPACT_QUERY, createThemeToggle } from "./theme-toggle.ts";
 
 const APP_TITLE = "Character Editor";
 const FOLD_STORAGE_KEY = "character-editor-sidebar-collapsed";
@@ -140,6 +140,7 @@ function button(
 export function createAppShell(options: AppShellOptions): AppShell {
   const root = element("div", "shell");
   const narrowQuery = window.matchMedia?.(NARROW_QUERY);
+  const compactQuery = window.matchMedia?.(COMPACT_QUERY);
 
   const skipLink = element("a", "shell__skip");
   skipLink.href = "#main";
@@ -364,10 +365,14 @@ export function createAppShell(options: AppShellOptions): AppShell {
     });
     menuButton.textContent = t("toolbar.menu", "Menu");
     setAria(menuButton, "aria-label", t("toolbar.menuLabel", "Open sections"));
-    openAnotherButton.textContent = t(
-      "toolbar.openAnother",
-      "Open another character…",
-    );
+    const openAnother = t("toolbar.openAnother", "Open another character…");
+    if (compactQuery?.matches) {
+      openAnotherButton.textContent = t("toolbar.openAnotherShort", "Open");
+      setAria(openAnotherButton, "aria-label", openAnother);
+    } else {
+      openAnotherButton.textContent = openAnother;
+      setAria(openAnotherButton, "aria-label", null);
+    }
     undoButton.textContent = t("app.undo", "Undo");
     setAria(
       undoButton,
@@ -390,6 +395,7 @@ export function createAppShell(options: AppShellOptions): AppShell {
     modifiedIndicator.textContent = modified
       ? t("app.unsavedChanges", "Unsaved changes")
       : t("app.noUnsavedChanges", "No unsaved changes");
+    modifiedIndicator.title = modifiedIndicator.textContent;
     modifiedIndicator.dataset.state = modified ? "unsaved" : "saved";
     loadedName.textContent = characterName;
     loadedName.title = characterName;
@@ -504,6 +510,7 @@ export function createAppShell(options: AppShellOptions): AppShell {
   openAnotherButton.addEventListener("click", options.onOpenAnother);
 
   narrowQuery?.addEventListener("change", applyLayout);
+  compactQuery?.addEventListener("change", renderStaticText);
   const stopLocale = onLocaleChange(() => {
     renderStaticText();
     renderBadges();
@@ -573,6 +580,7 @@ export function createAppShell(options: AppShellOptions): AppShell {
       themeToggle.destroy();
       document.removeEventListener("keydown", onDrawerKeydown);
       narrowQuery?.removeEventListener("change", applyLayout);
+      compactQuery?.removeEventListener("change", renderStaticText);
       root.remove();
     },
   };

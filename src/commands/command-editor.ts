@@ -1,5 +1,6 @@
 import { onLocaleChange, t } from "../i18n/i18n.ts";
 import { createProblemView } from "../problems/problem-view.ts";
+import { attachListNavigation } from "../ui/list-navigation.ts";
 // Command editor (backlog item 008): a structured editor over the parsed
 // `.cmd` model — view/edit an existing character's input commands (name,
 // input sequence, timing overrides) and optionally map each one to a
@@ -20,8 +21,7 @@ import { createProblemView } from "../problems/problem-view.ts";
 // `resolveSpritePixels`. A missing or unparseable `.cmd` file degrades to a
 // visible message plus a blank starting point, never a silent crash or a
 // dead end -- the user can still create new commands from scratch.
-import { createHelpHint } from "../ui/help-hint.ts";
-import { focusKitControl } from "../ui/list-row.ts";
+import { createListRow, focusKitControl } from "../ui/list-row.ts";
 import {
   type LoadCmdResult,
   type WasmBridgeOptions,
@@ -58,6 +58,17 @@ export interface CommandEditorOptions {
   ) => Promise<LoadCmdResult>;
   /** Forwarded to the default loadCmd; ignored if loadCmd is overridden. */
   bridgeOptions?: WasmBridgeOptions;
+  /**
+   * The commands the document holds now, for a screen built again after an
+   * Undo or a Redo: shown as they are, with no parsing of `.cmd` bytes and no
+   * first-load report. Without it, the `.cmd` bytes are parsed.
+   */
+  resume?: CommandFile;
+}
+
+export interface CommandEditorHandle {
+  /** The commands this screen last reported, or parsed at the start. */
+  currentFile(): CommandFile;
 }
 
 /** One command row's editor-only bookkeeping alongside its Command data. */
@@ -89,6 +100,17 @@ function emptyState(text: string): HTMLElement {
 let currentUnsubscribeLocaleChange: (() => void) | undefined;
 
 /**
+ * The screen mounted last. A screen that was replaced (another character was
+ * opened) can still receive events from its removed fields, such as a focus
+ * leaving: it must never report them to the caller, who now holds the other
+ * character's commands.
+ */
+let latestMount: object | undefined;
+
+/** The position of the open command in the list, kept per screen so that a screen built again after an Undo keeps it open. */
+const openIndexByRoot = new WeakMap<HTMLElement, number>();
+
+/**
  * Renders the command editor into `root`, replacing its previous content.
  * `cmdBytes` is the raw `.cmd` file bytes captured at input time (item
  * 002), or `null` when no `.cmd` file was supplied -- both start the editor
@@ -99,10 +121,16 @@ export function renderCommandEditor(
   character: CharacterData,
   cmdBytes: Uint8Array | null,
   options: CommandEditorOptions,
-): void {
+): CommandEditorHandle {
   root.replaceChildren();
   currentUnsubscribeLocaleChange?.();
   currentUnsubscribeLocaleChange = undefined;
+  const thisMount = {};
+  latestMount = thisMount;
+  const report: CommandEditorOptions["onChange"] = (file, isInitialLoad) => {
+    if (latestMount !== thisMount) return;
+    options.onChange(file, isInitialLoad);
+  };
 
   const loadCmdFn = options.loadCmd ?? defaultLoadCmd;
 
@@ -114,6 +142,18 @@ export function renderCommandEditor(
   heading.className = "editor-title";
   heading.textContent = t("commands.heading", "Commands");
   container.appendChild(heading);
+
+  // Said once for the whole list, not in each command.
+  const hint = document.createElement("p");
+  hint.className = "command-editor__hint";
+  container.appendChild(hint);
+  function renderHint(): void {
+    hint.textContent = t(
+      "commands.inputHint",
+      'An input sequence is written exactly as typed, for example "~D, DF, F, a". The editor does not check it against the MUGEN/Ikemen input syntax.',
+    );
+  }
+  renderHint();
 
   const statusEl = document.createElement("div");
   statusEl.className = "command-editor__status";
@@ -172,8 +212,12 @@ export function renderCommandEditor(
   let commandFile: CommandFile = emptyCommandFile();
   let rows: CommandRow[] = [];
   let nextId = 0;
-  let nextFieldId = 0;
   let rowRefreshers = new Map<number, () => void>();
+  /** The command edited beside the list, if one is open. */
+  let openId: number | null = null;
+  let indexEl: HTMLElement = document.createElement("div");
+  let detailEl: HTMLElement = document.createElement("div");
+  let detailEmptyEl: HTMLElement = document.createElement("p");
 
   function availableStateNumbers(): number[] {
     return character.stateDefs.map((s) => s.number);
@@ -260,7 +304,7 @@ export function renderCommandEditor(
       states = syncLink(states, row, name, validation.targetState);
     }
     commandFile = { ...commandFile, commands, states };
-    options.onChange(commandFile);
+    report(commandFile);
   }
 
   function refreshAllRows(): void {
@@ -272,65 +316,20 @@ export function renderCommandEditor(
     refreshAllRows();
   }
 
-  function applyFieldValidity(
-    input: HTMLInputElement,
-    errorEl: HTMLElement,
-    message: string | null,
-  ): void {
-    if (message === null) {
-      input.classList.remove("is-invalid");
-      input.removeAttribute("aria-invalid");
-      input.removeAttribute("aria-describedby");
-      errorEl.hidden = true;
-      errorEl.removeAttribute("role");
-      errorEl.textContent = "";
-      return;
-    }
-    input.classList.add("is-invalid");
-    input.setAttribute("aria-invalid", "true");
-    input.setAttribute("aria-describedby", errorEl.id);
-    errorEl.hidden = false;
-    errorEl.setAttribute("role", "alert");
-    errorEl.textContent = message;
-  }
-
-  function buildField(
+  /** A whole-number field: the kit's text input in number mode, with its own label, hint and error. */
+  function buildNumberField(
     row: HTMLElement,
     field: string,
     label: string,
-    type: "number",
-    help?: { label: string; text: string },
-  ): { input: HTMLInputElement; error: HTMLElement } {
-    const wrapper = document.createElement("div");
-    wrapper.className = "command-editor__field";
-
-    const inputId = `command-editor-field-${nextFieldId++}`;
-
-    const labelEl = document.createElement("label");
-    labelEl.className = "command-editor__label";
-    labelEl.htmlFor = inputId;
-    labelEl.textContent = label;
-    wrapper.appendChild(labelEl);
-    if (help !== undefined) {
-      wrapper.appendChild(createHelpHint(help.label, help.text));
-    }
-
-    const input = document.createElement("input");
-    input.type = type;
-    input.id = inputId;
-    input.className = "field-number";
+    hintText?: string,
+  ): HTMLElement {
+    const input = document.createElement("wuik-text-input");
+    input.setAttribute("type", "number");
+    input.setAttribute("label", label);
+    if (hintText !== undefined) input.setAttribute("hint", hintText);
     input.dataset.field = field;
-    wrapper.appendChild(input);
-
-    const error = document.createElement("span");
-    error.className = "command-editor__field-error";
-    error.dataset.fieldError = field;
-    error.id = `${inputId}-error`;
-    error.hidden = true;
-    wrapper.appendChild(error);
-
-    row.appendChild(wrapper);
-    return { input, error };
+    row.appendChild(input);
+    return input;
   }
 
   /**
@@ -371,10 +370,37 @@ export function renderCommandEditor(
     else field.focus();
   }
 
+  /** The text of a command's line in the list: its name, its input and where it leads. */
+  function summaryOf(row: CommandRow): string {
+    const name = row.command.name.trim() || t("commands.unnamed", "(unnamed)");
+    const input = row.command.input.trim();
+    const target = row.targetStateText.trim();
+    if (target === "") {
+      return t("commands.rowSummaryNoState", "{{name}} · {{input}}", {
+        name,
+        input,
+      });
+    }
+    return t("commands.rowSummary", "{{name}} · {{input}} → state {{state}}", {
+      name,
+      input,
+      state: target,
+    });
+  }
+
   function buildRow(row: CommandRow): {
-    element: HTMLElement;
+    toggle: HTMLElement;
+    body: HTMLElement;
     refresh: () => void;
   } {
+    const toggle = createListRow({
+      className: "command-editor__toggle",
+      expandable: true,
+      expanded: openId === row.id,
+      text: summaryOf(row),
+    });
+    toggle.dataset.commandToggle = String(row.id);
+
     const rowEl = document.createElement("wuik-panel");
     rowEl.className = "command-editor__row";
     rowEl.dataset.commandRow = String(row.id);
@@ -393,51 +419,34 @@ export function renderCommandEditor(
     );
     inputInput.setAttribute("value", row.command.input);
 
-    const hint = document.createElement("p");
-    hint.className = "command-editor__hint";
-    hint.textContent = t(
-      "commands.inputHint",
-      'Written exactly as typed, for example "~D, DF, F, a". The editor does not check it against the MUGEN/Ikemen input syntax.',
-    );
-    rowEl.appendChild(hint);
-
-    const time = buildField(
+    const time = buildNumberField(
       rowEl,
       "time",
       t("commands.timeLabel", "Sequence window (ticks)"),
-      "number",
-      {
-        label: t("commands.timeHelpLabel", "Help: sequence window"),
-        text: t(
-          "commands.timeHelp",
-          "Number of ticks within which the whole sequence must be entered. 1 tick = 1/60 s.",
-        ),
-      },
+      t(
+        "commands.timeHelp",
+        "Number of ticks within which the whole sequence must be entered. 1 tick = 1/60 s.",
+      ),
     );
-    time.input.value = String(row.command.time);
+    time.setAttribute("value", String(row.command.time));
 
-    const bufferTime = buildField(
+    const bufferTime = buildNumberField(
       rowEl,
       "bufferTime",
       t("commands.bufferTimeLabel", "Command buffer (ticks)"),
-      "number",
-      {
-        label: t("commands.bufferTimeHelpLabel", "Help: command input delay"),
-        text: t(
-          "commands.bufferTimeHelp",
-          "Number of ticks a command stays active once entered, so that a slightly early press still counts. 1 tick = 1/60 s.",
-        ),
-      },
+      t(
+        "commands.bufferTimeHelp",
+        "Number of ticks a command stays active once entered, so that a slightly early press still counts. 1 tick = 1/60 s.",
+      ),
     );
-    bufferTime.input.value = String(row.command.bufferTime);
+    bufferTime.setAttribute("value", String(row.command.bufferTime));
 
-    const targetState = buildField(
+    const targetState = buildNumberField(
       rowEl,
       "targetState",
       t("commands.targetStateLabel", "Target state"),
-      "number",
     );
-    targetState.input.value = row.targetStateText;
+    targetState.setAttribute("value", row.targetStateText);
 
     const removeButton = document.createElement("wuik-button");
     removeButton.setAttribute("variant", "secondary");
@@ -450,6 +459,12 @@ export function renderCommandEditor(
     );
     removeButton.textContent = t("commands.remove", "Remove");
     rowEl.appendChild(removeButton);
+
+    toggle.addEventListener("click", () => {
+      if (openId === row.id) openId = null;
+      else openId = row.id;
+      paintOpen();
+    });
 
     nameInput.addEventListener("wuik-input", (event) => {
       const value = (event as CustomEvent<{ value: string }>).detail.value;
@@ -476,31 +491,30 @@ export function renderCommandEditor(
       onRowEdited();
     });
 
-    time.input.addEventListener("blur", () => {
-      const parsed = Number.parseInt(time.input.value, 10);
-      row.command = {
-        ...row.command,
-        time: Number.isInteger(parsed) ? parsed : row.command.time,
-      };
-      time.input.value = String(row.command.time);
+    time.addEventListener("wuik-change", (event) => {
+      const value = (event as CustomEvent<{ value: string }>).detail.value;
+      const parsed = Number.parseInt(value, 10);
+      if (Number.isInteger(parsed)) {
+        row.command = { ...row.command, time: parsed };
+      }
+      time.setAttribute("value", String(row.command.time));
       onRowEdited();
     });
 
-    bufferTime.input.addEventListener("blur", () => {
-      const parsed = Number.parseInt(bufferTime.input.value, 10);
-      row.command = {
-        ...row.command,
-        bufferTime: Number.isInteger(parsed) ? parsed : row.command.bufferTime,
-      };
-      bufferTime.input.value = String(row.command.bufferTime);
+    bufferTime.addEventListener("wuik-change", (event) => {
+      const value = (event as CustomEvent<{ value: string }>).detail.value;
+      const parsed = Number.parseInt(value, 10);
+      if (Number.isInteger(parsed)) {
+        row.command = { ...row.command, bufferTime: parsed };
+      }
+      bufferTime.setAttribute("value", String(row.command.bufferTime));
       onRowEdited();
     });
 
-    targetState.input.addEventListener("input", () => {
-      row.targetStateText = targetState.input.value;
-      onRowEdited();
-    });
-    targetState.input.addEventListener("blur", () => {
+    targetState.addEventListener("wuik-input", (event) => {
+      row.targetStateText = (
+        event as CustomEvent<{ value: string }>
+      ).detail.value;
       onRowEdited();
     });
 
@@ -508,23 +522,16 @@ export function renderCommandEditor(
     // focus to the first invalid field. The kit's text inputs announce their
     // own error, so no live attribute is added here (announce once).
     rowEl.addEventListener("keydown", (event) => {
-      // Only a text or number field submits; a button keeps Enter for itself.
+      // Only a field submits; a button keeps Enter for itself.
+      const fields = [nameInput, inputInput, time, bufferTime, targetState];
       const target = event.target as HTMLElement | null;
-      const isField =
-        target === nameInput ||
-        target === inputInput ||
-        (target instanceof HTMLInputElement &&
-          (target.type === "text" || target.type === "number"));
+      const isField = target !== null && fields.includes(target);
       if (event.key !== "Enter" || !isField) return;
       const validation = validateRow(row);
-      const firstInvalid: HTMLElement | null =
-        validation.nameError !== null
-          ? nameInput
-          : validation.inputError !== null
-            ? inputInput
-            : validation.targetStateError !== null
-              ? targetState.input
-              : null;
+      let firstInvalid: HTMLElement | null = null;
+      if (validation.nameError !== null) firstInvalid = nameInput;
+      else if (validation.inputError !== null) firstInvalid = inputInput;
+      else if (validation.targetStateError !== null) firstInvalid = targetState;
       if (firstInvalid === null) return;
       event.preventDefault();
       row.touched = true;
@@ -545,16 +552,17 @@ export function renderCommandEditor(
           states: setLinkedState(commandFile.states, row.lastLinkedName, null),
         };
       }
+      openId = null;
       commitAll();
       renderList();
       const neighbour = rows[Math.min(index, rows.length - 1)];
-      const nextField =
+      const nextToggle =
         neighbour === undefined
           ? null
           : listEl.querySelector<HTMLElement>(
-              `[data-command-row="${neighbour.id}"] [data-field="name"]`,
+              `[data-command-toggle="${neighbour.id}"]`,
             );
-      if (nextField) focusField(nextField);
+      if (nextToggle) focusKitControl(nextToggle);
       else focusKitControl(addCommandButton);
       liveEl.textContent = t("commands.removed", "Command removed: {{name}}", {
         name: removedName || t("commands.unnamed", "(unnamed)"),
@@ -563,6 +571,7 @@ export function renderCommandEditor(
 
     function refresh(): void {
       const validation = validateRow(row);
+      toggle.textContent = summaryOf(row);
       applyTextFieldValidity(
         nameInput,
         row.touched ? validation.nameError : null,
@@ -573,15 +582,32 @@ export function renderCommandEditor(
       );
       // Target state has no "touched" gate: a blank value is always a
       // valid, deliberate "no link" choice, never an unflagged draft.
-      applyFieldValidity(
-        targetState.input,
-        targetState.error,
-        validation.targetStateError,
-      );
+      applyTextFieldValidity(targetState, validation.targetStateError);
     }
 
     refresh();
-    return { element: rowEl, refresh };
+    return { toggle, body: rowEl, refresh };
+  }
+
+  /** Opens the chosen command beside the list, and closes the others. */
+  function paintOpen(): void {
+    const openIndex = rows.findIndex((r) => r.id === openId);
+    if (openIndex < 0) openIndexByRoot.delete(root);
+    else openIndexByRoot.set(root, openIndex);
+    const panels = detailEl.querySelectorAll<HTMLElement>("[data-command-row]");
+    for (const panel of panels) {
+      panel.hidden = panel.dataset.commandRow !== String(openId);
+    }
+    const toggles = indexEl.querySelectorAll<HTMLElement>(
+      "[data-command-toggle]",
+    );
+    for (const toggle of toggles) {
+      toggle.toggleAttribute(
+        "expanded",
+        toggle.dataset.commandToggle === String(openId),
+      );
+    }
+    detailEmptyEl.hidden = openId !== null;
   }
 
   function renderList(): void {
@@ -592,13 +618,26 @@ export function renderCommandEditor(
       );
       return;
     }
-    listEl.replaceChildren(
-      ...rows.map((row) => {
-        const { element, refresh } = buildRow(row);
-        rowRefreshers.set(row.id, refresh);
-        return element;
-      }),
+    indexEl = document.createElement("div");
+    indexEl.className = "command-editor__index";
+    attachListNavigation(indexEl);
+    detailEl = document.createElement("div");
+    detailEl.className = "command-editor__detail";
+    detailEmptyEl = document.createElement("p");
+    detailEmptyEl.className = "command-editor__detail-empty";
+    detailEmptyEl.textContent = t(
+      "commands.selectOne",
+      "Choose a command in the list to edit it.",
     );
+    for (const row of rows) {
+      const { toggle, body, refresh } = buildRow(row);
+      rowRefreshers.set(row.id, refresh);
+      indexEl.appendChild(toggle);
+      detailEl.appendChild(body);
+    }
+    detailEl.appendChild(detailEmptyEl);
+    listEl.replaceChildren(indexEl, detailEl);
+    paintOpen();
   }
 
   addCommandButton.addEventListener("click", () => {
@@ -613,10 +652,15 @@ export function renderCommandEditor(
         linkedTarget: null,
       },
     ];
+    openId = nextId - 1;
     renderList();
+    const nameField = listEl.querySelector<HTMLElement>(
+      `[data-command-row="${openId}"] [data-field="name"]`,
+    );
+    if (nameField) focusField(nameField);
   });
 
-  function startReady(initial: CommandFile): void {
+  function startReady(initial: CommandFile, isSeed: boolean): void {
     commandFile = initial;
     rows = initial.commands.map((command) => {
       const linked = findLinkedStateNumber(initial.states, command.name);
@@ -637,7 +681,7 @@ export function renderCommandEditor(
     // staying at its empty placeholder until the user touches something.
     // `isInitialLoad: true` tells the caller this is that one-time seed,
     // not a user edit -- see this option's own doc comment.
-    options.onChange(commandFile, true);
+    if (isSeed) report(commandFile, true);
     renderList();
   }
 
@@ -649,14 +693,28 @@ export function renderCommandEditor(
   // re-parsing the `.cmd` bytes or resetting a row's data.
   currentUnsubscribeLocaleChange = onLocaleChange(() => {
     heading.textContent = t("commands.heading", "Commands");
+    renderHint();
     addCommandButton.textContent = t("commands.addCommand", "Add command");
     renderStatus();
     renderList();
   });
 
+  const handle: CommandEditorHandle = { currentFile: () => commandFile };
+
+  if (options.resume !== undefined) {
+    const openIndex = openIndexByRoot.get(root);
+    startReady(options.resume, false);
+    const reopened = openIndex === undefined ? undefined : rows[openIndex];
+    if (reopened !== undefined) {
+      openId = reopened.id;
+      paintOpen();
+    }
+    return handle;
+  }
+
   if (cmdBytes === null) {
-    startReady(emptyCommandFile());
-    return;
+    startReady(emptyCommandFile(), true);
+    return handle;
   }
 
   currentStatus = { kind: "loading" };
@@ -666,11 +724,12 @@ export function renderCommandEditor(
     if (result.ok) {
       currentStatus = null;
       renderStatus();
-      startReady(result.commandFile);
+      startReady(result.commandFile, true);
       return;
     }
     currentStatus = { kind: "error", message: result.error };
     renderStatus();
-    startReady(emptyCommandFile());
+    startReady(emptyCommandFile(), true);
   });
+  return handle;
 }

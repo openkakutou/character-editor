@@ -12,6 +12,7 @@ import { t } from "../i18n/i18n.ts";
 // re-evaluated live, and why only removing a whole StateDef (not a single
 // Controller) requires a confirm step.
 import { tCount } from "../i18n/plural.ts";
+import { attachListNavigation } from "../ui/list-navigation.ts";
 import { createListRow } from "../ui/list-row.ts";
 import { createTextField } from "../ui/text-field.ts";
 import type { CharacterData, Controller, StateDef } from "../wasm/types.ts";
@@ -113,6 +114,7 @@ export function renderStateEditor(
     // One is open at a time.
     const index = document.createElement("div");
     index.className = "state-editor__index";
+    attachListNavigation(index);
     const detail = document.createElement("div");
     detail.className = "state-editor__detail";
     const detailEmpty = document.createElement("p");

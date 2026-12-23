@@ -270,9 +270,15 @@ wuik-button[hidden] {
  * .vibe/decisions/019-text-input-migration-to-wuik-text-input.md.
  */
 .characteristics-editor {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  align-items: start;
   gap: var(--wuik-space-5);
+}
+
+/* The lists of files take the full width, under the two field groups. */
+.characteristics-editor > .characteristics-editor__section:nth-child(n + 3) {
+  grid-column: 1 / -1;
 }
 
 .characteristics-editor__section {
@@ -312,6 +318,7 @@ wuik-button[hidden] {
   gap: var(--wuik-space-3);
 }
 
+.sprite-browser__cannot-save,
 .sprite-browser__unsaved {
   margin: 0;
   padding: var(--wuik-space-2);
@@ -322,10 +329,55 @@ wuik-button[hidden] {
   border-radius: var(--wuik-radius-control);
 }
 
+/*
+ * Sounds, laid out like States and Animations: the groups and sounds on one
+ * side, the selected sound's actions and the import form beside them.
+ */
 .sound-browser {
-  display: flex;
-  flex-direction: column;
-  gap: var(--wuik-space-3);
+  display: grid;
+  grid-template-columns: minmax(14rem, 22rem) minmax(0, 1fr);
+  grid-template-rows: auto auto auto 1fr;
+  grid-template-areas:
+    "title title"
+    "status status"
+    "list selected"
+    "list import";
+  align-items: start;
+  gap: var(--wuik-space-3) var(--wuik-space-4);
+}
+
+.sound-browser > .editor-title {
+  grid-area: title;
+}
+
+.sound-browser > .sound-browser__status {
+  grid-area: status;
+}
+
+.sound-browser > .sound-browser__body {
+  grid-area: list;
+  max-height: 70vh;
+  overflow: auto;
+}
+
+.sound-browser > .sound-browser__selected {
+  grid-area: selected;
+}
+
+.sound-browser > .sound-browser__import {
+  grid-area: import;
+}
+
+@media (max-width: 40rem) {
+  .sound-browser {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "title"
+      "status"
+      "list"
+      "selected"
+      "import";
+  }
 }
 
 .sound-browser__status {
@@ -495,6 +547,11 @@ wuik-button[hidden] {
  * Palette editor (backlog item 005) — a 256-swatch grid, a detail panel
  * for the selected color, and a live-recolored sprite preview.
  */
+.palette-editor__empty {
+  margin: 0;
+  color: var(--wuik-color-text-muted);
+}
+
 .palette-editor__source {
   display: flex;
   flex-wrap: wrap;
@@ -609,12 +666,80 @@ wuik-button[hidden] {
  * Positioning (left/top/width/height) is set inline per-box in JS, not
  * here — only the fixed visual treatment lives in CSS.
  */
-.animation-editor__frame {
+/*
+ * A frame is one line: its number, group, image, duration, boxes and three
+ * icon buttons. The column names are above the frames, once, and use the same
+ * widths. The frame the stage shows has the accent bar of a selected row.
+ */
+.animation-editor__frame,
+.animation-editor__frames-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   gap: var(--wuik-space-2);
-  padding: var(--wuik-space-2) 0;
+}
+
+.animation-editor__frame {
+  padding: var(--wuik-space-1) var(--wuik-space-1) var(--wuik-space-1) 0;
+  border-radius: var(--wuik-radius-control);
+}
+
+.animation-editor__frame[aria-current="true"] {
+  background: var(--wuik-color-surface-raised);
+  box-shadow: inset 2px 0 0 var(--wuik-color-primary);
+}
+
+.animation-editor__frames-head {
+  align-items: flex-end;
+  flex-wrap: nowrap;
+  padding: 0 var(--wuik-space-1) var(--wuik-space-1) 0;
+  font-size: var(--wuik-font-size-sm);
+  font-weight: var(--wuik-font-weight-medium);
+}
+
+/*
+ * shortcut: the kit has no compact or icon-only button; a smaller horizontal
+ * padding is set through the token its button reads, until the kit offers one.
+ */
+.animation-editor__frame wuik-button {
+  --wuik-space-4: var(--wuik-space-2);
+}
+
+.animation-editor__head-show,
+.animation-editor__frame-show {
+  flex: 0 0 2.25rem;
+}
+
+.animation-editor__head-group,
+.animation-editor__head-image,
+.animation-editor__frame > input[data-field="group"],
+.animation-editor__frame > input[data-field="image"] {
+  flex: 0 0 4rem;
+  width: 4rem;
+}
+
+.animation-editor__head-time,
+.animation-editor__frame > input[data-field="time"] {
+  flex: 0 0 5rem;
+  width: 5rem;
+}
+
+.animation-editor__head-time {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wuik-space-1);
+  line-height: 1.2;
+}
+
+.animation-editor__head-boxes,
+.animation-editor__frame-boxes {
+  flex: 0 0 5.5rem;
+}
+
+.animation-editor__playback-frame {
+  margin: 0;
+  font-size: var(--wuik-font-size-sm);
+  font-weight: var(--wuik-font-weight-medium);
 }
 
 .animation-editor__sprite-warning {
@@ -831,13 +956,9 @@ label[hidden]:has(> .field-select) {
 }
 
 /*
- * Command editor (backlog item 008) — one row per command. Name/Input
- * sequence are `<wuik-text-input>` (backlog item 013, see
- * .vibe/decisions/019-text-input-migration-to-wuik-text-input.md) and need
- * no dedicated class beyond the width rule below; Time/Buffer time/Target
- * state stay native `<input type="number">` (the kit has no number field)
- * on the shared `.field-number` class, with the `.command-editor__field`
- * and `__label` wrappers below.
+ * Command editor (backlog items 008 and 031): the commands are a list, the
+ * open one is a kit panel beside it. Name, input sequence and the three
+ * numbers are `<wuik-text-input>` (the numbers with `type="number"`).
  */
 .command-editor__empty {
   color: var(--wuik-color-text-muted);
@@ -847,46 +968,51 @@ label[hidden]:has(> .field-select) {
   color: var(--wuik-color-text-muted);
 }
 
+/* Commands: the list on one side, the open command's fields beside it. */
 .command-editor__list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--wuik-space-3);
-  margin-bottom: var(--wuik-space-2);
-}
-
-/* Each command is a kit panel; only the row's own layout lives here. */
-.command-editor__row {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: var(--wuik-space-2);
+  gap: var(--wuik-space-4);
+  margin-bottom: var(--wuik-space-2);
 }
 
-.command-editor__field {
+.command-editor__index {
   display: flex;
+  flex: 1 1 14rem;
   flex-direction: column;
-  gap: var(--wuik-space-1);
+  max-height: 70vh;
+  overflow: auto;
 }
 
-/* Caps a text field's width to roughly match the numeric fields in the same wrapped row --
- * `<wuik-text-input>` is `display: block` internally and has no intrinsic
- * width of its own otherwise. */
-.command-editor__row > wuik-text-input {
-  width: 16rem;
+.command-editor__detail {
+  flex: 5 1 24rem;
+  min-width: 0;
 }
 
-.command-editor__label {
-  font-size: var(--wuik-font-size-sm);
-  font-weight: var(--wuik-font-weight-medium);
+.command-editor__detail-empty {
+  margin: 0;
+  color: var(--wuik-color-text-muted);
 }
 
-.command-editor__field-error {
-  font-size: var(--wuik-font-size-sm);
-  color: var(--wuik-color-text);
+/* The open command is a kit panel; only its own layout lives here: equal columns. */
+.command-editor__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  align-items: start;
+  gap: var(--wuik-space-3);
+}
+
+.command-editor__row[hidden] {
+  display: none;
+}
+
+.command-editor__row > wuik-button {
+  align-self: end;
+  justify-self: end;
 }
 
 .command-editor__hint {
-  flex-basis: 100%;
   margin: 0;
   font-size: var(--wuik-font-size-sm);
   color: var(--wuik-color-text-muted);
@@ -1067,13 +1193,30 @@ label[hidden]:has(> .field-select) {
   color: var(--wuik-color-text-muted);
 }
 
+/* A real table: the header cells sit over the columns they name. */
 .help-dialog__nav {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-  gap: var(--wuik-space-1) var(--wuik-space-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.help-dialog__nav th,
+.help-dialog__nav td {
+  padding: var(--wuik-space-1) var(--wuik-space-2);
+  text-align: left;
+  vertical-align: top;
+  border-bottom: var(--wuik-border-width) solid var(--wuik-color-border);
+}
+
+.help-dialog__nav th {
+  font-size: var(--wuik-font-size-sm);
+  font-weight: var(--wuik-font-weight-medium);
+  color: var(--wuik-color-text-muted);
+}
+
+.help-dialog__nav th:first-child,
+.help-dialog__nav td:first-child {
+  width: 11rem;
+  white-space: nowrap;
 }
 
 .help-dialog kbd {
@@ -1214,14 +1357,14 @@ label[hidden]:has(> .field-select) {
 
 .animation-editor__index {
   display: flex;
-  flex: 1 1 12rem;
+  flex: 0 1 15rem;
   flex-direction: column;
   max-height: 70vh;
   overflow: auto;
 }
 
 .animation-editor__detail {
-  flex: 6 1 24rem;
+  flex: 1 1 24rem;
   min-width: 0;
 }
 
@@ -1243,7 +1386,7 @@ label[hidden]:has(> .field-select) {
 
 .animation-editor__stage {
   display: flex;
-  flex: 3 1 24rem;
+  flex: 1 1 19rem;
   flex-direction: column;
   gap: var(--wuik-space-3);
   min-width: 0;
@@ -1251,11 +1394,15 @@ label[hidden]:has(> .field-select) {
 
 .animation-editor__fields {
   display: flex;
-  flex: 2 1 20rem;
+  flex: 1 1 29rem;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--wuik-space-2);
   min-width: 0;
+}
+
+.animation-editor__loop-start {
+  width: 8rem;
 }
 
 .animation-editor__stage .animation-editor__playback-viewport {

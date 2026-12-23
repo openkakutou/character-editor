@@ -211,10 +211,17 @@ describe("renderCharacterFileInput", () => {
       ),
     ]);
 
+    // The kit's radio group, not native radios.
+    expect(root.querySelector('input[type="radio"]')).toBeNull();
+    const group = root.querySelector<HTMLElement>("wuik-radio-group");
+    expect(group?.getAttribute("label")).toBe("Candidate character files");
     const options = Array.from(
-      root.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+      root.querySelectorAll<HTMLElement>("wuik-radio-option"),
     );
-    expect(options).toHaveLength(2);
+    expect(options.map((option) => option.textContent)).toEqual([
+      "ryu/ryu.def",
+      "ken/ken.def",
+    ]);
     expect(root.textContent).toContain("ryu/ryu.def");
     expect(root.textContent).toContain("ken/ken.def");
 
@@ -223,8 +230,13 @@ describe("renderCharacterFileInput", () => {
     );
     expect(confirmButton?.hasAttribute("disabled")).toBe(true);
 
-    options[0].checked = true;
-    options[0].dispatchEvent(new Event("click", { bubbles: true }));
+    group?.dispatchEvent(
+      new CustomEvent("wuik-change", {
+        detail: { value: "0" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
     expect(confirmButton?.hasAttribute("disabled")).toBe(false);
 
     confirmButton?.dispatchEvent(new Event("click", { bubbles: true }));

@@ -535,13 +535,13 @@ for why a local `.def` parse is needed at all here (unlike this org's
    re-mounting the command editor on every Undo/Redo click would silently
    re-parse the *original* `.cmd` bytes over any real command edits and
    push a spurious history entry each time, wiping the redo stack. Both
-   are why `commands` is excluded from the re-render in point 5 above —
-   this screen has no way yet to resync its own displayed rows from an
-   externally-changed `document.commandFile` (only from re-parsing raw
-   bytes), so a command edit remains fully undoable at the data level, but
-   the currently-open command editor's own view won't visually reflect an
-   undo/redo of it until the screen is re-mounted some other way (e.g. a
-   fresh character load).
+   are why the command editor is not re-mounted by every Undo/Redo click
+   like the other editors. It is mounted again only when the commands the
+   document holds are no longer the ones the screen last reported (an
+   Undo/Redo that changed them), with `resume`: the document's commands are
+   shown as they are, with no parsing and no seed, so the screen and the
+   document agree and the next edit builds on the restored commands. Before
+   this, the screen kept showing the commands as they were before the undo.
 
 ## Data flow: the unsaved-changes guard
 

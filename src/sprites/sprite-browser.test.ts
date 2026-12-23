@@ -703,3 +703,77 @@ describe("renderSpriteBrowser", () => {
     });
   });
 });
+
+/** The tab order of a list of kit rows: the inner button of each row, as the kit builds it. */
+function tabIndexes(root: HTMLElement): (number | undefined)[] {
+  return [...root.querySelectorAll<HTMLElement>("wuik-list-row")].map(
+    (row) => row.shadowRoot?.querySelector("button")?.tabIndex,
+  );
+}
+
+describe("renderSpriteBrowser list keyboard (item 031)", () => {
+  it("is one tab stop over the group rows and the open group's sprite rows", async () => {
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    renderSpriteBrowser(root, characterWithSprites(), sffBytes, []);
+    expandFirstGroup(root);
+    await Promise.resolve();
+    const stops = tabIndexes(root);
+    expect(stops.filter((index) => index === 0)).toHaveLength(1);
+    expect(stops.length).toBeGreaterThan(2);
+
+    const toggleRow = root.querySelector<HTMLElement>(
+      ".sprite-browser__group-toggle",
+    );
+    toggleRow?.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "ArrowDown",
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    const moved = tabIndexes(root);
+    expect(moved[0]).toBe(-1);
+    expect(moved[1]).toBe(0);
+    root.remove();
+  });
+});
+
+describe("renderSpriteBrowser says before the work that sprite changes cannot be saved (item 032)", () => {
+  afterEach(async () => {
+    await getI18n()?.changeLanguage("en");
+    window.localStorage.clear();
+  });
+
+  it("shows, before any edit, that an imported, replaced or deleted sprite blocks Save", () => {
+    const root = document.createElement("div");
+    renderSpriteBrowser(root, characterWithSprites(), sffBytes, []);
+    const notice = root.querySelector<HTMLElement>(
+      ".sprite-browser__cannot-save",
+    );
+    expect(notice).not.toBeNull();
+    expect(notice?.textContent).toContain(".sff");
+    expect(notice?.textContent).toContain("import");
+    expect(notice?.textContent).toContain("replace");
+    expect(notice?.textContent).toContain("delete");
+    expect(notice?.textContent).toContain("Save is refused");
+    // Before the controls it warns about, so it is read before the work.
+    const importForm = root.querySelector(".sprite-browser__import");
+    const position = (notice as Node).compareDocumentPosition(
+      importForm as Node,
+    );
+    expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("is said in French too", async () => {
+    await initAppI18n();
+    await getI18n()?.changeLanguage("fr");
+    const root = document.createElement("div");
+    renderSpriteBrowser(root, characterWithSprites(), sffBytes, []);
+    const text = root.querySelector(
+      ".sprite-browser__cannot-save",
+    )?.textContent;
+    expect(text).toContain(".sff");
+    expect(text).toContain("refusé");
+  });
+});

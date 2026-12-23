@@ -26,6 +26,7 @@ import {
   spriteEditFor,
 } from "../sprites/sprite-edits.ts";
 import { createHelpHint } from "../ui/help-hint.ts";
+import { attachListNavigation } from "../ui/list-navigation.ts";
 import { focusKitControl } from "../ui/list-row.ts";
 import { createListRow } from "../ui/list-row.ts";
 import { createViewportFit } from "../ui/viewport-fit.ts";
@@ -336,6 +337,7 @@ export function renderAnimationEditor(
     // them, its stage and its frames together. One is open at a time.
     const index = document.createElement("div");
     index.className = "animation-editor__index";
+    attachListNavigation(index);
     const detail = document.createElement("div");
     detail.className = "animation-editor__detail";
     const detailEmpty = document.createElement("p");
@@ -448,21 +450,24 @@ export function renderAnimationEditor(
     const clsnPanel = document.createElement("div");
     clsnPanel.className = "animation-editor__clsn-panel";
 
-    const loopStartLabel = document.createElement("label");
-    loopStartLabel.textContent = t("animations.loopStart", "Loop start");
-    const loopStartInput = document.createElement("input");
-    loopStartInput.type = "number";
-    loopStartInput.className = "field-number";
-    loopStartInput.min = "0";
-    loopStartInput.step = "1";
-    loopStartInput.value = String(loopStart);
-    loopStartInput.addEventListener("blur", () => {
-      const parsed = Number.parseInt(loopStartInput.value, 10);
+    const loopStartInput = document.createElement("wuik-text-input");
+    loopStartInput.className = "animation-editor__loop-start";
+    loopStartInput.dataset.field = "loop-start";
+    loopStartInput.setAttribute("type", "number");
+    loopStartInput.setAttribute("min", "0");
+    loopStartInput.setAttribute("step", "1");
+    loopStartInput.setAttribute(
+      "label",
+      t("animations.loopStart", "Loop start"),
+    );
+    loopStartInput.setAttribute("value", String(loopStart));
+    loopStartInput.addEventListener("wuik-change", (event) => {
+      const value = (event as CustomEvent<{ value: string }>).detail.value;
+      const parsed = Number.parseInt(value, 10);
       loopStart = Number.isInteger(parsed) && parsed >= 0 ? parsed : 0;
-      loopStartInput.value = String(loopStart);
+      loopStartInput.setAttribute("value", String(loopStart));
       commitFrames();
     });
-    loopStartLabel.appendChild(loopStartInput);
 
     const addFrameButton = document.createElement("wuik-button");
     addFrameButton.setAttribute("variant", "secondary");
@@ -481,9 +486,25 @@ export function renderAnimationEditor(
     const removeConfirmArea = document.createElement("div");
     removeConfirmArea.className = "animation-editor__animation-remove-confirm";
 
+    /** The frame the stage shows, marked in the list. */
+    let shownIndex = 0;
+    function paintShown(): void {
+      const lines = framesList.querySelectorAll<HTMLElement>(
+        ".animation-editor__frame",
+      );
+      lines.forEach((line, index) => {
+        if (index === shownIndex) line.setAttribute("aria-current", "true");
+        else line.removeAttribute("aria-current");
+      });
+    }
+
     const playback = renderPlaybackControls(
       () => frames,
       () => loopStart,
+      (index) => {
+        shownIndex = index;
+        paintShown();
+      },
     );
 
     function renderFrames(): void {
@@ -540,16 +561,25 @@ export function renderAnimationEditor(
                 renderClsnPanel();
               },
               onToggleClsn: () => {
-                setOpenClsnFrame(getOpenClsnFrame() === frame ? null : frame);
+                const closing = getOpenClsnFrame() === frame;
+                if (closing) setOpenClsnFrame(null);
+                else setOpenClsnFrame(frame);
                 renderFrames();
                 renderClsnPanel();
+                if (!closing) playback.show(index);
               },
+              onShow: () => playback.show(index),
               isClsnOpen: getOpenClsnFrame() === frame,
             }),
           ),
         );
+        if (frames.some((f) => f.pose === undefined)) {
+          framesList.prepend(renderFramesHead());
+        }
       }
       playback.refreshControlsState();
+      if (shownIndex >= frames.length) shownIndex = 0;
+      paintShown();
     }
 
     /** What the box editor draws for `frame`: its pose, or its sprite. */
@@ -610,7 +640,7 @@ export function renderAnimationEditor(
     const fields = document.createElement("div");
     fields.className = "animation-editor__fields";
     fields.append(
-      loopStartLabel,
+      loopStartInput,
       framesList,
       addFrameButton,
       removeAnimationButton,
@@ -622,6 +652,56 @@ export function renderAnimationEditor(
       stopPlayback: playback.pause,
       showCurrent: playback.showCurrent,
     };
+  }
+
+  /** The column names of the frames, once above them: a frame line carries only its fields. */
+  function renderFramesHead(): HTMLElement {
+    const head = document.createElement("div");
+    head.className = "animation-editor__frames-head";
+    const cells: [string, string][] = [
+      ["show", t("animations.frameColumn", "Frame")],
+      ["group", t("animations.group", "Group")],
+      ["image", t("animations.image", "Image")],
+      ["time", t("animations.time", "Duration (ticks)")],
+      ["boxes", t("animations.boxesColumn", "Boxes")],
+    ];
+    for (const [name, text] of cells) {
+      const cell = document.createElement("span");
+      cell.className = `animation-editor__head-${name}`;
+      cell.textContent = text;
+      if (name === "time") {
+        cell.append(
+          createHelpHint(
+            t("animations.timeHelpLabel", "Help: duration"),
+            t(
+              "animations.timeHelp",
+              "1 tick = 1/60 s. Use -1 to hold the frame.",
+            ),
+          ),
+        );
+      }
+      head.append(cell);
+    }
+    return head;
+  }
+
+  /** An icon button named for what it does to its frame: its name is the tooltip and the accessible name. */
+  function iconButton(
+    action: string,
+    glyph: string,
+    name: string,
+    onClick: () => void,
+  ): HTMLElement {
+    const button = document.createElement("wuik-button");
+    button.setAttribute("variant", "secondary");
+    button.dataset.action = action;
+    button.setAttribute("aria-label", name);
+    button.textContent = glyph;
+    button.addEventListener("click", onClick);
+    const tip = document.createElement("wuik-tooltip");
+    tip.setAttribute("text", name);
+    tip.append(button);
+    return tip;
   }
 
   function renderFrameRow(
@@ -637,12 +717,35 @@ export function renderAnimationEditor(
       onVisualChange: () => void;
       onToggleClsn: () => void;
       onKindChange: () => void;
+      /** The user chose this frame: the stage shows it. */
+      onShow: () => void;
       isClsnOpen: boolean;
     },
   ): HTMLElement {
     const rowEl = document.createElement("div");
     rowEl.className = "animation-editor__frame";
     rowEl.dataset.frameIndex = String(index);
+    const number = String(index + 1);
+
+    // A click on the line, outside its fields and buttons, shows the frame too.
+    rowEl.addEventListener("click", (event) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, select, wuik-button, wuik-help-hint")) return;
+      handlers.onShow();
+    });
+
+    const showButton = document.createElement("wuik-button");
+    showButton.setAttribute("variant", "secondary");
+    showButton.className = "animation-editor__frame-show";
+    showButton.dataset.action = "show-frame";
+    showButton.setAttribute(
+      "aria-label",
+      t("animations.showFrameAriaLabel", "Show frame {{index}}", {
+        index: number,
+      }),
+    );
+    showButton.textContent = number;
+    showButton.addEventListener("click", handlers.onShow);
 
     const timeInput = document.createElement("input");
     timeInput.type = "number";
@@ -652,7 +755,7 @@ export function renderAnimationEditor(
     timeInput.setAttribute(
       "aria-label",
       t("animations.frameDurationAriaLabel", "Frame {{index}} duration", {
-        index: String(index + 1),
+        index: number,
       }),
     );
     timeInput.value = String(frame.time);
@@ -675,53 +778,60 @@ export function renderAnimationEditor(
       ? kindSwitchField(frame, index, model, handlers.onKindChange)
       : [];
 
+    const boxCount = String(frame.clsn1.length + frame.clsn2.length);
     const clsnToggle = document.createElement("wuik-button");
     clsnToggle.setAttribute("variant", "secondary");
+    clsnToggle.className = "animation-editor__frame-boxes";
     clsnToggle.dataset.action = "toggle-clsn";
     clsnToggle.setAttribute("aria-pressed", String(handlers.isClsnOpen));
-    clsnToggle.textContent = handlers.isClsnOpen
-      ? t("animations.hideClsnBoxes", "Hide hit and hurt boxes")
-      : t("animations.editClsnBoxes", "Edit hit and hurt boxes ({{count}})", {
-          count: String(frame.clsn1.length + frame.clsn2.length),
-        });
+    clsnToggle.setAttribute(
+      "aria-label",
+      t(
+        "animations.boxesAriaLabel",
+        "Hit and hurt boxes of frame {{index}} ({{count}})",
+        { index: number, count: boxCount },
+      ),
+    );
+    clsnToggle.textContent = t("animations.boxesButton", "Boxes ({{count}})", {
+      count: boxCount,
+    });
     clsnToggle.addEventListener("click", handlers.onToggleClsn);
 
-    const moveUp = document.createElement("wuik-button");
-    moveUp.setAttribute("variant", "secondary");
-    moveUp.dataset.action = "move-up";
-    moveUp.textContent = t("animations.moveUp", "Move up");
-    if (index === 0) moveUp.setAttribute("disabled", "");
-    moveUp.addEventListener("click", handlers.onMoveUp);
-
-    const moveDown = document.createElement("wuik-button");
-    moveDown.setAttribute("variant", "secondary");
-    moveDown.dataset.action = "move-down";
-    moveDown.textContent = t("animations.moveDown", "Move down");
-    if (index === total - 1) moveDown.setAttribute("disabled", "");
-    moveDown.addEventListener("click", handlers.onMoveDown);
-
-    const remove = document.createElement("wuik-button");
-
-    remove.setAttribute("variant", "secondary");
-    remove.dataset.action = "remove-frame";
-    remove.textContent = t("animations.remove", "Remove");
-    remove.addEventListener("click", handlers.onRemove);
+    const moveUp = iconButton(
+      "move-up",
+      "↑",
+      t("animations.moveFrameUp", "Move frame {{index}} up", { index: number }),
+      handlers.onMoveUp,
+    );
+    if (index === 0) moveUp.firstElementChild?.setAttribute("disabled", "");
+    const moveDown = iconButton(
+      "move-down",
+      "↓",
+      t("animations.moveFrameDown", "Move frame {{index}} down", {
+        index: number,
+      }),
+      handlers.onMoveDown,
+    );
+    if (index === total - 1) {
+      moveDown.firstElementChild?.setAttribute("disabled", "");
+    }
+    const remove = iconButton(
+      "remove-frame",
+      "✕",
+      t("animations.removeFrame", "Remove frame {{index}}", { index: number }),
+      handlers.onRemove,
+    );
 
     rowEl.append(
+      showButton,
       ...kindSwitch,
       ...kindFields,
-      wrapField(t("animations.time", "Duration (ticks)"), timeInput, {
-        label: t("animations.timeHelpLabel", "Help: duration"),
-        text: t(
-          "animations.timeHelp",
-          "1 tick = 1/60 s. Use -1 to hold the frame.",
-        ),
-      }),
-      warning,
+      timeInput,
       clsnToggle,
       moveUp,
       moveDown,
       remove,
+      warning,
     );
     return rowEl;
   }
@@ -797,10 +907,8 @@ export function renderAnimationEditor(
     groupInput.addEventListener("blur", commitSpriteRef);
     imageInput.addEventListener("blur", commitSpriteRef);
     refreshWarning();
-    return [
-      wrapField(t("animations.group", "Group"), groupInput),
-      wrapField(t("animations.image", "Image"), imageInput),
-    ];
+    // The column names are above the frames, once.
+    return [groupInput, imageInput];
   }
 
   /** The Clip and Tick fields of a 3D frame; `warning` reports a clip the model lacks, or an unavailable model. */
@@ -1721,9 +1829,14 @@ export function renderAnimationEditor(
   function renderPlaybackControls(
     getFrames: () => Frame[],
     getLoopStart: () => number,
+    onShown: (index: number) => void,
   ): {
     element: HTMLElement;
     pause: () => void;
+    /** Stops the playback and shows frame `index` on the stage. */
+    show: (index: number) => void;
+    /** The frame the stage shows. */
+    shownIndex: () => number;
     refreshControlsState: () => void;
     /** Draws the frame the playback is on, for when its animation is opened. */
     showCurrent: () => void;
@@ -1738,6 +1851,9 @@ export function renderAnimationEditor(
     canvas.setAttribute("role", "img");
     canvas.hidden = true;
     viewport.appendChild(canvas);
+
+    const frameCaption = document.createElement("p");
+    frameCaption.className = "animation-editor__playback-frame";
 
     const status = document.createElement("p");
     status.className = "animation-editor__playback-status";
@@ -1801,6 +1917,14 @@ export function renderAnimationEditor(
     }
 
     function updateCanvasLabel(): void {
+      frameCaption.textContent = t(
+        "animations.playbackFrame",
+        "Frame {{index}} of {{total}}",
+        {
+          index: String(currentIndex + 1),
+          total: String(getFrames().length),
+        },
+      );
       canvas.setAttribute(
         "aria-label",
         t(
@@ -1840,6 +1964,7 @@ export function renderAnimationEditor(
     function showFrame(index: number): void {
       lastFrameIndex = index;
       hasShownFrame = true;
+      onShown(index);
       // Whatever was still being drawn for an earlier frame must not land on this one.
       playbackGuard.begin();
       updateCanvasLabel();
@@ -1965,6 +2090,12 @@ export function renderAnimationEditor(
       refreshButtons();
     }
 
+    function show(index: number): void {
+      pause();
+      currentIndex = index;
+      showFrame(index);
+    }
+
     function step(): void {
       pause();
       currentIndex = stepFrame(getFrames(), currentIndex);
@@ -2003,6 +2134,7 @@ export function renderAnimationEditor(
     element.append(document.createElement("h4"), viewport);
     if (viewControls) element.append(viewControls.element);
     element.append(
+      frameCaption,
       status,
       failure.element,
       playButton,
@@ -2019,6 +2151,8 @@ export function renderAnimationEditor(
     return {
       element,
       pause,
+      show,
+      shownIndex: () => currentIndex,
       refreshControlsState: refreshButtons,
       showCurrent() {
         if (getFrames().length > 0) showFrame(currentIndex);

@@ -135,6 +135,19 @@ describe("renderPaletteEditor", () => {
     expect(duplicateButton(root).hasAttribute("disabled")).toBe(true);
   });
 
+  it("says what to do while no palette is open, and stops saying it once one is", () => {
+    const root = document.createElement("div");
+    renderPaletteEditor(root, makeCharacter(), new Uint8Array(), {
+      resolveSpritePixels: stubResolve(),
+    });
+    const empty = root.querySelector(".palette-editor__empty");
+    expect(empty?.textContent).toBe(
+      "No palette is open. Load an .act file to edit, or start from a blank palette.",
+    );
+    newBlankButton(root).click();
+    expect(root.querySelector(".palette-editor__empty")).toBeNull();
+  });
+
   it("starting a blank palette shows 256 black swatches with index 0 selected", () => {
     const root = document.createElement("div");
     renderPaletteEditor(root, makeCharacter(), new Uint8Array(), {

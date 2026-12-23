@@ -8,7 +8,10 @@ import {
   type AnimationEditorOptions,
   renderAnimationEditor,
 } from "./animations/animation-editor.ts";
-import { renderCommandEditor } from "./commands/command-editor.ts";
+import {
+  type CommandEditorHandle,
+  renderCommandEditor,
+} from "./commands/command-editor.ts";
 import {
   addSoundEdit,
   addSpriteEdit,
@@ -86,7 +89,7 @@ import { getValidationStore } from "./validation/validation-store.ts";
 import { appVersion } from "./version.ts";
 import { warmUpEngine } from "./wasm/bridge.ts";
 import type { SndBridgeOptions } from "./wasm/snd-bridge.ts";
-import type { CharacterData } from "./wasm/types.ts";
+import type { CharacterData, CommandFile } from "./wasm/types.ts";
 import {
   MIN_SUPPORTED_WEB_UI_KIT_VERSION,
   isWebUiKitVersionSupported,
@@ -247,6 +250,7 @@ export function renderApp(
   // PaletteEditorHandle doc comment) -- this only needs its returned
   // handle to ask it to reflect a history change from the outside.
   let paletteEditorHandle: PaletteEditorHandle | null = null;
+  let commandEditorHandle: CommandEditorHandle | null = null;
 
   const shell = createAppShell({
     version,
@@ -798,47 +802,48 @@ export function renderApp(
   }
 
   /**
-   * Mounts the command editor exactly once, at the initial character load --
-   * never again from an Undo/Redo click, unlike every other document-backed
-   * editor. `command-editor.ts`'s own `startReady` unconditionally calls
-   * `onChange` once on every mount, to seed the document store with the
-   * freshly re-parsed `.cmd` file the moment it's ready -- a one-time,
-   * load-time normalization. Re-invoking it on every Undo/Redo click would
-   * re-parse the *original* `.cmd` bytes from scratch and push a spurious
-   * extra history entry each time, silently discarding any command edits and
-   * corrupting the redo stack. A command edit is still fully undoable (its
-   * own `setCommandFile` push is unaffected); only this screen's own live
-   * re-sync after an *external* history change is out of scope until
-   * command-editor.ts gains a real way to resume from an existing
-   * `CommandFile` instead of always re-parsing raw bytes.
+   * Mounts the command editor at the initial character load, parsing the
+   * `.cmd` bytes and seeding the document with the result (a one-time,
+   * load-time normalization, never an undo entry). After an Undo or a Redo
+   * that changed the commands, it is mounted again with `resume`: the
+   * commands the document holds are shown as they are, with no parsing and no
+   * seed, so the screen and the document agree and the next edit builds on
+   * the restored commands.
    */
   function mountCommandEditor(
     character: CharacterData,
     files: LoadedFileBytes,
+    resume?: CommandFile,
   ): void {
-    renderCommandEditor(shell.content.commands, character, files.cmd ?? null, {
-      onChange: (commandFile, isInitialLoad) => {
-        if (isInitialLoad) {
-          // The one-time mount seed is not a user edit -- never recorded as
-          // an undo/redo entry.
-          seedCommandFile(commandFile);
-          revalidate();
-          return;
-        }
-        setCommandFile(commandFile);
-        refreshChrome();
+    commandEditorHandle = renderCommandEditor(
+      shell.content.commands,
+      character,
+      files.cmd ?? null,
+      {
+        resume,
+        onChange: (commandFile, isInitialLoad) => {
+          if (isInitialLoad) {
+            // The one-time mount seed is not a user edit -- never recorded as
+            // an undo/redo entry.
+            seedCommandFile(commandFile);
+            revalidate();
+            return;
+          }
+          setCommandFile(commandFile);
+          refreshChrome();
+        },
+        bridgeOptions: options.bridgeOptions,
       },
-      bridgeOptions: options.bridgeOptions,
-    });
+    );
   }
 
   /**
    * Refreshes every document-backed editor screen from the restored
    * character after an Undo/Redo click -- undo/redo mutate the document store
    * directly without going through any editor's DOM at all. The palette
-   * editor refreshes itself through its handle, the command editor is never
-   * re-mounted after its initial load (see `mountCommandEditor`), and the
-   * Export section recomputes on its own.
+   * editor refreshes itself through its handle, the command editor is mounted
+   * again when the commands changed (see `mountCommandEditor`), and the Export
+   * section recomputes on its own.
    */
   function onHistoryChange(): void {
     const doc = getCharacterDocument();
@@ -848,6 +853,9 @@ export function renderApp(
       mountResourceEditors(doc.character, doc.files);
     } else {
       paletteEditorHandle?.refresh();
+      if (doc && doc.commandFile !== commandEditorHandle?.currentFile()) {
+        mountCommandEditor(doc.character, doc.files, doc.commandFile);
+      }
     }
     refreshChrome();
   }
