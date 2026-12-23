@@ -5,8 +5,12 @@ name: Desktop builds
 # the packaged apps to that tag's GitHub Release. See roadmap decision 022.
 
 on:
+  # On main, only when the desktop program itself changes: GitHub often has no
+  # Mac to give, and each miss was a failure and a mail for a change that did
+  # not touch it. A tag always builds (path filters do not apply to tags).
   push:
     branches: [main]
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
     tags: ['v[0-9]*.[0-9]*.[0-9]*']
   pull_request:
   workflow_dispatch:
