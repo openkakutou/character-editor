@@ -38,11 +38,10 @@ jobs:
   build:
     needs: missing
     if: needs.missing.outputs.build == 'true'
-    # One Mac makes both apps (the Intel one is cross-compiled): GitHub often
-    # has none to give, and two at once fail twice as often. A day without a
-    # Mac is not a failure: the next day builds what is missing.
-    continue-on-error: true
-    runs-on: macos-latest
+    # One Mac makes both apps (the Apple silicon one is cross-compiled). An
+    # Intel Mac: GitHub often has no Apple silicon one to give, and cancels the
+    # job after 15 minutes, which fails the run whatever this file says.
+    runs-on: macos-15-intel
     timeout-minutes: 30
     # Needed only to attach the apps to the release.
     permissions:
