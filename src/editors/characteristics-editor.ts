@@ -342,9 +342,7 @@ function renderListSection(
     // unregistered custom elements don't provide (see .vibe/index.md).
     const newInputs = list.querySelectorAll("wuik-text-input");
     const lastInput = newInputs[newInputs.length - 1];
-    (
-      lastInput?.shadowRoot?.querySelector("input") as HTMLInputElement | null
-    )?.focus();
+    lastInput?.focus();
   });
 
   render();

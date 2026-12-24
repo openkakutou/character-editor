@@ -9,6 +9,7 @@ function fakeController(files: ExportController["files"]): ExportController {
   return {
     state: { phase: "idle" },
     files,
+    leftOut: [],
     preview: async () => {},
     run: async () => {},
     reset: () => {},

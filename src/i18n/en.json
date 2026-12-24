@@ -381,11 +381,21 @@
     "removed": "Command removed: {{name}}",
     "heading": "Commands",
     "addCommand": "Add command",
+    "inputRefused": "Ikemen GO would not read this input: {{problem}}.",
+    "leadPlace": "Checked {{position}} of {{total}}",
+    "leadTargetLabel": "State of line {{n}}",
+    "leadAlways": "always",
+    "leadUp": "Check line {{n}} earlier",
+    "leadDown": "Check line {{n}} later",
+    "leadRemove": "Remove line {{n}}",
+    "leadsTitle": "Leads to",
+    "leadsNote": "The game checks these lines from the first, in state -1, and goes to the first state whose conditions hold: move a line up to check it earlier.",
+    "noKeys": "No keys",
     "noCommandsYet": "No commands yet.",
     "loadingCommands": "Loading commands…",
     "nameLabel": "Name",
     "inputSequenceLabel": "Input sequence",
-    "inputHint": "An input sequence is written exactly as typed, for example \"~D, DF, F, a\". The editor does not check it against the MUGEN/Ikemen input syntax.",
+    "inputHint": "An input sequence is written as Ikemen GO reads it, for example \"~D, DF, F, a\"; the keys are drawn under the field, and a sequence Ikemen GO would refuse is said.",
     "rowSummary": "{{name}} · {{input}} → state {{state}}",
     "rowSummaryNoState": "{{name}} · {{input}}",
     "selectOne": "Choose a command in the list to edit it.",
@@ -688,6 +698,13 @@
     "inFile": "In {{file}}",
     "textLabel": "Script of {{title}}",
     "fileError": "{{file}} could not be read, so its states are not listed: {{error}}"
+  },
+  "scriptLeftOut": {
+    "title": "Some scripts cannot be saved",
+    "body": "These files will not be saved: their text does not read.",
+    "consequence": "The other files are saved; these stay as they are in the folder.",
+    "cancel": "Go back",
+    "confirm": "Save the others"
   },
   "filePicker": {
     "none": "No file chosen"

@@ -754,7 +754,7 @@ export function renderStateEditor(
   });
 
   function emptyState(text: string): HTMLElement {
-    const el = document.createElement("p");
+    const el = document.createElement("wuik-empty-state");
     el.className = "state-editor__empty";
     el.textContent = text;
     return el;

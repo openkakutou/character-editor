@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-24
+
+### Added
+
+- Commands: the input is drawn under its field as arrows and buttons, and the message of Ikemen GO is said when it would not read it (it blocks the command once the input was edited). A command lists every state it leads to with its conditions, and the game checks them in the order of state -1: a line can be checked earlier or later, changed or removed. A saved edit changes its own lines (timing or input: one line; a swap: the two controllers).
+- Saving with a `.zss` script that cannot be written asks first, naming the file, the line and why; going back is the default.
+- Sprites and animation previews are drawn with palette 1 of the `.def`, as the game draws a character first, not with the sprites' own palette (Hiryu, Sakura (CVS), Yoko).
+
+### Changed
+
+- web-ui-kit 0.28.0: `focus()` on the host instead of reaching into its shadow root, and `<wuik-empty-state>` for the screens with nothing to list.
+- A section's explanation is behind the "?" next to its title, which stays on one line. From 1024 px the toolbar is one row (short labels for Open and the theme, no sentence beside Undo and Redo unless something is unsaved).
+- The "Target state" field of a command sets the first state it leads to, not all of them.
+
 ## [0.23.0] - 2026-12-24
 
 ### Added
@@ -234,7 +248,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fixed the GitHub Pages deployment failing on every push since the character file input landed, by fetching the `character` library's WebAssembly build before running the test suite in CI.
 
-[Unreleased]: https://github.com/openkakutou/character-editor/compare/v0.23.0...HEAD
+[Unreleased]: https://github.com/openkakutou/character-editor/compare/v0.24.0...HEAD
+[0.24.0]: https://github.com/openkakutou/character-editor/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/openkakutou/character-editor/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/openkakutou/character-editor/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/openkakutou/character-editor/compare/v0.20.1...v0.21.0

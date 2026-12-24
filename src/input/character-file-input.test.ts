@@ -583,6 +583,42 @@ describe("loadCharacterFromChosenDef / loadCharacterFromFolderFiles", () => {
     ]);
   });
 
+  it("reads palette 1 of the .def, not the first of pal.defaults, for the sprites to be drawn with", async () => {
+    const def = defText(
+      "pal.defaults = 3,2\npal3 = three.act\npal1 = Colors/one.act\npal2 = two.act\n",
+    );
+    const files = [
+      gathered("ryu/ryu.def", def),
+      gathered("ryu/ryu.air", fixtureBytes("sample.air")),
+      gathered("ryu/ryu.sff", fixtureBytes("v1-basic.sff")),
+      gathered("ryu/ryu.cns", fixtureBytes("sample.cns")),
+      gathered("ryu/Colors/one.act", "ONE"),
+      gathered("ryu/three.act", "THREE"),
+    ];
+
+    const result = await loadCharacterFromFolderFiles(files, testOptions);
+
+    expect(result.status).toBe("success");
+    if (result.status !== "success") throw new Error("expected success");
+    expect(result.files.defaultPalette?.fileName).toBe("one.act");
+    expect(new TextDecoder().decode(result.files.defaultPalette?.bytes)).toBe(
+      "ONE",
+    );
+  });
+
+  it("draws with the sprites' own palette when the folder lacks the palette file the .def names", async () => {
+    const files = [
+      gathered("ryu/ryu.def", defText("pal1 = missing.act\n")),
+      gathered("ryu/ryu.air", fixtureBytes("sample.air")),
+      gathered("ryu/ryu.sff", fixtureBytes("v1-basic.sff")),
+      gathered("ryu/ryu.cns", fixtureBytes("sample.cns")),
+    ];
+    const result = await loadCharacterFromFolderFiles(files, testOptions);
+    expect(result.status).toBe("success");
+    if (result.status !== "success") throw new Error("expected success");
+    expect(result.files.defaultPalette).toBeUndefined();
+  });
+
   it("reads the .zss state scripts the .def declares, under the name the library gives them", async () => {
     const def = defText(
       "st = moves.zss\nst2 = other.cns\nstcommon = common1.cns\n",

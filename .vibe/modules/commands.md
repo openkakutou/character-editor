@@ -3,3 +3,5 @@
 **Files:** `src/commands/command-logic.ts`, `src/commands/command-editor.ts`
 **Exports:** `emptyCommandFile(): CommandFile`, `validateCommandRow(name, input, targetStateText, otherNames, availableStateNumbers): CommandRowValidation`, `findLinkedStateNumber(states, commandName): number | null`, `setLinkedState(states, commandName, targetState): StateDef[]`, `renderCommandEditor(root, character, cmdBytes, options): void`, `CommandEditorOptions`
 **Depends on:** `modules/wasm.md` (for `loadCmd`, `CommandFile`/`Command`/`StateDef`/`Controller`), `modules/i18n.md`
+
+Item 025 (decision 025): `command-input.ts` is the port of Ikemen GO's input reading (parse, draw); `command-logic.ts` lists the `ChangeState` of a command (`linkedChanges`), moves, retargets and removes one (`moveLinkedChange`, `setLinkedChangeTarget`, `removeLinkedChange`) and says why an input is refused (`inputProblem`). The row shows the input drawn and the "Leads to" lines, in the order of state -1.

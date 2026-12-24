@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { parseDefFileReferences } from "./def-files-section.ts";
+import {
+  defaultPaletteFile,
+  parseDefFileReferences,
+} from "./def-files-section.ts";
 
 describe("parseDefFileReferences", () => {
   it("reads the sprite/anim/cns/cmd/sound keys from a [Files] section, ignoring [Info] and unrelated keys", () => {
@@ -129,5 +132,35 @@ anim = "
     expect(references.spriteFile).toBe("kfm.sff");
     expect(references.modelFile).toBe('"hero');
     expect(references.animationFile).toBe('"');
+  });
+});
+
+describe("defaultPaletteFile", () => {
+  const files = (lines: string) =>
+    `[Info]\nname = X\npal.defaults = 4,1\n[Files]\nsprite = x.sff\n${lines}`;
+
+  it("is palette 1, not the first of pal.defaults", () => {
+    expect(
+      defaultPaletteFile(files("pal4 = d.act\npal1 = a.act\npal2 = b.act\n")),
+    ).toBe("a.act");
+  });
+
+  it("is the lowest numbered palette when pal1 is not named", () => {
+    expect(defaultPaletteFile(files("pal7 = g.act\npal3 = c.act\n"))).toBe(
+      "c.act",
+    );
+  });
+
+  it("drops a trailing comment and reads the first of a repeated key", () => {
+    expect(
+      defaultPaletteFile(files("pal1 = a.act ; a comment\npal1 = z.act\n")),
+    ).toBe("a.act");
+  });
+
+  it("is null when the .def names no palette, or only outside [Files]", () => {
+    expect(defaultPaletteFile(files(""))).toBeNull();
+    expect(
+      defaultPaletteFile("[Info]\npal1 = x.act\n[Files]\nsprite = x.sff\n"),
+    ).toBeNull();
   });
 });

@@ -12,6 +12,7 @@
 // the committed model entirely rather than partially saved.
 import { t } from "../i18n/i18n.ts";
 import type { CommandFile, Controller, StateDef } from "../wasm/types.ts";
+import { parseInput } from "./command-input.ts";
 
 /** A brand new `.cmd` file with nothing in it yet — the starting point when no `.cmd` was supplied, or one failed to parse. */
 export function emptyCommandFile(): CommandFile {
@@ -174,16 +175,19 @@ export function setLinkedState(
   }
 
   if (hasLink) {
+    // A command may lead to several states (one per condition): the field this
+    // serves is the first of them, the others are edited one by one.
+    let done = false;
     return states.map((def) => ({
       ...def,
-      controllers: def.controllers.map((c) =>
-        isLinkedController(c, trigger)
-          ? {
-              ...c,
-              parameters: { ...c.parameters, value: String(targetState) },
-            }
-          : c,
-      ),
+      controllers: def.controllers.map((c) => {
+        if (done || !isLinkedController(c, trigger)) return c;
+        done = true;
+        return {
+          ...c,
+          parameters: { ...c.parameters, value: String(targetState) },
+        };
+      }),
     }));
   }
 
@@ -219,4 +223,130 @@ export function setLinkedState(
     { ...first, controllers: [...first.controllers, newController] },
     ...rest,
   ];
+}
+
+/** Where a `ChangeState` of a command sits: which controller of which state. */
+export interface LinkRef {
+  defIndex: number;
+  controllerIndex: number;
+}
+
+/** One `ChangeState` a command leads to, with what the game checks around it. */
+export interface LinkedChange extends LinkRef {
+  /** The `value` as written (a number, or an expression). */
+  target: string;
+  /** The controller's other trigger lines: the conditions beside `command = "name"`. */
+  conditions: string[];
+  /** Its place among the `ChangeState` controllers of its state, from 1: the game checks them in this order. */
+  position: number;
+  total: number;
+}
+
+/**
+ * Every `ChangeState` triggered by `command = "<name>"`, in file order. The
+ * order is the priority: the game runs the controllers of a state from the
+ * first, and a `ChangeState` that applies to the character stops the rest
+ * (Ikemen GO `bytecode.go` 5749-5771 @ 54d4148a: `stop := crun.id == c.id`,
+ * unless `continue` is set), so when several commands hold at once the first
+ * one listed wins. The order of the `[Command]` blocks of the file does not
+ * decide it: commands of one name are only alternatives (`input.go`
+ * `CommandList.Add`).
+ */
+export function linkedChanges(
+  states: readonly StateDef[],
+  commandName: string,
+): LinkedChange[] {
+  const trigger = commandTrigger(commandName);
+  const found: LinkedChange[] = [];
+  states.forEach((def, defIndex) => {
+    const changeIndexes = def.controllers
+      .map((c, index) => (c.type === CHANGE_STATE_TYPE ? index : -1))
+      .filter((index) => index >= 0);
+    changeIndexes.forEach((controllerIndex, place) => {
+      const controller = def.controllers[controllerIndex];
+      if (!controller.triggers.includes(trigger)) return;
+      found.push({
+        defIndex,
+        controllerIndex,
+        target: controller.parameters.value ?? "",
+        conditions: controller.triggers.filter((text) => text !== trigger),
+        position: place + 1,
+        total: changeIndexes.length,
+      });
+    });
+  });
+  return found;
+}
+
+function replaceController(
+  states: readonly StateDef[],
+  ref: LinkRef,
+  replace: (controllers: Controller[]) => Controller[],
+): StateDef[] {
+  return states.map((def, defIndex) =>
+    defIndex === ref.defIndex
+      ? { ...def, controllers: replace(def.controllers) }
+      : def,
+  );
+}
+
+/** The new `value` of one linked `ChangeState`. Never mutates `states`. */
+export function setLinkedChangeTarget(
+  states: readonly StateDef[],
+  ref: LinkRef,
+  target: string,
+): StateDef[] {
+  return replaceController(states, ref, (controllers) =>
+    controllers.map((c, index) =>
+      index === ref.controllerIndex
+        ? { ...c, parameters: { ...c.parameters, value: target } }
+        : c,
+    ),
+  );
+}
+
+/** Takes one linked `ChangeState` out. Never mutates `states`. */
+export function removeLinkedChange(
+  states: readonly StateDef[],
+  ref: LinkRef,
+): StateDef[] {
+  return replaceController(states, ref, (controllers) =>
+    controllers.filter((_, index) => index !== ref.controllerIndex),
+  );
+}
+
+/**
+ * Makes a `ChangeState` checked earlier (`-1`) or later (`1`): it takes the
+ * place of the neighbouring `ChangeState` of its state and that one takes
+ * its place; the controllers between them, which change no state, stay put.
+ * Returns `states` itself when there is no such neighbour. Never mutates it.
+ */
+export function moveLinkedChange(
+  states: readonly StateDef[],
+  ref: LinkRef,
+  direction: -1 | 1,
+): readonly StateDef[] {
+  const controllers = states[ref.defIndex]?.controllers ?? [];
+  let neighbour = ref.controllerIndex + direction;
+  while (
+    neighbour >= 0 &&
+    neighbour < controllers.length &&
+    controllers[neighbour].type !== CHANGE_STATE_TYPE
+  ) {
+    neighbour += direction;
+  }
+  if (neighbour < 0 || neighbour >= controllers.length) return states;
+  return replaceController(states, ref, (list) => {
+    const next = [...list];
+    [next[ref.controllerIndex], next[neighbour]] = [
+      next[neighbour],
+      next[ref.controllerIndex],
+    ];
+    return next;
+  });
+}
+
+/** Why Ikemen GO would not read this input (its own message), or `null` when it does. */
+export function inputProblem(input: string): string | null {
+  return parseInput(input).error ?? null;
 }

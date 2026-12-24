@@ -163,7 +163,7 @@ export function createHomeView(options: HomeViewOptions): HomeView {
     const open = inputRoot.querySelector<HTMLElement>(
       '[data-action="open-folder"]',
     );
-    (open?.shadowRoot?.querySelector("button") ?? open)?.focus();
+    open?.focus();
   }
 
   element.append(chrome, column, blocked, alertRegion);

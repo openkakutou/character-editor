@@ -13,3 +13,5 @@ The `[Files]` read (item 027) also learns `model`, keeps the first value of a re
 A `.air` or `.cns` that the folder does not hold, or that the `.def` does not name, no longer stops the opening (decision 023): the part is empty, the file is listed as `missing` and Save leaves it out.
 
 `.zss` (item 022): `readScriptFiles` finds the scripts the `.def` declares in the folder (the entries come from a probe load of the `.def` alone) and the load passes them as `stateFiles`; `files.scripts` keeps their bytes and `character.scripts` the blocks, without the engine's own common states.
+
+Palette 1 (item 6 of v0.24): `defaultPaletteFile` reads the `.def` as Ikemen GO draws player one (`pal1`, else the lowest `palN`, never `pal.defaults`); the loader reads that `.act` into `files.defaultPalette` and the sprite browser and the animation editor decode with it.

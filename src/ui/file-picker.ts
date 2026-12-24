@@ -2,7 +2,6 @@
 // native input, a status line ("No file chosen" or the file name) and the
 // accepted type in plain words -- never the browser's own "Choose file" text.
 import { onLocaleChange, t } from "../i18n/i18n.ts";
-import { focusKitControl } from "./list-row.ts";
 
 export interface FilePickerOptions {
   /** Value of the native input's `accept` attribute. */
@@ -76,7 +75,7 @@ export function createFilePicker(options: FilePickerOptions): FilePicker {
     input,
     button,
     refresh: render,
-    focus: () => focusKitControl(button),
+    focus: () => button.focus(),
     destroy: stopLocale,
   };
 }

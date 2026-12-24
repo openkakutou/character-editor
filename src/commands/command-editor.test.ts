@@ -606,8 +606,7 @@ describe("renderCommandEditor", () => {
 
     it("says the input sequence sentence once, not in each command", async () => {
       const root = await mountTwo();
-      const sentence =
-        "does not check it against the MUGEN/Ikemen input syntax";
+      const sentence = "a sequence Ikemen GO would refuse is said";
       expect(root.textContent?.split(sentence).length).toBe(2);
       expect(
         root.querySelector(".command-editor__row .command-editor__hint"),
@@ -773,5 +772,199 @@ describe("renderCommandEditor", () => {
         "malformed .cmd file",
       );
     });
+  });
+});
+
+describe("the input drawn, and refused as Ikemen GO refuses it", () => {
+  async function mount(commandFile: CommandFile, onChange = vi.fn()) {
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    renderCommandEditor(root, fixtureCharacter(), new Uint8Array([1]), {
+      onChange,
+      loadCmd: stubLoadCmd({ ok: true, commandFile }),
+    });
+    await vi.waitFor(() =>
+      expect(rows(root)).toHaveLength(commandFile.commands.length),
+    );
+    return { root, onChange };
+  }
+
+  function drawn(row: HTMLElement): string[] {
+    return [...row.querySelectorAll(".command-input__key")].map(
+      (key) => key.textContent ?? "",
+    );
+  }
+
+  it("draws the input as arrows and buttons under its field, and again as it is typed", async () => {
+    const { root } = await mount(loadedCommandFile());
+    expect(drawn(rows(root)[0])).toEqual(["↓", "↘", "→", "a"]);
+    typeText(textField(rows(root)[0], "input"), "F, F, y");
+    expect(drawn(rows(root)[0])).toEqual(["→", "→", "y"]);
+    root.remove();
+  });
+
+  it("flags an edited input Ikemen GO would refuse, with its message, and keeps the command out of what it reports", async () => {
+    const { root, onChange } = await mount(loadedCommandFile());
+    onChange.mockClear();
+    typeText(textField(rows(root)[0], "input"), "~D, Q");
+    leaveText(textField(rows(root)[0], "input"));
+    expect(textField(rows(root)[0], "input").getAttribute("error")).toBe(
+      "Ikemen GO would not read this input: Invalid symbol 'Q' found.",
+    );
+    expect(onChange.mock.calls.at(-1)?.[0].commands).toEqual([]);
+    root.remove();
+  });
+
+  it("says, without dropping it, that a command Ikemen GO refuses as the file has it", async () => {
+    const odd = loadedCommandFile({
+      commands: [{ name: "Odd", input: "x+y|z", time: 0, bufferTime: 0 }],
+      states: [],
+    });
+    const { root, onChange } = await mount(odd);
+    expect(
+      rows(root)[0].querySelector(".command-editor__input-note")?.textContent,
+    ).toBe(
+      "Ikemen GO would not read this input: Cannot use both '+' and '|' in the same command step.",
+    );
+    typeText(textField(rows(root)[0], "name"), "Odd2");
+    expect(onChange.mock.calls.at(-1)?.[0].commands).toEqual([
+      { name: "Odd2", input: "x+y|z", time: 0, bufferTime: 0 },
+    ]);
+    root.remove();
+  });
+});
+
+describe("the states a command leads to, and the order the game checks them", () => {
+  function twoStates(): CommandFile {
+    return loadedCommandFile({
+      commands: [
+        { name: "x", input: "x", time: 0, bufferTime: 0 },
+        { name: "a", input: "a", time: 0, bufferTime: 0 },
+      ],
+      states: [
+        stateDef({
+          number: -1,
+          controllers: [
+            {
+              type: "ChangeState",
+              triggers: ['command = "x"', "statetype = S"],
+              parameters: { value: "200" },
+            },
+            {
+              type: "ChangeState",
+              triggers: ['command = "a"'],
+              parameters: { value: "1000" },
+            },
+            {
+              type: "ChangeState",
+              triggers: ['command = "x"', "statetype = C"],
+              parameters: { value: "400" },
+            },
+          ],
+        }),
+      ],
+    });
+  }
+
+  async function mount() {
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    const onChange = vi.fn();
+    renderCommandEditor(
+      root,
+      fixtureCharacter({
+        stateDefs: [
+          stateDef({ number: 0 }),
+          stateDef({ number: 200 }),
+          stateDef({ number: 400 }),
+          stateDef({ number: 1000 }),
+        ],
+      }),
+      new Uint8Array([1]),
+      {
+        onChange,
+        loadCmd: stubLoadCmd({ ok: true, commandFile: twoStates() }),
+      },
+    );
+    await vi.waitFor(() => expect(rows(root)).toHaveLength(2));
+    return { root, onChange };
+  }
+
+  function lines(row: HTMLElement): string[] {
+    return [...row.querySelectorAll(".command-editor__lead")].map(
+      (li) =>
+        `${li.querySelector(".command-editor__lead-place")?.textContent} | ${li.querySelector("wuik-text-input")?.getAttribute("value")} | ${li.querySelector(".command-editor__lead-when")?.textContent}`,
+    );
+  }
+
+  it("lists every state it leads to, the conditions beside it and its place among the checks", async () => {
+    const { root } = await mount();
+    expect(lines(rows(root)[0])).toEqual([
+      "Checked 1 of 3 | 200 | statetype = S",
+      "Checked 3 of 3 | 400 | statetype = C",
+    ]);
+    expect(lines(rows(root)[1])).toEqual(["Checked 2 of 3 | 1000 | always"]);
+    root.remove();
+  });
+
+  it("moves a line up to check it earlier, and reports the controllers in their new order", async () => {
+    const { root, onChange } = await mount();
+    const second = rows(root)[0].querySelectorAll<HTMLElement>(
+      '[data-action="lead-up"]',
+    )[1];
+    second.click();
+    const values = onChange.mock.calls
+      .at(-1)?.[0]
+      .states[0].controllers.map(
+        (c: { parameters: { value: string } }) => c.parameters.value,
+      );
+    expect(values).toEqual(["200", "400", "1000"]);
+    expect(lines(rows(root)[0])).toEqual([
+      "Checked 1 of 3 | 200 | statetype = S",
+      "Checked 2 of 3 | 400 | statetype = C",
+    ]);
+    root.remove();
+  });
+
+  it("changes one state of the command and leaves the other where it was", async () => {
+    const { root, onChange } = await mount();
+    const field = rows(root)[0].querySelectorAll<HTMLElement>(
+      ".command-editor__lead wuik-text-input",
+    )[1];
+    field.dispatchEvent(
+      new CustomEvent("wuik-change", { detail: { value: "410" } }),
+    );
+    const values = onChange.mock.calls
+      .at(-1)?.[0]
+      .states[0].controllers.map(
+        (c: { parameters: { value: string } }) => c.parameters.value,
+      );
+    expect(values).toEqual(["200", "1000", "410"]);
+    root.remove();
+  });
+
+  it("takes one line out and keeps the others", async () => {
+    const { root, onChange } = await mount();
+    rows(root)[0]
+      .querySelectorAll<HTMLElement>('[data-action="lead-remove"]')[0]
+      .click();
+    const values = onChange.mock.calls
+      .at(-1)?.[0]
+      .states[0].controllers.map(
+        (c: { parameters: { value: string } }) => c.parameters.value,
+      );
+    expect(values).toEqual(["1000", "400"]);
+    root.remove();
+  });
+
+  it("leaves the single target field alone for a command with one state, and disables it for one with several", async () => {
+    const { root } = await mount();
+    expect(
+      numberField(rows(root)[0], "targetState").hasAttribute("disabled"),
+    ).toBe(true);
+    expect(
+      numberField(rows(root)[1], "targetState").hasAttribute("disabled"),
+    ).toBe(false);
+    root.remove();
   });
 });

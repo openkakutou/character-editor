@@ -204,7 +204,7 @@ export function createDependencyCards(
         const target = card.element.querySelector<HTMLElement>(
           `[data-action="${focusAction}"]`,
         );
-        (target?.shadowRoot?.querySelector("button") ?? target)?.focus();
+        target?.focus();
       }
     }
   }

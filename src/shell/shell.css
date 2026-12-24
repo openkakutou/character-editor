@@ -249,6 +249,20 @@
   }
 }
 
+/*
+ * Down to 1024 px the toolbar stays on one row: short labels (see
+ * theme-switch.ts) and, with nothing unsaved, no sentence beside Undo and Redo.
+ */
+@media (max-width: 1279px) {
+  .shell__toolbar .app-unsaved-indicator {
+    font-size: 0;
+  }
+
+  .shell__toolbar .app-unsaved-indicator[data-state="unsaved"]::before {
+    font-size: var(--wuik-font-size-base);
+  }
+}
+
 /* The rail is only 56 px wide: the fold control is a centred glyph there. */
 .shell__sidebar.is-collapsed .shell__fold {
   align-self: center;

@@ -258,7 +258,7 @@ export function renderNewCharacterWizard(
     renderErrorAndStatus();
     close();
     // Back where the user came from.
-    trigger.shadowRoot?.querySelector("button")?.focus();
+    trigger.focus();
   }
 
   trigger.addEventListener("click", open);
@@ -301,9 +301,7 @@ export function renderNewCharacterWizard(
   // `<wuik-*>` method this test environment's unregistered custom elements
   // don't provide. See .vibe/decisions/019.
   function focusNameField(): void {
-    (
-      nameField.shadowRoot?.querySelector("input") as HTMLInputElement | null
-    )?.focus();
+    nameField.focus();
   }
 
   async function handleCreate(): Promise<void> {

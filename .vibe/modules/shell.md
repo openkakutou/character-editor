@@ -3,3 +3,5 @@
 **Files:** `src/shell/*.ts`, `src/shell/shell.css`
 **Exports:** `createAppShell`, `createHomeView`, `createHelpDialog`, `createLeaveDialog`, `createExportConfirmDialog`, `renderOutputSection`, `SECTION_IDS`, `SectionId`
 **Depends on:** `modules/problems.md`, `modules/input.md`, `modules/wizard.md`, `modules/save.md`, `modules/i18n.md`
+
+`script-left-out-dialog.ts` (item 022): the question before saving when a `.zss` would be left out, naming file, line and cause, Go back by default; asked from `main.ts` after `exportController.preview()`, with `exportController.leftOut`. A section's explanation is behind the "?" of its header; short labels (`COMPACT_QUERY`, 1279 px) keep the toolbar on one row at 1024 px.

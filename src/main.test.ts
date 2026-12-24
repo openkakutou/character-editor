@@ -248,6 +248,57 @@ describe("renderApp", () => {
       expect(area.value).toBe("changeState{value: 11}\n");
     });
 
+    it("asks before saving when a script would be left out, naming the file, the line and why, and saves the others only if told to", async () => {
+      const downloads: string[] = [];
+      const root = newRoot();
+      renderApp(root, "0.1.0", "0.17.0", {
+        bridgeOptions,
+        triggerDownload: (_bytes, name) => downloads.push(name),
+      });
+      await loadCharacter(root, filesWithScript());
+      navigateTo(root, "states");
+      root.querySelector<HTMLElement>(".state-editor__script-toggle")?.click();
+      const area = root.querySelector<HTMLTextAreaElement>(
+        ".script-block textarea",
+      );
+      if (!area) throw new Error("no script field");
+      area.value = "changeState{value: 12}\n[oops\n";
+      area.dispatchEvent(new Event("input", { bubbles: true }));
+      area.dispatchEvent(new Event("focusout", { bubbles: true }));
+      const dialog = root.querySelector<HTMLElement>(".script-left-out-dialog");
+      const save = root.querySelector<HTMLElement>(
+        '[data-action="download-all"]',
+      );
+
+      save?.click();
+      await vi.waitFor(() => expect(dialog?.hasAttribute("open")).toBe(true), {
+        timeout: 10_000,
+      });
+      expect(
+        [...(dialog?.querySelectorAll("li") ?? [])].map((li) => li.textContent),
+      ).toEqual(['ryu.zss: line 3: unterminated block header "[oops"']);
+      expect(downloads).toEqual([]);
+
+      dialog
+        ?.querySelector<HTMLElement>('[data-action="script-left-out-cancel"]')
+        ?.click();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(downloads).toEqual([]);
+      expect(visibleSections(root)).toEqual(["states"]);
+
+      save?.click();
+      await vi.waitFor(() => expect(dialog?.hasAttribute("open")).toBe(true), {
+        timeout: 10_000,
+      });
+      dialog
+        ?.querySelector<HTMLElement>('[data-action="script-left-out-proceed"]')
+        ?.click();
+      await vi.waitFor(() => expect(downloads.length).toBe(3), {
+        timeout: 10_000,
+      });
+      expect(downloads).toEqual(["ryu.def", "ryu.air", "ryu.cns"]);
+    });
+
     it("keeps an edit on the document, shares the app's undo and redo with the field, and writes the changed block when saved", async () => {
       const downloads: [Uint8Array, string][] = [];
       const root = newRoot();

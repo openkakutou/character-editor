@@ -1,7 +1,7 @@
 import { createThemeController } from "@openkakutou/web-ui-kit";
 
-/** A window as narrow as a phone. */
-export const COMPACT_QUERY = "(max-width: 40rem)";
+/** A window too narrow for the long labels: short ones keep the toolbar on one row down to 1024 px. */
+export const COMPACT_QUERY = "(max-width: 1279px)";
 const THEME_STORAGE_KEY = "character-editor-theme-choice";
 
 /**

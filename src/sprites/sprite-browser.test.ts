@@ -129,6 +129,31 @@ describe("renderSpriteBrowser", () => {
     expect(drawPixels.mock.calls[0][3]).toBe(20);
   });
 
+  it("draws a sprite with the palette file it is given, as the game draws palette 1", async () => {
+    const resolveSpritePixels = vi
+      .fn()
+      .mockResolvedValue([okPixelResult(10, 20)]);
+    const drawPixels = vi.fn();
+    const root = document.createElement("div");
+    const palette = new Uint8Array([1, 2, 3]);
+    renderSpriteBrowser(root, characterWithSprites(), sffBytes, [], {
+      resolveSpritePixels,
+      drawPixels,
+      paletteBytes: palette,
+    });
+
+    expandFirstGroup(root);
+    selectSprite(root, 0);
+    await vi.waitFor(() => expect(drawPixels).toHaveBeenCalled());
+
+    expect(resolveSpritePixels).toHaveBeenCalledWith(
+      sffBytes,
+      [[0, 0]],
+      palette,
+      undefined,
+    );
+  });
+
   it("shows an error status instead of a crash when pixel resolution fails", async () => {
     const resolveSpritePixels = vi
       .fn()

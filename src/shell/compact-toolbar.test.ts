@@ -13,10 +13,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** A window as narrow as a phone: only the compact query matches. */
+/** A window too narrow for the long labels: only the compact query matches. */
 function stubCompactWindow(compact: boolean): void {
   vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: compact && query === "(max-width: 40rem)",
+    matches: compact && query === "(max-width: 1279px)",
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   }));

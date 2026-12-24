@@ -78,6 +78,7 @@ import { createHelpDialog } from "./shell/help-dialog.ts";
 import { createHomeView } from "./shell/home-view.ts";
 import { createLeaveDialog } from "./shell/leave-dialog.ts";
 import { renderOutputSection } from "./shell/output-section.ts";
+import { createScriptLeftOutDialog } from "./shell/script-left-out-dialog.ts";
 import type { SectionId } from "./shell/sections.ts";
 import { installShellShortcuts } from "./shell/shell-shortcuts.ts";
 import { startTheme } from "./shell/theme-switch.ts";
@@ -237,6 +238,7 @@ export function renderApp(
   );
   const exportConfirmDialog = createExportConfirmDialog();
   const emptyAnimationDialog = createEmptyAnimationDialog();
+  const scriptLeftOutDialog = createScriptLeftOutDialog();
   const engine = createEngineRetry(() => warmUpEngine(options.bridgeOptions));
   // Failed user actions (a refused import…): shown under the control, counted
   // on the section's badge, announced once, gone when dismissed.
@@ -284,7 +286,6 @@ export function renderApp(
         // A new character starts with its name: put the cursor there.
         shell.content.identity
           .querySelector<HTMLElement>('[data-field="name"]')
-          ?.shadowRoot?.querySelector("input")
           ?.focus();
       },
       bridgeOptions: options.bridgeOptions,
@@ -298,6 +299,7 @@ export function renderApp(
     leaveDialog.element,
     exportConfirmDialog.element,
     emptyAnimationDialog.element,
+    scriptLeftOutDialog.element,
   );
   cleanups.push(
     () => home.destroy(),
@@ -306,6 +308,7 @@ export function renderApp(
     () => leaveDialog.destroy(),
     () => exportConfirmDialog.destroy(),
     () => emptyAnimationDialog.destroy(),
+    () => scriptLeftOutDialog.destroy(),
   );
 
   // -- Status, badges and announcements -----------------------------------
@@ -599,8 +602,18 @@ export function renderApp(
       if (!proceed) return false;
     }
     const replaced = emptyAnimationsReplaced(doc?.character.animations ?? []);
-    if (replaced.length === 0) return true;
-    return emptyAnimationDialog.confirm(replaced);
+    if (replaced.length > 0) {
+      const proceed = await emptyAnimationDialog.confirm(replaced);
+      if (!proceed) return false;
+    }
+    // The scripts whose text does not read would be left out: said before, by
+    // file, line and cause, so that no one believes them saved.
+    await exportController.preview();
+    const leftOut = exportController.leftOut;
+    if (leftOut.length === 0) return true;
+    const saveOthers = await scriptLeftOutDialog.confirm(leftOut);
+    if (!saveOthers) goTo("states");
+    return saveOthers;
   }
 
   function stepHistory(direction: "undo" | "redo"): void {
@@ -722,6 +735,7 @@ export function renderApp(
       doc.spriteEdits,
       {
         ...model,
+        paletteBytes: doc.files.defaultPalette?.bytes ?? null,
         onChange: onAnimationsPatch,
         onEngineFailure: (error) => engine.report(error),
         onGoToSprites: () => goTo("sprites"),
@@ -756,6 +770,7 @@ export function renderApp(
       onChange: onIdentityPatch,
     });
     renderSpriteBrowser(shell.content.sprites, character, files.sff, [], {
+      paletteBytes: files.defaultPalette?.bytes ?? null,
       problems: problemSink,
       onEngineFailure: (error) => engine.report(error),
       onSpriteEdit: (edit) => {

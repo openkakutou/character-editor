@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { createListRow, focusKitControl } from "./list-row.ts";
+import { describe, expect, it } from "vitest";
+import { createListRow } from "./list-row.ts";
 
 describe("createListRow", () => {
   it("builds a kit list row with its class and text", () => {
@@ -29,24 +29,5 @@ describe("createListRow", () => {
     expect(row.hasAttribute("selected")).toBe(true);
     expect(row.hasAttribute("disabled")).toBe(false);
     expect(row.getAttribute("aria-disabled")).toBe("true");
-  });
-});
-
-describe("focusKitControl", () => {
-  it("focuses the native control inside the shadow root when there is one", () => {
-    const host = document.createElement("div");
-    const shadow = host.attachShadow({ mode: "open" });
-    const inner = document.createElement("button");
-    shadow.append(inner);
-    const spy = vi.spyOn(inner, "focus");
-    focusKitControl(host);
-    expect(spy).toHaveBeenCalled();
-  });
-
-  it("falls back to focusing the element itself", () => {
-    const el = document.createElement("button");
-    const spy = vi.spyOn(el, "focus");
-    focusKitControl(el);
-    expect(spy).toHaveBeenCalled();
   });
 });

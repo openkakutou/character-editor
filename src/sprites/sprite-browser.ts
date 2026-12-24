@@ -17,7 +17,7 @@ import { detailOf } from "../problems/problem.ts";
 // sprite-edits.ts. Persisting these edits into a real `.sff` file is out of
 // scope here — see .vibe/decisions/004-sprite-edits-in-memory-overlay-not-persisted.md.
 import { type FilePicker, createFilePicker } from "../ui/file-picker.ts";
-import { createListRow, focusKitControl } from "../ui/list-row.ts";
+import { createListRow } from "../ui/list-row.ts";
 import {
   type SpritePixelResult,
   type WasmBridgeOptions,
@@ -100,6 +100,8 @@ export interface SpriteBrowserOptions {
   ) => Promise<SpritePixelResult[]>;
   /** Forwarded to the default resolveSpritePixels; ignored if resolveSpritePixels is overridden. */
   bridgeOptions?: WasmBridgeOptions;
+  /** The `.act` file whose colours the sprites are drawn with (palette 1 of the `.def`, as the game draws them); absent, each sprite's own palette. */
+  paletteBytes?: Uint8Array | null;
   /** Draws decoded pixels onto the preview canvas. Defaults to the real canvas 2D draw; injectable for testing. */
   drawPixels?: (
     canvas: HTMLCanvasElement,
@@ -287,7 +289,7 @@ export function renderSpriteBrowser(
 
     listContainer.replaceChildren();
     if (mergedGroups.length === 0) {
-      const empty = document.createElement("p");
+      const empty = document.createElement("wuik-empty-state");
       empty.className = "sprite-browser__empty";
       empty.textContent = t("sprites.empty", "No sprites found.");
       listContainer.appendChild(empty);
@@ -566,7 +568,7 @@ export function renderSpriteBrowser(
       `.sprite-browser__sprite[data-group="${reselect.group}"][data-image="${reselect.image}"]`,
     );
     row?.click();
-    if (hadFocus && row) focusKitControl(row);
+    if (hadFocus && row) row.focus();
   }
 
   const previewGuard = createPreviewGuard();
@@ -655,7 +657,7 @@ export function renderSpriteBrowser(
           resolvePixels(
             sffBytesNonNull,
             [[sprite.group, sprite.image]],
-            null,
+            options.paletteBytes ?? null,
             options.bridgeOptions,
           ),
         {

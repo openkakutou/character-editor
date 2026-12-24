@@ -231,12 +231,12 @@ export function createAppShell(options: AppShellOptions): AppShell {
       focusHeading(): void;
     };
     header.setAttribute("level", "1");
-    if (sectionHelp(id) !== undefined) {
-      const hint = document.createElement("wuik-help-hint");
-      hint.setAttribute("slot", "help");
-      hint.dataset.help = id;
-      header.appendChild(hint);
-    }
+    // The explanation sits behind the "?" next to the title, not on a second
+    // line under it: the line goes to the work.
+    const hint = document.createElement("wuik-help-hint");
+    hint.setAttribute("slot", "help");
+    hint.dataset.help = id;
+    header.appendChild(hint);
     // A kit panel: the one wrapper every section's content shares.
     const body = document.createElement("wuik-panel");
     body.className = "shell__content";
@@ -410,11 +410,13 @@ export function createAppShell(options: AppShellOptions): AppShell {
     for (const id of SECTION_IDS) {
       const header = headers.get(id);
       header?.setAttribute("heading", sectionTitle(id));
-      header?.setAttribute("description", sectionDescription(id));
+      header?.removeAttribute("description");
       const hint = header?.querySelector("wuik-help-hint");
       if (hint) {
         hint.setAttribute("label", sectionHelpLabel(id));
-        hint.textContent = sectionHelp(id) ?? "";
+        hint.textContent = [sectionDescription(id), sectionHelp(id)]
+          .filter((text) => text !== undefined && text !== "")
+          .join(" ");
       }
     }
     const foldLabel = collapsed
@@ -460,7 +462,7 @@ export function createAppShell(options: AppShellOptions): AppShell {
     setInert(sidebar, false);
     setAria(menuButton, "aria-expanded", "true");
     const first = navItems.get(current) ?? navItems.values().next().value;
-    first?.shadowRoot?.querySelector("button")?.focus();
+    first?.focus();
   }
 
   function closeDrawer(closeOptions: { restoreFocus?: boolean } = {}): void {
@@ -472,7 +474,7 @@ export function createAppShell(options: AppShellOptions): AppShell {
     setInert(sidebar, isNarrow());
     setAria(menuButton, "aria-expanded", "false");
     if (closeOptions.restoreFocus) {
-      menuButton.shadowRoot?.querySelector("button")?.focus();
+      menuButton.focus();
     }
   }
 

@@ -16,7 +16,7 @@ import {
 } from "../problems/inline-error.ts";
 import { createProblemView } from "../problems/problem-view.ts";
 import { type FilePicker, createFilePicker } from "../ui/file-picker.ts";
-import { createListRow, focusKitControl } from "../ui/list-row.ts";
+import { createListRow } from "../ui/list-row.ts";
 import type { CharacterData, Sound } from "../wasm/types.ts";
 import type {
   PrepareSoundEditResult,
@@ -718,7 +718,7 @@ export function renderSoundBrowser(
       selector === undefined
         ? null
         : panel.querySelector<HTMLElement>(selector);
-    if (target) focusKitControl(target);
+    if (target) target.focus();
   }
 
   function renderContent(): void {
@@ -752,7 +752,7 @@ export function renderSoundBrowser(
       error.append(problem.element);
       body.appendChild(error);
     } else if (groups().length === 0) {
-      const empty = document.createElement("p");
+      const empty = document.createElement("wuik-empty-state");
       empty.className = "sound-browser__empty";
       empty.textContent = t(
         "sounds.empty",

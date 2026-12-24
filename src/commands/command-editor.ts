@@ -21,7 +21,7 @@ import { createProblemView } from "../problems/problem-view.ts";
 // `resolveSpritePixels`. A missing or unparseable `.cmd` file degrades to a
 // visible message plus a blank starting point, never a silent crash or a
 // dead end -- the user can still create new commands from scratch.
-import { createListRow, focusKitControl } from "../ui/list-row.ts";
+import { createListRow } from "../ui/list-row.ts";
 import {
   type LoadCmdResult,
   type WasmBridgeOptions,
@@ -33,10 +33,17 @@ import type {
   CommandFile,
   StateDef,
 } from "../wasm/types.ts";
+import { parseInput, renderInput } from "./command-input.ts";
 import {
+  type LinkRef,
   emptyCommandFile,
   findLinkedStateNumber,
+  inputProblem,
+  linkedChanges,
+  moveLinkedChange,
+  removeLinkedChange,
   renameLinkedCommand,
+  setLinkedChangeTarget,
   setLinkedState,
   validateCommandRow,
 } from "./command-logic.ts";
@@ -83,10 +90,12 @@ interface CommandRow {
   lastLinkedName: string | null;
   /** The state number that link points to, or null when not linked -- compared with the field so a commit only touches the controller when the link itself changed. */
   linkedTarget: number | null;
+  /** The input as the file had it (empty for a command just added): Ikemen GO's refusal of an input blocks the command only once the input was edited, never a command that loaded as it is. */
+  loadedInput: string;
 }
 
 function emptyState(text: string): HTMLElement {
-  const el = document.createElement("p");
+  const el = document.createElement("wuik-empty-state");
   el.className = "command-editor__empty";
   el.textContent = text;
   return el;
@@ -150,7 +159,7 @@ export function renderCommandEditor(
   function renderHint(): void {
     hint.textContent = t(
       "commands.inputHint",
-      'An input sequence is written exactly as typed, for example "~D, DF, F, a". The editor does not check it against the MUGEN/Ikemen input syntax.',
+      'An input sequence is written as Ikemen GO reads it, for example "~D, DF, F, a"; the keys are drawn under the field, and a sequence Ikemen GO would refuse is said.',
     );
   }
   renderHint();
@@ -223,17 +232,37 @@ export function renderCommandEditor(
     return character.stateDefs.map((s) => s.number);
   }
 
+  /** Ikemen GO's refusal of the input, or `null`: shown for any command, blocking only the ones whose input was edited. */
+  function inputRefusal(row: CommandRow): string | null {
+    const problem = inputProblem(row.command.input);
+    if (problem === null) return null;
+    return t(
+      "commands.inputRefused",
+      "Ikemen GO would not read this input: {{problem}}.",
+      { problem },
+    );
+  }
+
   function validateRow(row: CommandRow) {
     // The state a loaded command already changes to is accepted as it is: it
     // may live in a common state file (common1.cns) the editor never loads.
     const known = availableStateNumbers();
     if (row.linkedTarget !== null) known.push(row.linkedTarget);
-    return validateCommandRow(
+    const validation = validateCommandRow(
       row.command.name,
       row.command.input,
       row.targetStateText,
       known,
     );
+    const refusal = inputRefusal(row);
+    if (
+      validation.inputError === null &&
+      refusal !== null &&
+      row.command.input !== row.loadedInput
+    ) {
+      return { ...validation, inputError: refusal };
+    }
+    return validation;
   }
 
   /** Whether a row other than `row` is still linked under `name`: the controllers keyed to a shared name belong to all of them. */
@@ -365,9 +394,7 @@ export function renderCommandEditor(
   }
 
   function focusField(field: HTMLElement): void {
-    const inner = field.shadowRoot?.querySelector("input");
-    if (inner) inner.focus();
-    else field.focus();
+    field.focus();
   }
 
   /** The text of a command's line in the list: its name, its input and where it leads. */
@@ -419,6 +446,12 @@ export function renderCommandEditor(
     );
     inputInput.setAttribute("value", row.command.input);
 
+    // The input drawn as the game reads it: arrows and buttons, the signs
+    // beside their key; and what Ikemen GO would refuse in it.
+    const drawn = document.createElement("div");
+    drawn.className = "command-editor__drawn";
+    rowEl.appendChild(drawn);
+
     const time = buildNumberField(
       rowEl,
       "time",
@@ -447,6 +480,12 @@ export function renderCommandEditor(
       t("commands.targetStateLabel", "Target state"),
     );
     targetState.setAttribute("value", row.targetStateText);
+
+    // Every state the command leads to, in the order the game checks them.
+    const leadsTo = document.createElement("div");
+    leadsTo.className = "command-editor__leads";
+    rowEl.appendChild(leadsTo);
+    let leadsKey = "";
 
     const removeButton = document.createElement("wuik-button");
     removeButton.setAttribute("variant", "secondary");
@@ -562,15 +601,170 @@ export function renderCommandEditor(
           : listEl.querySelector<HTMLElement>(
               `[data-command-toggle="${neighbour.id}"]`,
             );
-      if (nextToggle) focusKitControl(nextToggle);
-      else focusKitControl(addCommandButton);
+      if (nextToggle) nextToggle.focus();
+      else addCommandButton.focus();
       liveEl.textContent = t("commands.removed", "Command removed: {{name}}", {
         name: removedName || t("commands.unnamed", "(unnamed)"),
       });
     });
 
+    function renderDrawn(): void {
+      const parsed = parseInput(row.command.input);
+      drawn.replaceChildren(renderInput(parsed, row.command.input));
+      const refusal = inputRefusal(row);
+      if (refusal !== null) {
+        const note = document.createElement("p");
+        note.className = "command-editor__input-note";
+        note.textContent = refusal;
+        drawn.append(note);
+      }
+    }
+
+    function changeLinks(next: typeof commandFile.states): void {
+      commandFile = { ...commandFile, states: next };
+      report(commandFile);
+      refreshAllRows();
+    }
+
+    function leadEntry(
+      link: ReturnType<typeof linkedChanges>[number],
+      index: number,
+      count: number,
+    ): HTMLElement {
+      const ref: LinkRef = {
+        defIndex: link.defIndex,
+        controllerIndex: link.controllerIndex,
+      };
+      const item = document.createElement("li");
+      item.className = "command-editor__lead";
+
+      const place = document.createElement("span");
+      place.className = "command-editor__lead-place";
+      place.textContent = t(
+        "commands.leadPlace",
+        "Checked {{position}} of {{total}}",
+        { position: String(link.position), total: String(link.total) },
+      );
+
+      const target = document.createElement("wuik-text-input");
+      target.setAttribute("compact", "");
+      target.className = "command-editor__lead-target";
+      target.setAttribute(
+        "aria-label",
+        t("commands.leadTargetLabel", "State of line {{n}}", {
+          n: String(index + 1),
+        }),
+      );
+      target.setAttribute("value", link.target);
+      target.addEventListener("wuik-change", (event) => {
+        const value = (event as CustomEvent<{ value: string }>).detail.value;
+        if (value.trim() === "" || value === link.target) return;
+        changeLinks(
+          setLinkedChangeTarget(commandFile.states, ref, value.trim()),
+        );
+      });
+
+      const when = document.createElement("span");
+      when.className = "command-editor__lead-when";
+      when.textContent =
+        link.conditions.length === 0
+          ? t("commands.leadAlways", "always")
+          : link.conditions.join(" · ");
+
+      const up = document.createElement("wuik-button");
+      up.setAttribute("variant", "secondary");
+      up.setAttribute("icon", "");
+      up.dataset.action = "lead-up";
+      up.setAttribute(
+        "aria-label",
+        t("commands.leadUp", "Check line {{n}} earlier", {
+          n: String(index + 1),
+        }),
+      );
+      up.textContent = "↑";
+      if (link.position === 1) up.setAttribute("disabled", "");
+      up.addEventListener("click", () => {
+        changeLinks(
+          moveLinkedChange(
+            commandFile.states,
+            ref,
+            -1,
+          ) as typeof commandFile.states,
+        );
+      });
+
+      const down = document.createElement("wuik-button");
+      down.setAttribute("variant", "secondary");
+      down.setAttribute("icon", "");
+      down.dataset.action = "lead-down";
+      down.setAttribute(
+        "aria-label",
+        t("commands.leadDown", "Check line {{n}} later", {
+          n: String(index + 1),
+        }),
+      );
+      down.textContent = "↓";
+      if (link.position === link.total) down.setAttribute("disabled", "");
+      down.addEventListener("click", () => {
+        changeLinks(
+          moveLinkedChange(
+            commandFile.states,
+            ref,
+            1,
+          ) as typeof commandFile.states,
+        );
+      });
+
+      const remove = document.createElement("wuik-button");
+      remove.setAttribute("variant", "secondary");
+      remove.setAttribute("icon", "");
+      remove.dataset.action = "lead-remove";
+      remove.setAttribute(
+        "aria-label",
+        t("commands.leadRemove", "Remove line {{n}}", { n: String(index + 1) }),
+      );
+      remove.textContent = "✕";
+      remove.addEventListener("click", () => {
+        changeLinks(removeLinkedChange(commandFile.states, ref));
+      });
+
+      item.append(place, target, when, up, down, remove);
+      void count;
+      return item;
+    }
+
+    function renderLeadsTo(): void {
+      const links = linkedChanges(commandFile.states, row.command.name.trim());
+      const key = JSON.stringify(links);
+      if (key === leadsKey) return;
+      leadsKey = key;
+      if (links.length === 0) {
+        leadsTo.replaceChildren();
+        targetState.removeAttribute("disabled");
+        return;
+      }
+      const title = document.createElement("p");
+      title.className = "command-editor__leads-title";
+      title.textContent = t("commands.leadsTitle", "Leads to");
+      const note = document.createElement("p");
+      note.className = "command-editor__leads-note";
+      note.textContent = t(
+        "commands.leadsNote",
+        "The game checks these lines from the first, in state -1, and goes to the first state whose conditions hold: move a line up to check it earlier.",
+      );
+      const list = document.createElement("ol");
+      list.className = "command-editor__leads-list";
+      list.append(...links.map((link, i) => leadEntry(link, i, links.length)));
+      leadsTo.replaceChildren(title, list, note);
+      // Several states: the single field would say one of them.
+      if (links.length > 1) targetState.setAttribute("disabled", "");
+      else targetState.removeAttribute("disabled");
+    }
+
     function refresh(): void {
       const validation = validateRow(row);
+      renderDrawn();
+      renderLeadsTo();
       toggle.textContent = summaryOf(row);
       applyTextFieldValidity(
         nameInput,
@@ -650,6 +844,7 @@ export function renderCommandEditor(
         touched: false,
         lastLinkedName: null,
         linkedTarget: null,
+        loadedInput: "",
       },
     ];
     openId = nextId - 1;
@@ -674,6 +869,7 @@ export function renderCommandEditor(
         touched: true,
         lastLinkedName: linked === null ? null : command.name,
         linkedTarget: linked,
+        loadedInput: command.input,
       };
     });
     // The screen opens on the first command, not on an empty right side.

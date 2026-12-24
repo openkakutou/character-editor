@@ -52,6 +52,8 @@ export interface ExportController {
   readonly state: ExportState;
   /** The files the last `preview()` or `run()` computed, or `null` when blocked or not computed yet. */
   readonly files: readonly ExportedFile[] | null;
+  /** The `.zss` files the last computation would not write because their text does not read. */
+  readonly leftOut: readonly LeftOutFile[];
   /** Recomputes what would be exported without downloading anything. */
   preview(): Promise<void>;
   /** Exports every file. A call while an export is running is ignored. */
@@ -126,6 +128,7 @@ export function createExportController(
   const listeners = new Set<() => void>();
   let state: ExportState = { phase: "idle" };
   let files: readonly ExportedFile[] | null = null;
+  let leftOut: readonly LeftOutFile[] = [];
   let running = false;
   // Ignores the outcome of a computation that a later one has overtaken.
   let token = 0;
@@ -151,6 +154,7 @@ export function createExportController(
     const result = await exportFiles(doc, options.exportOptions);
     if (mine !== token) return null;
     files = result.ok ? result.files : null;
+    leftOut = result.ok ? (result.leftOut ?? []) : [];
     return result;
   }
 
@@ -161,6 +165,9 @@ export function createExportController(
     get files() {
       return files;
     },
+    get leftOut() {
+      return leftOut;
+    },
 
     async preview() {
       if (running) return;
@@ -170,6 +177,8 @@ export function createExportController(
       } catch (error) {
         // Nothing to show here: the engine problem is reported by its owner.
         files = null;
+        leftOut = [];
+        leftOut = [];
         options.onEngineFailure?.(error);
         return;
       }
@@ -250,6 +259,7 @@ export function createExportController(
       epoch += 1;
       state = { phase: "idle" };
       files = null;
+      leftOut = [];
       options.validation.setIssues(EXPORT_SOURCE, []);
       notify();
     },

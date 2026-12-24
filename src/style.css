@@ -386,7 +386,6 @@ wuik-button[hidden] {
   color: var(--wuik-color-text);
 }
 
-.sound-browser__empty,
 .sound-browser__error {
   margin: 0;
   color: var(--wuik-color-text);
@@ -407,11 +406,6 @@ wuik-button[hidden] {
   margin: 0;
   font-size: var(--wuik-font-size-sm);
   color: var(--wuik-color-text);
-}
-
-.sprite-browser__empty {
-  margin: 0;
-  color: var(--wuik-color-text-muted);
 }
 
 .sprite-browser__body {
@@ -899,10 +893,6 @@ wuik-button[hidden] {
  * open one is a kit panel beside it. Name, input sequence and the three
  * numbers are `<wuik-text-input>` (the numbers with `type="number"`).
  */
-.command-editor__empty {
-  color: var(--wuik-color-text-muted);
-}
-
 .command-editor__status {
   color: var(--wuik-color-text-muted);
 }
@@ -1574,4 +1564,129 @@ wuik-button[hidden] {
 
 .code-editor__problem[hidden] {
   display: none;
+}
+
+/* An input drawn (commands/command-input.ts): arrows and button letters in one run, signs small beside their key. */
+.command-input {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wuik-space-1) var(--wuik-space-2);
+}
+
+.command-input__step {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wuik-space-1);
+}
+
+.command-input__step + .command-input__step::before {
+  content: "\203A";
+  margin-right: var(--wuik-space-1);
+  color: var(--wuik-color-text-muted);
+}
+
+.command-input__keyed {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.command-input__key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  padding: 0 var(--wuik-space-1);
+  box-sizing: border-box;
+  font-family: var(--wuik-font-family-mono);
+  font-size: var(--wuik-font-size-sm);
+  line-height: 1;
+  background: var(--wuik-color-surface-raised);
+  border: var(--wuik-border-width) solid var(--wuik-color-border-control);
+  border-radius: var(--wuik-radius-control);
+}
+
+.command-input__key--button {
+  border-radius: 999px;
+}
+
+.command-input__sign,
+.command-input__join,
+.command-input__raw {
+  font-family: var(--wuik-font-family-mono);
+  font-size: var(--wuik-font-size-sm);
+  color: var(--wuik-color-text-muted);
+}
+
+/* The input of a command drawn under its field, and what Ikemen GO says of it. */
+.command-editor__drawn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-1);
+  grid-column: 1 / -1;
+}
+
+.command-editor__input-note {
+  margin: 0;
+  padding-left: var(--wuik-space-2);
+  border-left: var(--wuik-border-width-strong) solid var(--wuik-color-warning);
+  font-size: var(--wuik-font-size-sm);
+}
+
+/* The states a command leads to: one line each, in the order the game checks them. */
+.command-editor__leads {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-1);
+  grid-column: 1 / -1;
+}
+
+.command-editor__leads-title,
+.command-editor__leads-note {
+  margin: 0;
+  font-size: var(--wuik-font-size-sm);
+}
+
+.command-editor__leads-title {
+  font-weight: var(--wuik-font-weight-medium);
+}
+
+.command-editor__leads-note {
+  color: var(--wuik-color-text-muted);
+}
+
+.command-editor__leads-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.command-editor__lead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wuik-space-2);
+}
+
+.command-editor__lead-place {
+  flex: 0 0 8rem;
+  font-size: var(--wuik-font-size-sm);
+  color: var(--wuik-color-text-muted);
+}
+
+.command-editor__lead-target {
+  width: 5rem;
+}
+
+.command-editor__lead-when {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--wuik-font-family-mono);
+  font-size: var(--wuik-font-size-sm);
 }

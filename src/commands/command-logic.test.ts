@@ -4,7 +4,12 @@ import type { StateDef } from "../wasm/types.ts";
 import {
   emptyCommandFile,
   findLinkedStateNumber,
+  inputProblem,
+  linkedChanges,
+  moveLinkedChange,
+  removeLinkedChange,
   renameLinkedCommand,
+  setLinkedChangeTarget,
   setLinkedState,
   validateCommandRow,
 } from "./command-logic.ts";
@@ -271,5 +276,154 @@ describe("renameLinkedCommand", () => {
       },
     ]);
     expect(states[0].controllers[0].triggers[0]).toBe('command = "old"');
+  });
+});
+
+function change(
+  command: string,
+  value: string,
+  ...conditions: string[]
+): StateDef["controllers"][number] {
+  return {
+    type: "ChangeState",
+    triggers: [`command = "${command}"`, ...conditions],
+    parameters: { value },
+  };
+}
+
+describe("a command that leads to several states", () => {
+  const varSet = {
+    type: "VarSet",
+    triggers: ["1"],
+    parameters: { value: "1" },
+  };
+  function states(): StateDef[] {
+    return [
+      stateDef({
+        controllers: [
+          change("x", "200", "statetype = S"),
+          varSet,
+          change("a", "1000"),
+          change("x", "400", "statetype = C"),
+        ],
+      }),
+    ];
+  }
+
+  it("lists every ChangeState of the command, in the order the game checks them, with the conditions beside the command", () => {
+    expect(linkedChanges(states(), "x")).toEqual([
+      {
+        defIndex: 0,
+        controllerIndex: 0,
+        target: "200",
+        conditions: ["statetype = S"],
+        position: 1,
+        total: 3,
+      },
+      {
+        defIndex: 0,
+        controllerIndex: 3,
+        target: "400",
+        conditions: ["statetype = C"],
+        position: 3,
+        total: 3,
+      },
+    ]);
+  });
+
+  it("lists nothing for a command no ChangeState names", () => {
+    expect(linkedChanges(states(), "y")).toEqual([]);
+  });
+
+  it("changes the target of one of them only", () => {
+    const after = setLinkedChangeTarget(
+      states(),
+      { defIndex: 0, controllerIndex: 3 },
+      "410",
+    );
+    expect(after[0].controllers.map((c) => c.parameters.value)).toEqual([
+      "200",
+      "1",
+      "1000",
+      "410",
+    ]);
+  });
+
+  it("sets the target of the first one only, when the command has several", () => {
+    const after = setLinkedState(states(), "x", 300);
+    expect(after[0].controllers.map((c) => c.parameters.value)).toEqual([
+      "300",
+      "1",
+      "1000",
+      "400",
+    ]);
+  });
+
+  it("moves a ChangeState to where the previous ChangeState is, and that one takes its place", () => {
+    const after = moveLinkedChange(
+      states(),
+      { defIndex: 0, controllerIndex: 3 },
+      -1,
+    );
+    expect(after[0].controllers.map((c) => c.parameters.value)).toEqual([
+      "200",
+      "1",
+      "400",
+      "1000",
+    ]);
+  });
+
+  it("does not move the first ChangeState up nor the last down", () => {
+    const before = states();
+    expect(
+      moveLinkedChange(before, { defIndex: 0, controllerIndex: 0 }, -1),
+    ).toBe(before);
+    expect(
+      moveLinkedChange(before, { defIndex: 0, controllerIndex: 3 }, 1),
+    ).toBe(before);
+  });
+
+  it("removes one of them and leaves the others", () => {
+    const after = removeLinkedChange(states(), {
+      defIndex: 0,
+      controllerIndex: 0,
+    });
+    expect(after[0].controllers.map((c) => c.parameters.value)).toEqual([
+      "1",
+      "1000",
+      "400",
+    ]);
+  });
+
+  it("never mutates the states it is given", () => {
+    const before = states();
+    const snapshot = structuredClone(before);
+    moveLinkedChange(before, { defIndex: 0, controllerIndex: 3 }, -1);
+    removeLinkedChange(before, { defIndex: 0, controllerIndex: 0 });
+    setLinkedChangeTarget(before, { defIndex: 0, controllerIndex: 0 }, "9");
+    expect(before).toEqual(snapshot);
+  });
+});
+
+describe("inputProblem", () => {
+  it("accepts what Ikemen GO reads", () => {
+    for (const input of [
+      "x",
+      "~D, DF, F, x",
+      "x+y",
+      "a|b",
+      "/F, x",
+      "~30$D, a",
+      ">~F, a",
+    ]) {
+      expect(inputProblem(input), input).toBeNull();
+    }
+  });
+
+  it("says why Ikemen GO would refuse one", () => {
+    expect(inputProblem("~D, Q")).toBe("Invalid symbol 'Q' found");
+    expect(inputProblem("x+y|z")).toBe(
+      "Cannot use both '+' and '|' in the same command step",
+    );
   });
 });

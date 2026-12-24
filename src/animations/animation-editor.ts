@@ -28,7 +28,6 @@ import {
   spriteEditFor,
 } from "../sprites/sprite-edits.ts";
 import { createHelpHint } from "../ui/help-hint.ts";
-import { focusKitControl } from "../ui/list-row.ts";
 import { createListRow } from "../ui/list-row.ts";
 import { createNumberCell } from "../ui/number-cell.ts";
 import { createViewportFit } from "../ui/viewport-fit.ts";
@@ -161,6 +160,8 @@ export interface AnimationEditorOptions {
     options?: WasmBridgeOptions,
   ) => Promise<SpritePixelResult[]>;
   bridgeOptions?: WasmBridgeOptions;
+  /** The `.act` file whose colours the sprites are drawn with (palette 1 of the `.def`, as the game draws them); absent, each sprite's own palette. */
+  paletteBytes?: Uint8Array | null;
   /** Draws a sprite; the playback stage also hands over where the sprite sits in its animation's box. */
   drawPixels?: (
     canvas: HTMLCanvasElement,
@@ -1650,7 +1651,7 @@ export function renderAnimationEditor(
         const nextRemove = neighbour?.querySelector<HTMLElement>(
           '[data-action="remove-clsn-box"]',
         );
-        focusKitControl(nextRemove ?? addClsn1);
+        (nextRemove ?? addClsn1).focus();
         announceNow(
           t("animations.boxRemoved", "{{kind}} {{index}} removed", {
             kind: clsnKindLabel(kind),
@@ -1734,7 +1735,7 @@ export function renderAnimationEditor(
           deps.resolvePixels(
             sheet,
             [[frame.group, frame.image]],
-            null,
+            options.paletteBytes ?? null,
             options.bridgeOptions,
           ),
         {
@@ -1999,7 +2000,7 @@ export function renderAnimationEditor(
           resolvePixels(
             sffBytes,
             [[frame.group, frame.image]],
-            null,
+            options.paletteBytes ?? null,
             options.bridgeOptions,
           ),
         {
@@ -2245,7 +2246,7 @@ export function renderAnimationEditor(
   }
 
   function emptyState(text: string): HTMLElement {
-    const el = document.createElement("p");
+    const el = document.createElement("wuik-empty-state");
     el.className = "animation-editor__empty";
     el.textContent = text;
     return el;

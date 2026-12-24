@@ -29,14 +29,3 @@ export function createListRow(options: ListRowOptions): HTMLElement {
   if (options.unavailable) row.setAttribute("aria-disabled", "true");
   return row;
 }
-
-/**
- * Focuses the real control of a kit element: the kit parts keep it in a shadow
- * root with no focus delegation, so `focus()` on the host does nothing.
- */
-export function focusKitControl(element: HTMLElement): void {
-  const inner = element.shadowRoot?.querySelector<HTMLElement>(
-    "button, input, select",
-  );
-  (inner ?? element).focus();
-}

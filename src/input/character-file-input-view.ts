@@ -599,7 +599,7 @@ export function renderCharacterFileInput(
   }
 
   function focusInside(host: HTMLElement): void {
-    (host.shadowRoot?.querySelector("button") ?? host).focus?.();
+    host.focus();
   }
 
   function resetToIdle(): void {

@@ -60,10 +60,6 @@ function keyOf(file: UnreadableFile): string {
   return `file:${file.kind}`;
 }
 
-function innerButton(host: HTMLElement): HTMLElement {
-  return host.shadowRoot?.querySelector<HTMLElement>("button") ?? host;
-}
-
 export function createProblemsBanner(
   host: HTMLElement,
   options: ProblemsBannerOptions,
@@ -238,13 +234,13 @@ export function createProblemsBanner(
 
   function restoreFocus(key: string, action: string | undefined): void {
     if (key === "toggle") {
-      innerButton(toggle).focus();
+      toggle.focus();
       return;
     }
     const target = body.querySelector<HTMLElement>(
       `[data-key="${key}"] [data-action="${action ?? ""}"]`,
     );
-    if (target) innerButton(target).focus();
+    if (target) target.focus();
   }
 
   toggle.addEventListener("click", () => {
@@ -270,7 +266,7 @@ export function createProblemsBanner(
         '[data-action="replace-file"]',
       );
       if (first === null) return false;
-      innerButton(first).focus();
+      first.focus();
       return true;
     },
     destroy() {

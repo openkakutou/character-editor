@@ -381,11 +381,21 @@
     "removed": "Commande supprimée : {{name}}",
     "heading": "Commandes",
     "addCommand": "Ajouter une commande",
+    "inputRefused": "Ikemen GO ne lirait pas cette séquence : {{problem}}.",
+    "leadPlace": "Vérifié {{position}} sur {{total}}",
+    "leadTargetLabel": "État de la ligne {{n}}",
+    "leadAlways": "toujours",
+    "leadUp": "Vérifier la ligne {{n}} plus tôt",
+    "leadDown": "Vérifier la ligne {{n}} plus tard",
+    "leadRemove": "Supprimer la ligne {{n}}",
+    "leadsTitle": "Mène à",
+    "leadsNote": "Le jeu vérifie ces lignes depuis la première, dans l'état -1, et va au premier état dont les conditions sont remplies : montez une ligne pour la vérifier plus tôt.",
+    "noKeys": "Aucune touche",
     "noCommandsYet": "Aucune commande pour l'instant.",
     "loadingCommands": "Chargement des commandes…",
     "nameLabel": "Nom",
     "inputSequenceLabel": "Séquence d'entrée",
-    "inputHint": "Une séquence d'entrées est enregistrée exactement comme saisie, par exemple « ~D, DF, F, a ». L'éditeur ne la vérifie pas selon la syntaxe d'entrée MUGEN/Ikemen.",
+    "inputHint": "Une séquence se note comme Ikemen GO la lit, par exemple « ~D, DF, F, a » ; les touches sont dessinées sous le champ, et une séquence qu'Ikemen GO refuserait est signalée.",
     "rowSummary": "{{name}} · {{input}} → état {{state}}",
     "rowSummaryNoState": "{{name}} · {{input}}",
     "selectOne": "Choisissez une commande dans la liste pour la modifier.",
@@ -688,6 +698,13 @@
     "inFile": "Dans {{file}}",
     "textLabel": "Script de {{title}}",
     "fileError": "{{file}} n'a pas pu être lu, ses états ne sont pas listés : {{error}}"
+  },
+  "scriptLeftOut": {
+    "title": "Certains scripts ne peuvent pas être enregistrés",
+    "body": "Ces fichiers ne seront pas enregistrés : leur texte ne se lit pas.",
+    "consequence": "Les autres fichiers sont enregistrés ; ceux-ci restent tels qu'ils sont dans le dossier.",
+    "cancel": "Revenir",
+    "confirm": "Enregistrer les autres"
   },
   "filePicker": {
     "none": "Aucun fichier choisi"

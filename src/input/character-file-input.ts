@@ -18,7 +18,10 @@ import { defaultFetchBlankSffBytes } from "../wasm/blank-sheet.ts";
 import { loadCharacter } from "../wasm/bridge.ts";
 import type { WasmBridgeOptions } from "../wasm/bridge.ts";
 import type { CharacterData } from "../wasm/types.ts";
-import { parseDefFileReferences } from "./def-files-section.ts";
+import {
+  defaultPaletteFile,
+  parseDefFileReferences,
+} from "./def-files-section.ts";
 import type { GatheredFile } from "./folder-entries.ts";
 
 /** The 4 file kinds the WASM `load` call itself requires to produce a character. */
@@ -187,6 +190,12 @@ export type LoadedFileBytes = Record<RequiredFileKind, Uint8Array> &
   Partial<Record<OptionalFileKind, Uint8Array>> & {
     /** The file name of the `.def` that was loaded, so saving gives it back under the same name. */
     defFileName?: string;
+    /**
+     * The palette file Ikemen GO draws the character with first (palette 1,
+     * not `pal.defaults`), when the `.def` names one the folder holds: its
+     * colours replace each sprite's own in the sprite and animation previews.
+     */
+    defaultPalette?: { fileName: string; bytes: Uint8Array };
     /** The `.zss` state scripts the `.def` declares that were found and read, in the library's load order. */
     scripts?: LoadedScriptFile[];
     /** Raw `.snd` bytes, when the `.def` references one that was found and read. */
@@ -463,6 +472,25 @@ function missingFile(
   };
 }
 
+/** The palette file of palette 1 (see `defaultPaletteFile`), read from the folder; nothing when the `.def` names none, the folder lacks it or it cannot be read. */
+async function readDefaultPalette(
+  defBytes: Uint8Array,
+  files: readonly GatheredFile[],
+  readFileBytes: (file: File) => Promise<Uint8Array>,
+): Promise<{ fileName: string; bytes: Uint8Array } | undefined> {
+  const name = defaultPaletteFile(new TextDecoder().decode(defBytes));
+  if (name === null) return undefined;
+  const resolution = resolveReferencedFile(name, files);
+  if (resolution.status !== "success") return undefined;
+  try {
+    const bytes = await readFileBytes(resolution.entry.file);
+    return { fileName: resolution.entry.file.name, bytes };
+  } catch {
+    // The sprites are drawn with their own palette, as before.
+    return undefined;
+  }
+}
+
 /**
  * The `.zss` state scripts a `.def` declares, found in the folder as Ikemen GO
  * finds them: a state file entry that ends in `.zss` is that file; any other
@@ -706,6 +734,10 @@ export async function loadCharacterFromChosenDef(
   if (cancelled()) return cancelledResult;
   if (model.bytes) bytesByKind.model = model.bytes;
   if (model.issue) bytesByKind.modelIssue = model.issue;
+
+  const palette = await readDefaultPalette(defBytes, files, readFileBytes);
+  if (cancelled()) return cancelledResult;
+  if (palette !== undefined) bytesByKind.defaultPalette = palette;
 
   options.onProgress?.({ step: "engine" });
   const scriptFiles = await readScriptFiles(

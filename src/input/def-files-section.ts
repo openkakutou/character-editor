@@ -91,3 +91,46 @@ function unquote(value: string): string {
   }
   return value;
 }
+
+const PALETTE_KEY = /^pal(\d+)$/;
+
+/**
+ * The palette file a character is drawn with before anyone picks another, as
+ * Ikemen GO draws player one: palette 1, which is what a quick versus asks for
+ * (`system.go` l.6523, `selectPalno := 1`) and what the first button of the
+ * select screen maps to (`start.lua`); when no `pal1` is named, the lowest
+ * numbered one (`char.go` l.4888-4906, "roll over to the first available one").
+ * `pal.defaults` is not read: the engine uses it only for a slot nobody chose a
+ * colour for (`start.lua`, "default palette for AI or no-input selection"). The
+ * same rule as character-viewer-web's decision 031. `null` when the `.def`
+ * names none; the `pal` keys may come in any order.
+ */
+export function defaultPaletteFile(defText: string): string | null {
+  const byNumber = new Map<number, string>();
+  let inFilesSection = false;
+
+  for (const rawLine of defText.split(/\r\n|\r|\n/)) {
+    const line = rawLine.trim();
+    const sectionMatch = line.match(/^\[([^\]]*)\]/);
+    if (sectionMatch) {
+      inFilesSection = sectionMatch[1].trim().toLowerCase() === "files";
+      continue;
+    }
+    if (!inFilesSection) continue;
+    const separatorIndex = line.indexOf("=");
+    if (separatorIndex === -1) continue;
+    const key = line.slice(0, separatorIndex).trim().toLowerCase();
+    const value = (line.slice(separatorIndex + 1).split(";")[0] ?? "").trim();
+    if (value === "") continue;
+    const match = key.match(PALETTE_KEY);
+    if (match === null) continue;
+    const number = Number(match[1]);
+    if (!byNumber.has(number)) byNumber.set(number, value);
+  }
+
+  const first = byNumber.get(1);
+  if (first !== undefined) return first;
+  if (byNumber.size === 0) return null;
+  const lowest = Math.min(...byNumber.keys());
+  return byNumber.get(lowest) ?? null;
+}
