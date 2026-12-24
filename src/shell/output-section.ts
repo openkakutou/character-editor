@@ -8,6 +8,7 @@ import type { ExportController } from "../save/export-controller.ts";
 import type { ValidationIssue } from "../validation/character-validation.ts";
 import type { ValidationStore } from "../validation/validation-store.ts";
 import { sectionTitle } from "./section-text.ts";
+import { sheetProgressText } from "./sheet-progress.ts";
 
 export interface OutputSectionOptions {
   validation: ValidationStore;
@@ -76,8 +77,13 @@ export function renderOutputSection(
       ].join(", ");
     }
 
+    // The errors first: what blocks the save is not to be found below the warnings.
+    const errorsFirst = [
+      ...issues.filter((issue) => issue.severity === "error"),
+      ...issues.filter((issue) => issue.severity !== "error"),
+    ];
     problemList.replaceChildren(
-      ...issues.map((issue) => {
+      ...errorsFirst.map((issue) => {
         const item = document.createElement("li");
         item.className = `output-section__problem output-section__problem--${issue.severity}`;
         item.dataset.issue = issue.id;
@@ -119,6 +125,15 @@ export function renderOutputSection(
     );
 
     const files = controller.files;
+    const sheetBytes = controller.sheetBytes;
+    if (sheetBytes !== null) {
+      // A big sprite sheet takes seconds to write: said, with a progress, while the page stays usable.
+      filesNote.textContent = sheetProgressText(sheetBytes);
+      const progress = document.createElement("wuik-progress");
+      progress.setAttribute("label", filesNote.textContent);
+      fileList.replaceChildren(progress);
+      return;
+    }
     if (files === null) {
       // Not computed yet is not the same as blocked.
       const blocked = issues.some((i) => i.section === "output");

@@ -15,6 +15,31 @@ beforeAll(async () => {
   await initAppI18n();
 });
 
+type CodeProblem = { line: number | null; message: string } | null;
+
+/** The kit's own code field (the state editor imports the kit, which registers it); the problems it is told are noted here rather than read from its shadow DOM. */
+interface NotedCodeField extends HTMLElement {
+  value: string;
+  problem: CodeProblem;
+  setProblem(problem: CodeProblem): void;
+}
+
+function codeField(scope: ParentNode | null | undefined): NotedCodeField {
+  const field = scope?.querySelector<NotedCodeField>("wuik-code-field");
+  if (!field) throw new Error("no code field");
+  field.problem = null;
+  field.setProblem = (problem) => {
+    field.problem = problem;
+  };
+  return field;
+}
+
+function typeInto(field: HTMLElement, value: string): void {
+  field.dispatchEvent(
+    new CustomEvent("wuik-input", { detail: { value }, bubbles: true }),
+  );
+}
+
 function block(overrides: Partial<ScriptFile["script"]["blocks"][number]>) {
   return {
     kind: "Statedef" as const,
@@ -164,9 +189,7 @@ describe("the .zss blocks in the States list", () => {
     expect(panel?.querySelector(".script-block__file")?.textContent).toBe(
       "In moves.zss",
     );
-    expect(panel?.querySelector("textarea")?.value).toBe(
-      "changeState{value: 11}\n",
-    );
+    expect(codeField(panel).value).toBe("changeState{value: 11}\n");
   });
 
   it("opens one block at a time, a .cns state included", () => {
@@ -213,19 +236,13 @@ describe("the .zss blocks in the States list", () => {
 });
 
 describe("editing the text of a block", () => {
-  function type(
-    root: HTMLElement,
-    key: string,
-    value: string,
-  ): HTMLTextAreaElement {
+  function type(root: HTMLElement, key: string, value: string): NotedCodeField {
     toggle(root, key).click();
-    const area = root.querySelector<HTMLTextAreaElement>(
-      `.script-block[data-script="${key}"] textarea`,
+    const field = codeField(
+      root.querySelector(`.script-block[data-script="${key}"]`),
     );
-    if (!area) throw new Error("no field");
-    area.value = value;
-    area.dispatchEvent(new Event("input", { bubbles: true }));
-    return area;
+    typeInto(field, value);
+    return field;
   }
 
   it("keeps the text on the model of that block only, after a pause", () => {
@@ -243,8 +260,7 @@ describe("editing the text of a block", () => {
     const { root, onChange } = setup();
     const area = type(root, "0:0", "a");
     vi.advanceTimersByTime(300);
-    area.value = "ab";
-    area.dispatchEvent(new Event("input", { bubbles: true }));
+    typeInto(area, "ab");
     vi.advanceTimersByTime(300);
     expect(onChange).not.toHaveBeenCalled();
     vi.advanceTimersByTime(100);
@@ -269,19 +285,15 @@ describe("editing the text of a block", () => {
     const area = type(root, "0:0", "a\n[x]\n");
     vi.advanceTimersByTime(400);
     await vi.advanceTimersByTimeAsync(0);
-    const panel = root.querySelector('.script-block[data-script="0:0"]');
-    expect(panel?.querySelector(".code-editor__problem")?.textContent).toBe(
-      'Line 2: malformed block header "[x]"',
-    );
-    expect(panel?.querySelector(".is-problem")?.textContent).toBe("2");
+    expect(area.problem).toEqual({
+      line: 2,
+      message: 'malformed block header "[x]"',
+    });
 
-    area.value = "a\nb\n";
-    area.dispatchEvent(new Event("input", { bubbles: true }));
+    typeInto(area, "a\nb\n");
     vi.advanceTimersByTime(400);
     await vi.advanceTimersByTimeAsync(0);
-    expect(
-      panel?.querySelector<HTMLElement>(".code-editor__problem")?.hidden,
-    ).toBe(true);
+    expect(area.problem).toBeNull();
   });
 
   it("asks the app to undo or redo, after keeping what was typed, when Ctrl+Z or Ctrl+Y is pressed in the field", () => {
@@ -289,24 +301,14 @@ describe("editing the text of a block", () => {
     const onRedo = vi.fn();
     const { root, onChange } = setup({ onUndo, onRedo });
     const area = type(root, "0:0", "typed\n");
-    area.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key: "z",
-        ctrlKey: true,
-        bubbles: true,
-        cancelable: true,
-      }),
-    );
+    const undo = new Event("wuik-undo", { cancelable: true });
+    area.dispatchEvent(undo);
+    expect(undo.defaultPrevented).toBe(true);
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onUndo).toHaveBeenCalledTimes(1);
-    area.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key: "y",
-        ctrlKey: true,
-        bubbles: true,
-        cancelable: true,
-      }),
-    );
+    const redo = new Event("wuik-redo", { cancelable: true });
+    area.dispatchEvent(redo);
+    expect(redo.defaultPrevented).toBe(true);
     expect(onRedo).toHaveBeenCalledTimes(1);
   });
 });

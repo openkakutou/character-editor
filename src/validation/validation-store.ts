@@ -14,6 +14,8 @@ export class ValidationStore {
   #bySource = new Map<string, readonly ValidationIssue[]>();
   #listeners = new Set<() => void>();
   #hasRun = false;
+  #batchDepth = 0;
+  #changedInBatch = false;
 
   /** False until the first `setIssues` call, so no badge shows before the first validation. */
   get hasRun(): boolean {
@@ -29,6 +31,20 @@ export class ValidationStore {
     this.#hasRun = true;
     this.#bySource.set(source, issues);
     this.#notify();
+  }
+
+  /** Runs `change`, then tells the listeners once, however many sources it replaced. */
+  batch(change: () => void): void {
+    this.#batchDepth += 1;
+    try {
+      change();
+    } finally {
+      this.#batchDepth -= 1;
+    }
+    if (this.#batchDepth === 0 && this.#changedInBatch) {
+      this.#changedInBatch = false;
+      this.#notify();
+    }
   }
 
   /** Forgets every source and returns to "never validated". */
@@ -64,6 +80,10 @@ export class ValidationStore {
   }
 
   #notify(): void {
+    if (this.#batchDepth > 0) {
+      this.#changedInBatch = true;
+      return;
+    }
     for (const listener of [...this.#listeners]) listener();
   }
 }

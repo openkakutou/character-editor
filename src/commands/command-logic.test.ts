@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { getI18n, initAppI18n } from "../i18n/i18n.ts";
 import type { StateDef } from "../wasm/types.ts";
 import {
+  addLinkedChange,
   emptyCommandFile,
   findLinkedStateNumber,
   inputProblem,
@@ -425,5 +426,44 @@ describe("inputProblem", () => {
     expect(inputProblem("x+y|z")).toBe(
       "Cannot use both '+' and '|' in the same command step",
     );
+  });
+});
+
+describe("addLinkedChange", () => {
+  it("adds a ChangeState for the command after the controllers of the first state, whatever else is there", () => {
+    const states = [
+      stateDef({
+        controllers: [
+          change("x", "200", "statetype = S"),
+          { type: "VarSet", triggers: ["1"], parameters: { value: "1" } },
+        ],
+      }),
+    ];
+    const after = addLinkedChange(states, "x", 400);
+    expect(
+      after[0].controllers.map((c) => [
+        c.type,
+        c.parameters.value,
+        c.triggers[0],
+      ]),
+    ).toEqual([
+      ["ChangeState", "200", 'command = "x"'],
+      ["VarSet", "1", "1"],
+      ["ChangeState", "400", 'command = "x"'],
+    ]);
+    expect(states[0].controllers).toHaveLength(2);
+  });
+
+  it("makes state -1 when the file has none", () => {
+    const after = addLinkedChange([], "x", 100);
+    expect(after).toHaveLength(1);
+    expect(after[0].number).toBe(-1);
+    expect(after[0].controllers).toEqual([
+      {
+        type: "ChangeState",
+        triggers: ['command = "x"'],
+        parameters: { value: "100" },
+      },
+    ]);
   });
 });

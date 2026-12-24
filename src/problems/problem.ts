@@ -22,6 +22,7 @@ export const PROBLEM_CODES = [
   "engine.loadFailed",
   "export.failed",
   "export.fileFailed",
+  "export.spriteSheet",
   "unknown",
 ] as const;
 
@@ -133,6 +134,11 @@ export const PROBLEM_DEFAULTS: Record<ProblemCode, ProblemDefaults> = {
     title: "Saving is blocked",
     cause: "{{fileName}} could not be saved.",
     action: "Check the problems listed in the Save section, then try again.",
+  },
+  "export.spriteSheet": {
+    title: "The sprite sheet cannot be saved",
+    cause: "{{reason}}",
+    action: "Change that sprite or undo the change, then save again.",
   },
   unknown: {
     title: "Something went wrong",

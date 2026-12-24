@@ -289,13 +289,21 @@ describe("loadCharacterFromChosenDef / loadCharacterFromFolderFiles", () => {
       ];
     }
 
-    it("requires the sprite file a .def names next to its model key", async () => {
+    it("opens, with the blank sheet and the sprite file said to be missing, when the sprite file a .def names next to its model key is not there", async () => {
       const result = await loadCharacterFromFolderFiles(
         mannequinFolderWithSpriteKey(null),
         { ...testOptions, fetchBlankSffBytes: blankSff },
       );
 
-      expect(result.status).toBe("reference-not-found");
+      if (result.status !== "success") throw new Error(result.status);
+      expect(result.unreadable).toEqual([
+        {
+          kind: "sff",
+          fileName: "body.sff",
+          detail: "body.sff: file not found in the folder",
+          missing: true,
+        },
+      ]);
     });
 
     it("uses the sprite file a .def names next to its model key, not the blank sheet", async () => {
@@ -316,7 +324,7 @@ describe("loadCharacterFromChosenDef / loadCharacterFromFolderFiles", () => {
       );
     });
 
-    it("still requires the sprite file when the .def has no model", async () => {
+    it("opens with the blank sheet, saying the .def has no sprite line, when the .def has no model either", async () => {
       const folder = [
         gathered("ryu/ryu.def", "[Files]\nanim = ryu.air\ncns = ryu.cns\n"),
         gathered("ryu/ryu.air", fixtureBytes("sample.air")),
@@ -324,7 +332,15 @@ describe("loadCharacterFromChosenDef / loadCharacterFromFolderFiles", () => {
       ];
       const result = await loadCharacterFromFolderFiles(folder, testOptions);
 
-      expect(result.status).toBe("reference-not-found");
+      if (result.status !== "success") throw new Error(result.status);
+      expect(result.unreadable).toEqual([
+        {
+          kind: "sff",
+          fileName: "sprite",
+          detail: "the .def has no sprite line",
+          missing: true,
+        },
+      ]);
     });
 
     it("loads a character without a model key with no model and no issue", async () => {
@@ -497,7 +513,7 @@ describe("loadCharacterFromChosenDef / loadCharacterFromFolderFiles", () => {
     expect(result).toEqual({ status: "no-candidate" });
   });
 
-  it("reports reference-not-found, naming the exact missing filename, when a required reference can't be located anywhere", async () => {
+  it("opens a character whose .sff is missing from the folder, with a sheet that holds no sprite, and says the file is missing", async () => {
     const files = [
       gathered("ryu/ryu.def", defText()),
       gathered("ryu/ryu.air", fixtureBytes("sample.air")),
@@ -507,11 +523,16 @@ describe("loadCharacterFromChosenDef / loadCharacterFromFolderFiles", () => {
 
     const result = await loadCharacterFromFolderFiles(files, testOptions);
 
-    expect(result).toEqual({
-      status: "reference-not-found",
-      kind: "sff",
-      referencedName: "ryu.sff",
-    });
+    expect(result.status).toBe("success");
+    if (result.status !== "success") throw new Error("expected success");
+    expect(result.unreadable).toEqual([
+      {
+        kind: "sff",
+        fileName: "ryu.sff",
+        detail: "ryu.sff: file not found in the folder",
+        missing: true,
+      },
+    ]);
   });
 
   it("opens a character whose .air is missing from the folder, with no animation, and says the file is missing", async () => {

@@ -2,7 +2,7 @@
   "app": {
     "languageLabel": "Langue",
     "title": "{{title}} — v{{version}}",
-    "unsavedChanges": "Modifications non enregistrées",
+    "unsavedChanges": "Non enregistré",
     "noUnsavedChanges": "Tout est enregistré",
     "undo": "Annuler",
     "undoAriaLabel": "Annuler la dernière modification",
@@ -121,9 +121,15 @@
     },
     "labelSeparator": " : ",
     "export": {
+      "sheetWriting": "Écriture de la planche de sprites ({{size}} Mo) : cela prend quelques secondes, vous pouvez continuer à travailler.",
       "failed": {
         "title": "L'enregistrement ne s'est pas terminé",
         "action": "Réessayez, et vérifiez les problèmes listés dans la section Enregistrer."
+      },
+      "spriteSheet": {
+        "title": "La planche de sprites ne peut pas être enregistrée",
+        "cause": "{{reason}}",
+        "action": "Changez ce sprite ou annulez le changement, puis enregistrez de nouveau."
       },
       "fileFailed": {
         "title": "L'enregistrement est bloqué",
@@ -231,7 +237,10 @@
   },
   "sprites": {
     "noFileChosen": "Choisissez d'abord une image à importer.",
-    "cannotSave": "Le fichier de sprites (.sff) ne peut pas encore être écrit. Vous pouvez importer, remplacer ou supprimer des sprites ici et voir le résultat, mais l'enregistrement est refusé tant qu'une telle modification reste : annulez-la pour enregistrer vos autres modifications.",
+    "saveNote": "Les sprites importés, remplacés, déplacés et supprimés sont écrits dans le fichier de sprites (.sff) à l'enregistrement ; le fichier ouvert n'est pas modifié avant. Une image que la planche ne peut pas contenir est refusée à l'enregistrement, avec ce qu'il faut changer.",
+    "axisX": "Axe X",
+    "axisY": "Axe Y",
+    "editKindMove": "axe",
     "deletedHeading": "Sprites supprimés",
     "deletedUnreferenced": "{{group}}, {{image}} — non référencé par une image d'animation",
     "browserHeading": "Sprites ({{count}})",
@@ -390,6 +399,9 @@
     "leadRemove": "Supprimer la ligne {{n}}",
     "leadsTitle": "Mène à",
     "leadsNote": "Le jeu vérifie ces lignes depuis la première, dans l'état -1, et va au premier état dont les conditions sont remplies : montez une ligne pour la vérifier plus tôt.",
+    "addLeadLabel": "État où mener",
+    "addLead": "Ajouter un état",
+    "leadsNone": "Aucun état pour l'instant : cette commande ne fait rien tant qu'une ligne ne la mène pas quelque part.",
     "noKeys": "Aucune touche",
     "noCommandsYet": "Aucune commande pour l'instant.",
     "loadingCommands": "Chargement des commandes…",
@@ -413,6 +425,7 @@
     "bufferTimeHelp": "Nombre de ticks pendant lesquels une commande reste active une fois saisie, pour qu'une pression un peu trop tôt compte quand même. 1 tick = 1/60 s."
   },
   "save": {
+    "scriptBlockProblem": "{{block}}, {{problem}}",
     "scriptProblemAtLine": "ligne {{line}} : {{message}}",
     "scriptLeftOut": "{{file}} n'est pas enregistré, son texte ne se lit pas ({{message}}). Les autres fichiers le sont.",
     "heading": "Exportation",
@@ -684,11 +697,6 @@
     "cancel": "Revenir",
     "confirm": "Enregistrer quand même"
   },
-  "codeEditor": {
-    "readOnly": "Lecture seule.",
-    "tabHint": "Tab écrit une tabulation. Appuyez sur Échap, puis Tab, pour quitter le champ.",
-    "problemAtLine": "Ligne {{line}} : {{message}}"
-  },
   "scripts": {
     "functionTitle": "Fonction {{name}}({{params}}){{ret}}",
     "statedefTitle": "État {{number}} (type : {{type}}, physique : {{physics}})",
@@ -705,6 +713,15 @@
     "consequence": "Les autres fichiers sont enregistrés ; ceux-ci restent tels qu'ils sont dans le dossier.",
     "cancel": "Revenir",
     "confirm": "Enregistrer les autres"
+  },
+  "sffRefusal": {
+    "characterPalette": "Le sprite {{group}}, {{image}} est dessiné avec la palette du personnage (ses fichiers de palette le recolorent), et la nouvelle image a des couleurs que cette palette n'a pas. Redessinez-le avec les couleurs de la palette (un PNG indexé fait avec elle), ou importez-le sous un autre numéro de sprite.",
+    "chosenPalette": "Le sprite {{group}}, {{image}} est dessiné avec une palette que le joueur peut choisir : son image ne peut utiliser que les couleurs de cette palette. Redessinez-le avec elles.",
+    "tooManyColours": "Sprite {{group}}, {{image}} : l'image a {{count}} couleurs et cette planche de sprites en accepte 255 et une transparente. Réduisez ses couleurs (un PNG indexé d'au plus 255 couleurs), puis importez-la de nouveau.",
+    "trueColour": "Sprite {{group}}, {{image}} : l'image demande la couleur vraie (pixels semi-transparents, ou plus de 255 couleurs) et cette planche de sprites n'en a pas. Rendez chaque pixel opaque ou totalement transparent et gardez au plus 255 couleurs, puis importez-la de nouveau.",
+    "full": "Sprite {{group}}, {{image}} : cette planche de sprites est pleine (au plus {{count}} sprites). Supprimez d'abord un sprite.",
+    "sharedPalette": "Le sprite {{group}}, {{image}} partage sa palette avec le sprite que vous avez changé, et ne peut pas garder son image après ce changement. Importez le sprite changé avec des couleurs que la planche utilise déjà, ou laissez-le comme il était.",
+    "other": "Sprite {{group}}, {{image}} : {{reason}}."
   },
   "filePicker": {
     "none": "Aucun fichier choisi"

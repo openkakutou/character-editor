@@ -22,6 +22,16 @@ export interface AddOrReplaceSpriteEdit extends SpriteRef {
   pixels: Uint8Array;
   width: number;
   height: number;
+  /** Where the sprite's axis is; absent, a replaced sprite keeps its own and an added one has (0, 0). */
+  axisX?: number;
+  axisY?: number;
+}
+
+/** Moves the axis of a sprite, its picture left as it is. */
+export interface MoveSpriteEdit extends SpriteRef {
+  kind: "move";
+  axisX: number;
+  axisY: number;
 }
 
 /** Removes a sprite from the browsable list. Frames referencing it are left untouched. */
@@ -29,7 +39,10 @@ export interface DeleteSpriteEdit extends SpriteRef {
   kind: "delete";
 }
 
-export type SpriteEdit = AddOrReplaceSpriteEdit | DeleteSpriteEdit;
+export type SpriteEdit =
+  | AddOrReplaceSpriteEdit
+  | DeleteSpriteEdit
+  | MoveSpriteEdit;
 
 function spriteKey(ref: SpriteRef): string {
   return `${ref.group},${ref.image}`;
@@ -47,7 +60,25 @@ export function applySpriteEdit(
   edit: SpriteEdit,
 ): SpriteEdit[] {
   const key = spriteKey(edit);
-  return [...edits.filter((e) => spriteKey(e) !== key), edit];
+  const earlier = edits.find((e) => spriteKey(e) === key);
+  const others = edits.filter((e) => spriteKey(e) !== key);
+  if (edit.kind === "move") {
+    // A move belongs to the picture edit that is pending, or is an edit of its own.
+    if (earlier?.kind === "delete") return [...edits];
+    if (earlier !== undefined && earlier.kind !== "move") {
+      return [...others, { ...earlier, axisX: edit.axisX, axisY: edit.axisY }];
+    }
+    return [...others, edit];
+  }
+  // A picture keeps the axis a move gave the sprite before.
+  if (
+    edit.kind !== "delete" &&
+    earlier?.kind === "move" &&
+    edit.axisX === undefined
+  ) {
+    return [...others, { ...edit, axisX: earlier.axisX, axisY: earlier.axisY }];
+  }
+  return [...others, edit];
 }
 
 /**
@@ -79,13 +110,19 @@ export function mergeSpriteGroups(
       continue;
     }
     const existing = byKey.get(key);
+    if (edit.kind === "move") {
+      if (existing !== undefined) {
+        byKey.set(key, { ...existing, axisX: edit.axisX, axisY: edit.axisY });
+      }
+      continue;
+    }
     byKey.set(key, {
       group: edit.group,
       image: edit.image,
       width: edit.width,
       height: edit.height,
-      axisX: existing?.axisX ?? 0,
-      axisY: existing?.axisY ?? 0,
+      axisX: edit.axisX ?? existing?.axisX ?? 0,
+      axisY: edit.axisY ?? existing?.axisY ?? 0,
       palette: existing?.palette ?? 0,
     });
   }
@@ -122,7 +159,7 @@ export function spriteEditFor(
   for (let i = edits.length - 1; i >= 0; i--) {
     const edit = edits[i];
     if (spriteKey(edit) !== key) continue;
-    return edit.kind === "delete" ? undefined : edit;
+    return edit.kind === "add" || edit.kind === "replace" ? edit : undefined;
   }
   return undefined;
 }

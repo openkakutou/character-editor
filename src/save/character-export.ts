@@ -16,18 +16,29 @@
 // read; the other files are still written (item 022). See .vibe/decisions/009-export-scope-input-files-only-block-on-unwritable-sprite-edits.md.
 import { fillEmptyAnimations } from "../animations/animation-logic.ts";
 import type { CharacterDocument } from "../document/character-document.ts";
+import { blockTitle } from "../editors/script-blocks.ts";
 import { t } from "../i18n/i18n.ts";
 import {
   type ScriptCheckOptions,
   type ScriptProblem,
+  checkBlockBody,
   checkScriptText,
+  readScriptError,
 } from "../scripts/script-check.ts";
 import { buildEditedSnd as defaultBuildEditedSnd } from "../sounds/sound-editing.ts";
 import type { SoundEdit } from "../sounds/sound-edits.ts";
-import type { SpriteEdit } from "../sprites/sprite-edits.ts";
+import {
+  type SffSaver,
+  saveSheet as defaultSaveSheet,
+} from "../wasm/sff-save.ts";
+import { movedSprites, toSffEdits } from "./sff-edits.ts";
+import type { SpritePicture } from "./sff-edits.ts";
+import { explainSffRefusal } from "./sff-errors.ts";
+
 import {
   type SaveResult,
   type WasmBridgeOptions,
+  resolveSpritePixels as defaultResolveSpritePixels,
   saveAir as defaultSaveAir,
   saveCmd as defaultSaveCmd,
   saveCns as defaultSaveCns,
@@ -44,8 +55,15 @@ import type {
   StateDef,
 } from "../wasm/types.ts";
 
-/** The file kinds Export can ever produce -- a subset of `FileKind` (no `sff`, since it's never reserialized). */
-export type ExportFileKind = "def" | "air" | "cns" | "cmd" | "zss" | "snd";
+/** The file kinds Export can ever produce -- a subset of `FileKind`. The `.sff` only when a sprite was edited: an untouched sheet is the user's own file and is not offered again. */
+export type ExportFileKind =
+  | "def"
+  | "air"
+  | "cns"
+  | "cmd"
+  | "zss"
+  | "snd"
+  | "sff";
 
 /** One file ready to be offered as a download. */
 export interface ExportedFile {
@@ -56,12 +74,6 @@ export interface ExportedFile {
   unchanged: boolean;
 }
 
-/** One or more pending sprite edits can't yet be written back to a `.sff` file -- see this module's own doc comment. */
-export interface PendingSpriteEditsBlockedReason {
-  kind: "pending-sprite-edits";
-  edits: readonly SpriteEdit[];
-}
-
 /** A `saveX` WASM call itself rejected the edited data (e.g. a value out of the format's valid range). */
 export interface SerializeErrorBlockedReason {
   kind: "serialize-error";
@@ -70,9 +82,7 @@ export interface SerializeErrorBlockedReason {
   message: string;
 }
 
-export type ExportBlockedReason =
-  | PendingSpriteEditsBlockedReason
-  | SerializeErrorBlockedReason;
+export type ExportBlockedReason = SerializeErrorBlockedReason;
 
 /** A `.zss` file Export did not write because its text does not read: the others are written. */
 export interface LeftOutFile {
@@ -92,6 +102,8 @@ export interface ExportOptions {
     script: Script,
     options?: WasmBridgeOptions,
   ) => Promise<SaveResult>;
+  /** Reads the text of one block as the library does; defaults to the real module. */
+  checkScriptBlock?: (body: string) => Promise<ScriptProblem | null>;
   /** Reads `.zss` bytes as the library does: what it says, or null when they read. Defaults to the real module. */
   checkScript?: (bytes: Uint8Array) => Promise<ScriptProblem | null>;
   /** Serializes `.def` bytes. Defaults to the real WASM bridge; injectable for testing. */
@@ -126,6 +138,12 @@ export interface ExportOptions {
   ) => Promise<SaveResult>;
   /** Forwarded to the default `buildSnd` when it isn't overridden. */
   sndBridgeOptions?: SndBridgeOptions;
+  /** Writes the sprite sheet with the session's sprite edits. Defaults to a worker for a big sheet, the page for a small one; injectable for testing. */
+  saveSheet?: SffSaver;
+  /** Decodes sprites of the original sheet (to write them again under a new axis). Defaults to the real WASM bridge; injectable for testing. */
+  resolveSpritePixels?: typeof defaultResolveSpritePixels;
+  /** Told when the sheet starts to be written (with its size) and when it is done (`null`): the progress of a big one. */
+  onSheet?: (sheetBytes: number | null) => void;
   /** Forwarded to whichever default `saveX` wrappers aren't overridden; ignored for an overridden one. */
   bridgeOptions?: ScriptCheckOptions;
 }
@@ -137,6 +155,7 @@ const DEFAULT_FILE_NAMES: Readonly<Record<ExportFileKind, string>> = {
   cmd: "character.cmd",
   zss: "character.zss",
   snd: "character.snd",
+  sff: "character.sff",
 };
 
 /** The last path segment of `path` (splitting on `/` or `\`), so a referenced field like `"anim/kfm.air"` yields a plain, download-safe file name. */
@@ -159,30 +178,6 @@ function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
     if (a[i] !== b[i]) return false;
   }
   return true;
-}
-
-function spriteEditVerb(kind: SpriteEdit["kind"]): string {
-  switch (kind) {
-    case "add":
-      return t("save.spriteEditAdded", "added");
-    case "replace":
-      return t("save.spriteEditReplaced", "replaced");
-    case "delete":
-      return t("save.spriteEditDeleted", "deleted");
-  }
-}
-
-/** A short, human-readable description of one pending sprite edit, for the blocked-export message. */
-export function describeSpriteEdit(edit: SpriteEdit): string {
-  return t(
-    "save.spriteEditDescription",
-    "sprite (group {{group}}, image {{image}}) {{verb}}",
-    {
-      group: String(edit.group),
-      image: String(edit.image),
-      verb: spriteEditVerb(edit.kind),
-    },
-  );
 }
 
 function toCharacterInfoFields(character: CharacterData): CharacterInfoFields {
@@ -224,6 +219,54 @@ function blockedBySerializeError(
   };
 }
 
+/** The sheet with the session's sprite edits, or the library's refusal worded for a creator. */
+async function writeSheet(
+  doc: CharacterDocument,
+  options: ExportOptions,
+): Promise<SaveResult> {
+  const resolve = options.resolveSpritePixels ?? defaultResolveSpritePixels;
+  const save = options.saveSheet ?? defaultSaveSheet;
+  options.onSheet?.(doc.files.sff.length);
+  try {
+    // A moved axis is written as the picture the sprite has now, with the new axis.
+    const wanted = movedSprites(doc.character.sprites, doc.spriteEdits);
+    const pictures = new Map<string, SpritePicture>();
+    if (wanted.length > 0) {
+      const read = await resolve(
+        doc.files.sff,
+        wanted,
+        null,
+        options.bridgeOptions,
+      );
+      for (const [index, result] of read.entries()) {
+        const [group, image] = wanted[index];
+        if (!result.ok) {
+          return {
+            ok: false,
+            error: explainSffRefusal(
+              `sprite (group ${group}, image ${image}): ${result.error}`,
+            ),
+          };
+        }
+        pictures.set(`${group},${image}`, result);
+      }
+    }
+    const { json, buffers } = toSffEdits(
+      doc.character.sprites,
+      doc.spriteEdits,
+      pictures,
+    );
+    const saved = await save(
+      { original: doc.files.sff, editsJSON: json, buffers },
+      options.bridgeOptions,
+    );
+    if (saved.ok) return saved;
+    return { ok: false, error: explainSffRefusal(saved.error) };
+  } finally {
+    options.onSheet?.(null);
+  }
+}
+
 /** "line 12: unterminated block header", or the message alone when the library names no line. */
 export function describeScriptProblem(problem: ScriptProblem): string {
   if (problem.line === null) return problem.message;
@@ -231,6 +274,33 @@ export function describeScriptProblem(problem: ScriptProblem): string {
     line: String(problem.line),
     message: problem.message,
   });
+}
+
+/**
+ * Says where the library found the fault, as the code field counts it: the
+ * block and the line in that block, not the line of the file. A body can only
+ * fail on a line that starts with `[`, so only the blocks that have one are
+ * asked; a fault not found in a block is said by the file's own line.
+ */
+async function locateScriptProblem(
+  script: Script,
+  problem: ScriptProblem,
+  options: ExportOptions,
+): Promise<string> {
+  const checkBlock =
+    options.checkScriptBlock ??
+    ((body: string) => checkBlockBody(body, options.bridgeOptions));
+  for (const block of script.blocks) {
+    if (!/^\[/m.test(block.body)) continue;
+    const found = await checkBlock(block.body);
+    if (found !== null) {
+      return t("save.scriptBlockProblem", "{{block}}, {{problem}}", {
+        block: blockTitle(block),
+        problem: describeScriptProblem(found),
+      });
+    }
+  }
+  return describeScriptProblem(problem);
 }
 
 /** Whether the folder had no file of this kind, so the loaded bytes are an empty stand-in. */
@@ -252,13 +322,6 @@ export async function exportCharacterFiles(
   doc: CharacterDocument,
   options: ExportOptions = {},
 ): Promise<ExportResult> {
-  if (doc.spriteEdits.length > 0) {
-    return {
-      ok: false,
-      reason: { kind: "pending-sprite-edits", edits: doc.spriteEdits },
-    };
-  }
-
   const saveDefFn = options.saveDef ?? defaultSaveDef;
   const saveAirFn = options.saveAir ?? defaultSaveAir;
   const saveCnsFn = options.saveCns ?? defaultSaveCns;
@@ -323,6 +386,28 @@ export async function exportCharacterFiles(
       fileName: cnsFileName,
       bytes: cnsResult.bytes,
       unchanged: bytesEqual(cnsResult.bytes, doc.files.cns),
+    });
+  }
+
+  // The sprite sheet, when a sprite was edited and the sheet is the user's own
+  // (a stand-in for a damaged one is never written: the export dialog named it).
+  // A sheet the folder lacked is written when the `.def` names it, from the sheet that stood in for it.
+  const sheetUnreadable = doc.unreadable.some(
+    (file) =>
+      file.kind === "sff" &&
+      (!file.missing || doc.character.spriteFile.trim() === ""),
+  );
+  if (doc.spriteEdits.length > 0 && !sheetUnreadable) {
+    const sffFileName = fileNameFor("sff", doc.character.spriteFile);
+    const sheet = await writeSheet(doc, options);
+    if (!sheet.ok) {
+      return blockedBySerializeError("sff", sffFileName, sheet.error);
+    }
+    files.push({
+      kind: "sff",
+      fileName: sffFileName,
+      bytes: sheet.bytes,
+      unchanged: bytesEqual(sheet.bytes, doc.files.sff),
     });
   }
 
@@ -403,7 +488,15 @@ export async function exportCharacterFiles(
       options.bridgeOptions,
     );
     if (!saved.ok) {
-      leftOut.push({ fileName: script.fileName, message: saved.error });
+      // The library reads what it wrote and refuses it: said where the text is, as the field counts.
+      leftOut.push({
+        fileName: script.fileName,
+        message: await locateScriptProblem(
+          model.script,
+          readScriptError(saved.error),
+          options,
+        ),
+      });
       continue;
     }
     const unchanged = bytesEqual(saved.bytes, script.bytes);
@@ -412,7 +505,7 @@ export async function exportCharacterFiles(
     if (problem !== null) {
       leftOut.push({
         fileName: script.fileName,
-        message: describeScriptProblem(problem),
+        message: await locateScriptProblem(model.script, problem, options),
       });
       continue;
     }

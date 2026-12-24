@@ -764,25 +764,21 @@ describe("renderSpriteBrowser list keyboard (item 031)", () => {
   });
 });
 
-describe("renderSpriteBrowser says before the work that sprite changes cannot be saved (item 032)", () => {
+describe("renderSpriteBrowser says before the work what saving does with sprite changes (item 032)", () => {
   afterEach(async () => {
     await getI18n()?.changeLanguage("en");
     window.localStorage.clear();
   });
 
-  it("shows, before any edit, that an imported, replaced or deleted sprite blocks Save", () => {
+  it("says, before any edit and before the controls, that the changes are written to the .sff when saving", () => {
     const root = document.createElement("div");
     renderSpriteBrowser(root, characterWithSprites(), sffBytes, []);
     const notice = root.querySelector<HTMLElement>(
       ".sprite-browser__cannot-save",
     );
-    expect(notice).not.toBeNull();
-    expect(notice?.textContent).toContain(".sff");
-    expect(notice?.textContent).toContain("import");
-    expect(notice?.textContent).toContain("replace");
-    expect(notice?.textContent).toContain("delete");
-    expect(notice?.textContent).toContain("Save is refused");
-    // Before the controls it warns about, so it is read before the work.
+    expect(notice?.textContent).toBe(
+      "Imported, replaced, moved and deleted sprites are written to the sprite file (.sff) when you save; the file you opened is not changed until then. A picture the sheet cannot hold is refused when you save, saying what to change.",
+    );
     const importForm = root.querySelector(".sprite-browser__import");
     const position = (notice as Node).compareDocumentPosition(
       importForm as Node,
@@ -795,10 +791,63 @@ describe("renderSpriteBrowser says before the work that sprite changes cannot be
     await getI18n()?.changeLanguage("fr");
     const root = document.createElement("div");
     renderSpriteBrowser(root, characterWithSprites(), sffBytes, []);
-    const text = root.querySelector(
-      ".sprite-browser__cannot-save",
-    )?.textContent;
-    expect(text).toContain(".sff");
-    expect(text).toContain("refusé");
+    expect(
+      root.querySelector(".sprite-browser__cannot-save")?.textContent,
+    ).toContain(
+      "sont écrits dans le fichier de sprites (.sff) à l'enregistrement",
+    );
+  });
+});
+
+describe("renderSpriteBrowser moves the axis of a sprite", () => {
+  it("offers the two numbers of the selected sprite's axis and reports a move, the picture left as it is", async () => {
+    const resolveSpritePixels = vi
+      .fn()
+      .mockResolvedValue([okPixelResult(10, 20)]);
+    const onSpriteEdit = vi.fn();
+    const root = document.createElement("div");
+    renderSpriteBrowser(root, characterWithSprites(), sffBytes, [], {
+      resolveSpritePixels,
+      drawPixels: vi.fn(),
+      onSpriteEdit,
+    });
+    expandFirstGroup(root);
+    selectSprite(root, 0);
+    const x = root.querySelector<HTMLElement>('[data-field="axisX"]');
+    const y = root.querySelector<HTMLElement>('[data-field="axisY"]');
+    expect([x?.getAttribute("value"), y?.getAttribute("value")]).toEqual([
+      "5",
+      "19",
+    ]);
+
+    x?.dispatchEvent(
+      new CustomEvent("wuik-change", { detail: { value: "12" } }),
+    );
+
+    expect(onSpriteEdit).toHaveBeenCalledWith({
+      kind: "move",
+      group: 0,
+      image: 0,
+      axisX: 12,
+      axisY: 19,
+    });
+  });
+
+  it("reports nothing for a value that is not a whole number or did not change", () => {
+    const onSpriteEdit = vi.fn();
+    const root = document.createElement("div");
+    renderSpriteBrowser(root, characterWithSprites(), sffBytes, [], {
+      resolveSpritePixels: vi.fn().mockResolvedValue([okPixelResult(1, 1)]),
+      drawPixels: vi.fn(),
+      onSpriteEdit,
+    });
+    expandFirstGroup(root);
+    selectSprite(root, 0);
+    const x = root.querySelector<HTMLElement>('[data-field="axisX"]');
+    x?.dispatchEvent(new CustomEvent("wuik-change", { detail: { value: "" } }));
+    x?.dispatchEvent(
+      new CustomEvent("wuik-change", { detail: { value: "5" } }),
+    );
+    expect(onSpriteEdit).not.toHaveBeenCalled();
   });
 });

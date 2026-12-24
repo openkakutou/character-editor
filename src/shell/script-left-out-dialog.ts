@@ -39,10 +39,10 @@ export function createScriptLeftOutDialog(): ScriptLeftOutDialog {
   const consequence = document.createElement("p");
   const actions = document.createElement("div");
   actions.className = "leave-dialog__actions";
-  const cancel = actionButton("script-left-out-cancel", "secondary");
-  // The default is to go back to the text.
+  // Going back to the text is the advised choice: it is the highlighted one, and the one that has the focus.
+  const cancel = actionButton("script-left-out-cancel", "primary");
   cancel.setAttribute("autofocus", "");
-  const proceed = actionButton("script-left-out-proceed", "primary");
+  const proceed = actionButton("script-left-out-proceed", "secondary");
   actions.append(cancel, proceed);
   heading.id = "script-left-out-title";
   explanation.id = "script-left-out-body";

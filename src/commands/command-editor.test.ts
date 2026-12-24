@@ -78,7 +78,7 @@ function rows(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>(".command-editor__row"));
 }
 
-/** Time, Buffer time and Target state are the kit's text input in number mode. */
+/** Time and Buffer time are the kit's text input in number mode. */
 function numberField(row: HTMLElement, name: string): HTMLElement {
   const el = row.querySelector<HTMLElement>(
     `wuik-text-input[type="number"][data-field="${name}"]`,
@@ -114,6 +114,14 @@ function typeText(el: HTMLElement, value: string): void {
 /** `focusout` (composed + bubbling), not `blur` -- the one event that still crosses the component's shadow boundary. See .vibe/decisions/019. */
 function leaveText(el: HTMLElement): void {
   el.dispatchEvent(new Event("focusout", { bubbles: true, composed: true }));
+}
+
+/** The lines of a command's "Leads to" list: place, state, conditions. */
+function leadLines(row: HTMLElement): string[] {
+  return [...row.querySelectorAll(".command-editor__lead")].map(
+    (li) =>
+      `${li.querySelector(".command-editor__lead-place")?.textContent} | ${li.querySelector("wuik-text-input")?.getAttribute("value")} | ${li.querySelector(".command-editor__lead-when")?.textContent}`,
+  );
 }
 
 function addButton(root: HTMLElement): HTMLElement {
@@ -180,7 +188,7 @@ describe("renderCommandEditor", () => {
     const row = rows(root)[0];
     expect(textField(row, "name").getAttribute("value")).toBe("QCF_a");
     expect(textField(row, "input").getAttribute("value")).toBe("~D, DF, F, a");
-    expect(numberField(row, "targetState").getAttribute("value")).toBe("1000");
+    expect(leadLines(row)).toEqual(["Checked 1 of 1 | 1000 | always"]);
     expect(onChange).toHaveBeenCalledWith(loadedCommandFile(), true);
   });
 
@@ -228,12 +236,12 @@ describe("renderCommandEditor", () => {
 
     expect(row.localName).toBe("wuik-panel");
     expect(row.querySelector('input[type="number"]')).toBeNull();
-    for (const field of ["time", "bufferTime", "targetState"]) {
+    for (const field of ["time", "bufferTime"]) {
       expect(numberField(row, field).localName).toBe("wuik-text-input");
     }
   });
 
-  it("shows an error for a target state number that doesn't exist, without touching an existing link until fixed", async () => {
+  it("refuses a state the character does not have on a line of the command, keeping the line as it was, until it is fixed", async () => {
     const root = document.createElement("div");
     const onChange = vi.fn();
     renderCommandEditor(root, fixtureCharacter(), new Uint8Array([1]), {
@@ -244,20 +252,37 @@ describe("renderCommandEditor", () => {
       expect(rows(root)).toHaveLength(1);
     });
     const row = rows(root)[0];
-
-    commitNumber(numberField(row, "targetState"), "42");
-
-    expect(numberField(row, "targetState").getAttribute("error")).toBe(
-      "No state 42 exists.",
+    const field = row.querySelector<HTMLElement>(
+      ".command-editor__lead wuik-text-input",
     );
-    const last = onChange.mock.calls.at(-1)?.[0] as CommandFile;
-    expect(last.commands).toEqual([]);
-    expect(last.states[0]?.controllers).toHaveLength(1);
+    if (!field) throw new Error("no line");
 
-    commitNumber(numberField(row, "targetState"), "1000");
-    expect(numberField(row, "targetState").hasAttribute("error")).toBe(false);
+    onChange.mockClear();
+    commitNumber(field, "42");
+    expect(field.getAttribute("error")).toBe("No state 42 exists.");
+    expect(onChange).not.toHaveBeenCalled();
+
+    commitNumber(field, "0");
+    expect(field.hasAttribute("error")).toBe(false);
     const fixed = onChange.mock.calls.at(-1)?.[0] as CommandFile;
-    expect(fixed.commands).toHaveLength(1);
+    expect(fixed.states[0].controllers[0].parameters.value).toBe("0");
+  });
+
+  it("keeps a line whose state is an expression as it is written", async () => {
+    const root = document.createElement("div");
+    const onChange = vi.fn();
+    renderCommandEditor(root, fixtureCharacter(), new Uint8Array([1]), {
+      onChange,
+      loadCmd: stubLoadCmd({ ok: true, commandFile: loadedCommandFile() }),
+    });
+    await vi.waitFor(() => expect(rows(root)).toHaveLength(1));
+    const field = rows(root)[0].querySelector<HTMLElement>(
+      ".command-editor__lead wuik-text-input",
+    );
+    if (!field) throw new Error("no line");
+    commitNumber(field, "200 + var(5)");
+    const last = onChange.mock.calls.at(-1)?.[0] as CommandFile;
+    expect(last.states[0].controllers[0].parameters.value).toBe("200 + var(5)");
   });
 
   it("moves focus to the first invalid field when Enter is pressed in an invalid row", async () => {
@@ -272,19 +297,15 @@ describe("renderCommandEditor", () => {
     });
     const row = rows(root)[0];
     const time = numberField(row, "time");
-    typeNumber(numberField(row, "targetState"), "42");
+    typeText(textField(row, "input"), "   ");
 
     time.dispatchEvent(
       new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
     );
 
-    const inner = numberField(row, "targetState").shadowRoot?.querySelector(
-      "input",
-    );
+    const inner = textField(row, "input").shadowRoot?.querySelector("input");
     expect(inner).toBeTruthy();
-    expect(numberField(row, "targetState").shadowRoot?.activeElement).toBe(
-      inner,
-    );
+    expect(textField(row, "input").shadowRoot?.activeElement).toBe(inner);
     root.remove();
   });
 
@@ -299,7 +320,7 @@ describe("renderCommandEditor", () => {
       expect(rows(root)).toHaveLength(1);
     });
     const row = rows(root)[0];
-    typeNumber(numberField(row, "targetState"), "42");
+    typeText(textField(row, "input"), "   ");
     const event = new KeyboardEvent("keydown", {
       key: "Enter",
       bubbles: true,
@@ -307,9 +328,7 @@ describe("renderCommandEditor", () => {
     });
     removeButton(row).dispatchEvent(event);
     expect(event.defaultPrevented).toBe(false);
-    expect(
-      numberField(row, "targetState").shadowRoot?.activeElement,
-    ).toBeNull();
+    expect(textField(row, "input").shadowRoot?.activeElement).toBeNull();
     root.remove();
   });
 
@@ -452,7 +471,11 @@ describe("renderCommandEditor", () => {
       expect(rows(root)).toHaveLength(2);
     });
     const [ff, other] = rows(root);
-    expect(numberField(ff, "targetState").hasAttribute("error")).toBe(false);
+    expect(
+      ff
+        .querySelector(".command-editor__lead wuik-text-input")
+        ?.hasAttribute("error"),
+    ).toBe(false);
 
     commitNumber(numberField(other, "time"), "9");
 
@@ -698,9 +721,9 @@ describe("renderCommandEditor", () => {
       expect(textField(rows(root)[0], "name").getAttribute("value")).toBe(
         "QCF_a",
       );
-      expect(
-        numberField(rows(root)[0], "targetState").getAttribute("value"),
-      ).toBe("1000");
+      expect(leadLines(rows(root)[0])).toEqual([
+        "Checked 1 of 1 | 1000 | always",
+      ]);
     });
 
     it("builds its next edit on the given commands, not on the ones it had before", async () => {
@@ -932,14 +955,14 @@ describe("the states a command leads to, and the order the game checks them", ()
       ".command-editor__lead wuik-text-input",
     )[1];
     field.dispatchEvent(
-      new CustomEvent("wuik-change", { detail: { value: "410" } }),
+      new CustomEvent("wuik-change", { detail: { value: "0" } }),
     );
     const values = onChange.mock.calls
       .at(-1)?.[0]
       .states[0].controllers.map(
         (c: { parameters: { value: string } }) => c.parameters.value,
       );
-    expect(values).toEqual(["200", "1000", "410"]);
+    expect(values).toEqual(["200", "1000", "0"]);
     root.remove();
   });
 
@@ -957,14 +980,102 @@ describe("the states a command leads to, and the order the game checks them", ()
     root.remove();
   });
 
-  it("leaves the single target field alone for a command with one state, and disables it for one with several", async () => {
+  it("is the one place the states of a command are said: there is no second field for the first of them", async () => {
     const { root } = await mount();
     expect(
-      numberField(rows(root)[0], "targetState").hasAttribute("disabled"),
-    ).toBe(true);
+      rows(root)[0].querySelector('[data-field="targetState"]'),
+    ).toBeNull();
+    expect(rows(root)[0].textContent).not.toContain("Target state");
+    root.remove();
+  });
+});
+
+describe("adding a state to a command that leads nowhere", () => {
+  async function mountOne(commandFile: CommandFile) {
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    const onChange = vi.fn();
+    renderCommandEditor(root, fixtureCharacter(), new Uint8Array([1]), {
+      onChange,
+      loadCmd: stubLoadCmd({ ok: true, commandFile }),
+    });
+    await vi.waitFor(() =>
+      expect(rows(root)).toHaveLength(commandFile.commands.length),
+    );
+    return { root, onChange };
+  }
+
+  const nowhere = (): CommandFile =>
+    loadedCommandFile({
+      commands: [{ name: "Jab", input: "x", time: 0, bufferTime: 0 }],
+      states: [],
+    });
+
+  function addState(row: HTMLElement, value: string): void {
+    const field = row.querySelector<HTMLElement>('[data-field="addState"]');
+    field?.dispatchEvent(new CustomEvent("wuik-input", { detail: { value } }));
+    row.querySelector<HTMLElement>('[data-action="add-lead"]')?.click();
+  }
+
+  it("says that it leads nowhere yet, and offers to add a state", async () => {
+    const { root } = await mountOne(nowhere());
+    const row = rows(root)[0];
+    expect(leadLines(row)).toEqual([]);
+    expect(row.querySelector(".command-editor__leads-note")?.textContent).toBe(
+      "No state yet: this command does nothing until a line leads it somewhere.",
+    );
+    root.remove();
+  });
+
+  it("adds a ChangeState to a state of the character, in state -1, and lists it", async () => {
+    const { root, onChange } = await mountOne(nowhere());
+    const row = rows(root)[0];
+    addState(row, "1000");
+    const last = onChange.mock.calls.at(-1)?.[0] as CommandFile;
+    expect(last.states).toHaveLength(1);
+    expect(last.states[0].number).toBe(-1);
+    expect(last.states[0].controllers).toEqual([
+      {
+        type: "ChangeState",
+        triggers: ['command = "Jab"'],
+        parameters: { value: "1000" },
+      },
+    ]);
+    expect(leadLines(rows(root)[0])).toEqual([
+      "Checked 1 of 1 | 1000 | always",
+    ]);
     expect(
-      numberField(rows(root)[1], "targetState").hasAttribute("disabled"),
-    ).toBe(false);
+      rows(root)[0].querySelector(
+        ".command-editor__toggle, [data-command-toggle]",
+      ),
+    ).toBeNull();
+    root.remove();
+  });
+
+  it("adds another line after the lines a command already has", async () => {
+    const { root, onChange } = await mountOne(loadedCommandFile());
+    addState(rows(root)[0], "0");
+    const last = onChange.mock.calls.at(-1)?.[0] as CommandFile;
+    expect(last.states[0].controllers.map((c) => c.parameters.value)).toEqual([
+      "1000",
+      "0",
+    ]);
+    expect(leadLines(rows(root)[0])).toHaveLength(2);
+    root.remove();
+  });
+
+  it("refuses what is not a state number, and a state the character does not have, saying why", async () => {
+    const { root, onChange } = await mountOne(nowhere());
+    const row = rows(root)[0];
+    const field = row.querySelector<HTMLElement>('[data-field="addState"]');
+    onChange.mockClear();
+    addState(row, "");
+    expect(field?.getAttribute("error")).toBe(
+      "Target state must be a whole number.",
+    );
+    addState(row, "42");
+    expect(field?.getAttribute("error")).toBe("No state 42 exists.");
+    expect(onChange).not.toHaveBeenCalled();
     root.remove();
   });
 });

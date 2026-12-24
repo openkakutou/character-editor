@@ -22,6 +22,9 @@ import {
   renderScriptBlockRow,
 } from "./script-blocks.ts";
 
+/** The pause after an edit before the text of the open state is read again. */
+export const STATE_TEXT_REFRESH_MS = 250;
+
 export interface StateEditorOptions {
   /** Called with a patch to merge into the loaded character on every committed edit. */
   onChange: (patch: Partial<CharacterData>) => void;
@@ -30,6 +33,8 @@ export interface StateEditorOptions {
   /** Ctrl+Z and Ctrl+Y typed in a script field act on the app's history. */
   onUndo?: () => void;
   onRedo?: () => void;
+  /** The text of a `.cns` state as its file will have it (item 034); without it the state shows no text. */
+  stateText?: (index: number) => Promise<string | null>;
 }
 
 /** A Controller plus editor-only bookkeeping: a stable row id (list
@@ -123,13 +128,23 @@ export function renderStateEditor(
   }
   const expanded = expandedState;
 
+  /** Redraws the text of the states opened, from the states as they now are: one at a time is open, and a run of edits is one redraw. */
+  const textRefreshers = new Set<() => void>();
+  let textRefreshTimer: number | undefined;
+
   function commit(): void {
     options.onChange({ stateDefs });
+    window.clearTimeout(textRefreshTimer);
+    textRefreshTimer = window.setTimeout(() => {
+      for (const refresh of textRefreshers) refresh();
+    }, STATE_TEXT_REFRESH_MS);
   }
 
   interface OpenStateDef {
     toggle: HTMLElement;
     body: HTMLElement;
+    /** Called when the state is opened: its controllers are drawn then, not for every state of the list at once. */
+    opened: () => void;
   }
 
   let query = "";
@@ -182,6 +197,8 @@ export function renderStateEditor(
   }
 
   function renderList(): void {
+    // The fields of the list drawn before are gone.
+    textRefreshers.clear();
     const scriptRows = scriptEntries();
     if (stateDefs.length === 0 && scriptRows.length === 0) {
       list.replaceChildren(
@@ -291,8 +308,16 @@ export function renderStateEditor(
     const body = document.createElement("div");
     body.className = "state-editor__statedef-body";
     body.dataset.statedef = String(def.number);
-    renderStateDefBody(body, def);
-    return { toggle, body };
+    let built = false;
+    return {
+      toggle,
+      body,
+      opened: () => {
+        if (built) return;
+        built = true;
+        renderStateDefBody(body, def);
+      },
+    };
   }
 
   function renderStateDefBody(body: HTMLElement, def: StateDef): void {
@@ -405,11 +430,39 @@ export function renderStateEditor(
 
     renderControllers();
     body.replaceChildren(
+      ...stateTextSection(def),
       controllersList,
       addControllerButton,
       removeStateDefButton,
       removeConfirmArea,
     );
+  }
+
+  /** The state as the text of its file, read only, drawn when the state is opened. */
+  function stateTextSection(def: StateDef): HTMLElement[] {
+    const loadText = options.stateText;
+    if (loadText === undefined) return [];
+    const field = document.createElement("wuik-code-field");
+    field.className = "state-editor__text";
+    field.setAttribute("readonly", "");
+    field.setAttribute(
+      "label",
+      t("stateEditor.textLabel", "Text of state {{number}} in its file", {
+        number: String(def.number),
+      }),
+    );
+    let run = 0;
+    const show = (): void => {
+      const mine = ++run;
+      void loadText(stateDefs.indexOf(def)).then((text) => {
+        if (mine !== run) return;
+        field.hidden = text === null;
+        field.value = text ?? "";
+      });
+    };
+    show();
+    textRefreshers.add(show);
+    return [field];
   }
 
   function renderControllerRow(
@@ -745,6 +798,8 @@ export function renderStateEditor(
         moveHitPersist: false,
         hitCountPersist: false,
         sprPriority: 0,
+        // A new state keeps its `ctrl = 0` line, as the header of a state written before.
+        written: { ctrl: "0" },
         controllers: [],
       },
     ];

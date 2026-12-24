@@ -18,8 +18,8 @@ import type {
   StateDef,
 } from "./types.ts";
 
-const DEFAULT_WASM_EXEC_URL = "./wasm/wasm_exec.js";
-const DEFAULT_WASM_BINARY_URL = "./wasm/character.wasm";
+export const DEFAULT_WASM_EXEC_URL = "./wasm/wasm_exec.js";
+export const DEFAULT_WASM_BINARY_URL = "./wasm/character.wasm";
 
 /** The `Go` runtime instance `wasm_exec.js` (via `new globalThis.Go()`) produces. */
 interface GoRuntime {
@@ -53,6 +53,25 @@ interface RawSaveResult {
   error: string | null;
 }
 
+/** One block of a `.cns` or `.cmd` file: where it stands, in 1-based lines, the end one included. */
+export interface StateSpan {
+  kind: "preamble" | "state" | "other";
+  number: number;
+  index: number;
+  headerLine: number;
+  startLine: number;
+  endLine: number;
+}
+
+interface RawStateSpansResult {
+  spans: StateSpan[] | null;
+  error: string | null;
+}
+
+export type StateSpansResult =
+  | { ok: true; spans: StateSpan[] }
+  | { ok: false; error: string };
+
 interface OpenKakutouCharacterGlobal {
   load(
     defBytes: Uint8Array,
@@ -77,6 +96,12 @@ interface OpenKakutouCharacterGlobal {
   saveCns(
     originalCnsBytes: Uint8Array,
     editedStateDefsJSON: string,
+  ): RawSaveResult;
+  stateSpans(bytes: Uint8Array): RawStateSpansResult;
+  saveSff(
+    originalSffBytes: Uint8Array,
+    editsJSON: string,
+    buffers: readonly Uint8Array[],
   ): RawSaveResult;
   saveZss(
     originalZssBytes: Uint8Array,
@@ -437,4 +462,47 @@ export async function saveZss(
     JSON.stringify(script),
   );
   return toSaveResult(raw, "OpenKakutouCharacter.saveZss");
+}
+
+/**
+ * Writes a sprite sheet with the edits of a session applied, from the original
+ * bytes sent once and the edits in order (`character`'s `saveSff`, see its
+ * docs/wasm.md): `editsJSON` is the array of edits, `buffers` holds the pixels
+ * (and palettes) the edits point to by position, so that no pixel goes through
+ * JSON. With no edit the original sheet comes back. A refusal names the sprite.
+ */
+export async function saveSff(
+  originalSffBytes: Uint8Array,
+  editsJSON: string,
+  buffers: readonly Uint8Array[],
+  options: WasmBridgeOptions = {},
+): Promise<SaveResult> {
+  await ensureGoRuntimeReady(options);
+  const raw = getOpenKakutouCharacter().saveSff(
+    originalSffBytes,
+    editsJSON,
+    buffers,
+  );
+  return toSaveResult(raw, "OpenKakutouCharacter.saveSff");
+}
+
+/**
+ * Where each block of a `.cns` (or `.cmd`) file stands, for showing a state as
+ * the text of its file. The bytes can be the file or what `saveCns` returned.
+ */
+export async function stateSpans(
+  bytes: Uint8Array,
+  options: WasmBridgeOptions = {},
+): Promise<StateSpansResult> {
+  await ensureGoRuntimeReady(options);
+  const raw = getOpenKakutouCharacter().stateSpans(bytes);
+  if (raw.error !== null) return { ok: false, error: raw.error };
+  if (raw.spans === null) {
+    return {
+      ok: false,
+      error:
+        "OpenKakutouCharacter.stateSpans returned neither spans nor an error",
+    };
+  }
+  return { ok: true, spans: raw.spans };
 }

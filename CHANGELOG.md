@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-24
+
+### Added
+
+- A `.cns` state shows its text as its file will have it, read only, in its panel; an edit made in the forms is seen in it (character v0.38.0 `stateSpans`).
+- Sprites: imported, replaced, deleted sprites and a moved axis (two number fields in the sprite's panel) are now saved in the sprite sheet, through the character library v0.37.0. Only the sheet is rewritten and only when a sprite changed; the other sprites stay pixel for pixel as they were.
+- Saving a big sprite sheet shows its size and a progress bar, and a sheet of 16 MB or more is written by a worker, so the page stays alive meanwhile.
+- A sheet the library refuses is said before anything is saved, with the sprite and the reason in plain words (a new colour the palette cannot hold says what to do).
+- A character whose `.sff` is missing from the folder opens with a blank sheet, says so, and saves the sheet with the sprites imported meanwhile.
+
+### Changed
+
+- A sprite edit and an Undo are seen at once on a large character (a sheet of 2,033 sprites took 208 s to show an edit): the animation and state lists draw an animation or a state when it is opened, the Animations section is drawn again when it is shown, and the problems are counted once per change.
+- The French toolbar is one row at 1440 px ("Non enregistré").
+- The script field is the kit's `wuik-code-field` (web-ui-kit 0.29.1); the app's own copy is gone.
+- Commands: "Target state" is gone, "Leads to" is the only place for the states a command leads to, and a state can be added there to a command that has none.
+- The dialog of a script left out highlights "Go back", and counts the line as the code field counts it (from the block's first line), naming the block.
+- The library is pinned at v0.39.0 (a new state keeps its `ctrl = 0` line through `written`) (workflow, README, docs).
+
 ## [0.24.0] - 2026-12-24
 
 ### Added
@@ -248,7 +267,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fixed the GitHub Pages deployment failing on every push since the character file input landed, by fetching the `character` library's WebAssembly build before running the test suite in CI.
 
-[Unreleased]: https://github.com/openkakutou/character-editor/compare/v0.24.0...HEAD
+[Unreleased]: https://github.com/openkakutou/character-editor/compare/v0.25.0...HEAD
+[0.25.0]: https://github.com/openkakutou/character-editor/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/openkakutou/character-editor/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/openkakutou/character-editor/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/openkakutou/character-editor/compare/v0.21.0...v0.22.0

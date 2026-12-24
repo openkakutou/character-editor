@@ -75,4 +75,4 @@
 - Content: shortcut labels and key caps localized, plurals via `tCount` (0 and 1 singular in French), one vocabulary (State, State controller, Hit box / Hurt box), full labels with "?" help on animation and command timing fields.
 - Every section body sits in a `wuik-panel`; one primary button per view; `showDirectoryPicker` used when available.
 
-- Code field (`ui/code-editor.ts`): a textarea over a coloured layer with line numbers, for `.zss` blocks; colours are kit tokens only.
+- Code field: the kit's `<wuik-code-field>`, for `.zss` blocks (editable, coloured by `scripts/zss-highlight.ts`) and for a `.cns` state's text (read only).

@@ -19,7 +19,6 @@ import {
   type ExportedFile,
   type LeftOutFile,
   exportCharacterFiles as defaultExportCharacterFiles,
-  describeSpriteEdit,
 } from "./character-export.ts";
 
 /** Delay between two downloads: some browsers drop a rapid-fire download that has no user gesture behind it. */
@@ -27,7 +26,7 @@ export const DOWNLOAD_STAGGER_MS = 300;
 
 export type ExportState =
   | { phase: "idle" }
-  | { phase: "running"; done: number; total: number }
+  | { phase: "running"; done: number; total: number; sheetBytes?: number }
   | { phase: "saved"; at: Date }
   | { phase: "error"; message: string };
 
@@ -54,10 +53,17 @@ export interface ExportController {
   readonly files: readonly ExportedFile[] | null;
   /** The `.zss` files the last computation would not write because their text does not read. */
   readonly leftOut: readonly LeftOutFile[];
+  /** The size of the sprite sheet being written (to check or to save), `null` when none is: a progress for a big one. */
+  readonly sheetBytes: number | null;
   /** Recomputes what would be exported without downloading anything. */
   preview(): Promise<void>;
-  /** Exports every file. A call while an export is running is ignored. */
-  run(): Promise<void>;
+  /**
+   * Exports every file. A call while an export is running is ignored. With
+   * `useLastPreview`, the files the last `preview()` computed are the ones
+   * downloaded, nothing is computed again: for a save the user just confirmed
+   * on that preview, when a big sprite sheet would otherwise be written twice.
+   */
+  run(options?: { useLastPreview?: boolean }): Promise<void>;
   /** Forgets the state and files, for a new character. */
   reset(): void;
   subscribe(listener: () => void): () => void;
@@ -72,17 +78,18 @@ function defaultWait(ms: number): Promise<void> {
 
 /** The user-facing sentence for a blocked export. */
 export function describeBlockedReason(reason: ExportBlockedReason): string {
-  if (reason.kind === "pending-sprite-edits") {
-    return t(
-      "save.blockedPendingSpriteEdits",
-      "Export is blocked: pending sprite edits can't be saved to a .sff file yet. Undo the edits below to export, or wait until this is supported.",
-    );
-  }
   return problemSentence(blockedProblem(reason));
 }
 
 /** The serialize failure as a problem: the engine's own text is only its detail. */
 function blockedProblem(reason: ExportBlockedReason): Problem {
+  // The sprite sheet's refusal is already worded for the creator: it is the message.
+  if (reason.fileKind === "sff") {
+    return {
+      code: "export.spriteSheet",
+      params: { fileName: reason.fileName, reason: reason.message },
+    };
+  }
   return {
     code: "export.fileFailed",
     params: {
@@ -116,8 +123,6 @@ function leftOutIssues(leftOut: readonly LeftOutFile[]): ValidationIssue[] {
   }));
 }
 
-export { describeSpriteEdit };
-
 export function createExportController(
   options: ExportControllerOptions,
 ): ExportController {
@@ -129,6 +134,8 @@ export function createExportController(
   let state: ExportState = { phase: "idle" };
   let files: readonly ExportedFile[] | null = null;
   let leftOut: readonly LeftOutFile[] = [];
+  let sheetBytes: number | null = null;
+  let lastResult: ExportResult | null = null;
   let running = false;
   // Ignores the outcome of a computation that a later one has overtaken.
   let token = 0;
@@ -151,10 +158,23 @@ export function createExportController(
     const doc = options.getDocument();
     if (doc === null) return null;
     const mine = ++token;
-    const result = await exportFiles(doc, options.exportOptions);
+    const result = await exportFiles(doc, {
+      ...options.exportOptions,
+      onSheet: (bytes) => {
+        sheetBytes = bytes;
+        if (state.phase === "running") {
+          state =
+            bytes === null
+              ? { phase: "running", done: state.done, total: state.total }
+              : { ...state, sheetBytes: bytes };
+        }
+        notify();
+      },
+    });
     if (mine !== token) return null;
     files = result.ok ? result.files : null;
     leftOut = result.ok ? (result.leftOut ?? []) : [];
+    lastResult = result;
     return result;
   }
 
@@ -167,6 +187,9 @@ export function createExportController(
     },
     get leftOut() {
       return leftOut;
+    },
+    get sheetBytes() {
+      return sheetBytes;
     },
 
     async preview() {
@@ -201,13 +224,16 @@ export function createExportController(
       notify();
     },
 
-    async run() {
+    async run(runOptions = {}) {
       if (running) return;
       running = true;
       try {
         state = { phase: "running", done: 0, total: 0 };
         notify();
-        const result = await compute();
+        const result =
+          runOptions.useLastPreview === true && lastResult !== null
+            ? lastResult
+            : await compute();
         if (result === null) {
           state = { phase: "idle" };
           notify();
@@ -260,6 +286,7 @@ export function createExportController(
       state = { phase: "idle" };
       files = null;
       leftOut = [];
+      lastResult = null;
       options.validation.setIssues(EXPORT_SOURCE, []);
       notify();
     },

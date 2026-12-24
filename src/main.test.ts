@@ -223,17 +223,25 @@ describe("renderApp", () => {
       ];
     }
 
+    /** The kit's code field, which holds a `value` and says each change with `wuik-input`. */
+    type CodeFieldElement = HTMLElement & { value: string };
+    function typeIntoField(field: CodeFieldElement, value: string): void {
+      field.dispatchEvent(
+        new CustomEvent("wuik-input", { detail: { value }, bubbles: true }),
+      );
+    }
+
     async function openScript(): Promise<{
       root: HTMLElement;
-      area: HTMLTextAreaElement;
+      area: CodeFieldElement;
     }> {
       const root = newRoot();
       renderApp(root, "0.1.0", "0.17.0", { bridgeOptions });
       await loadCharacter(root, filesWithScript());
       navigateTo(root, "states");
       root.querySelector<HTMLElement>(".state-editor__script-toggle")?.click();
-      const area = root.querySelector<HTMLTextAreaElement>(
-        ".script-block textarea",
+      const area = root.querySelector<CodeFieldElement>(
+        ".script-block wuik-code-field",
       );
       if (!area) throw new Error("no script field");
       return { root, area };
@@ -258,12 +266,11 @@ describe("renderApp", () => {
       await loadCharacter(root, filesWithScript());
       navigateTo(root, "states");
       root.querySelector<HTMLElement>(".state-editor__script-toggle")?.click();
-      const area = root.querySelector<HTMLTextAreaElement>(
-        ".script-block textarea",
+      const area = root.querySelector<CodeFieldElement>(
+        ".script-block wuik-code-field",
       );
       if (!area) throw new Error("no script field");
-      area.value = "changeState{value: 12}\n[oops\n";
-      area.dispatchEvent(new Event("input", { bubbles: true }));
+      typeIntoField(area, "changeState{value: 12}\n[oops\n");
       area.dispatchEvent(new Event("focusout", { bubbles: true }));
       const dialog = root.querySelector<HTMLElement>(".script-left-out-dialog");
       const save = root.querySelector<HTMLElement>(
@@ -276,7 +283,9 @@ describe("renderApp", () => {
       });
       expect(
         [...(dialog?.querySelectorAll("li") ?? [])].map((li) => li.textContent),
-      ).toEqual(['ryu.zss: line 3: unterminated block header "[oops"']);
+      ).toEqual([
+        'ryu.zss: State 200 (type: S, physics: ?), line 2: unterminated block header "[oops"',
+      ]);
       expect(downloads).toEqual([]);
 
       dialog
@@ -309,13 +318,12 @@ describe("renderApp", () => {
       await loadCharacter(root, filesWithScript());
       navigateTo(root, "states");
       root.querySelector<HTMLElement>(".state-editor__script-toggle")?.click();
-      const area = root.querySelector<HTMLTextAreaElement>(
-        ".script-block textarea",
+      const area = root.querySelector<CodeFieldElement>(
+        ".script-block wuik-code-field",
       );
       if (!area) throw new Error("no script field");
 
-      area.value = "changeState{value: 12}\n";
-      area.dispatchEvent(new Event("input", { bubbles: true }));
+      typeIntoField(area, "changeState{value: 12}\n");
       area.dispatchEvent(new Event("focusout", { bubbles: true }));
       expect(
         getCharacterDocument()?.character.scripts?.[0].script.blocks[0].body,
@@ -323,31 +331,17 @@ describe("renderApp", () => {
       expect(isDirty()).toBe(true);
 
       // Ctrl+Z in the field is the app's Undo: the screen is built again from the document.
-      area.dispatchEvent(
-        new KeyboardEvent("keydown", {
-          key: "z",
-          ctrlKey: true,
-          bubbles: true,
-          cancelable: true,
-        }),
-      );
+      area.dispatchEvent(new Event("wuik-undo", { cancelable: true }));
       expect(
         getCharacterDocument()?.character.scripts?.[0].script.blocks[0].body,
       ).toBe("changeState{value: 11}\n");
       expect(isDirty()).toBe(false);
-      const rebuilt = root.querySelector<HTMLTextAreaElement>(
-        ".script-block textarea",
+      const rebuilt = root.querySelector<CodeFieldElement>(
+        ".script-block wuik-code-field",
       );
       expect(rebuilt?.value).toBe("changeState{value: 11}\n");
 
-      rebuilt?.dispatchEvent(
-        new KeyboardEvent("keydown", {
-          key: "y",
-          ctrlKey: true,
-          bubbles: true,
-          cancelable: true,
-        }),
-      );
+      rebuilt?.dispatchEvent(new Event("wuik-redo", { cancelable: true }));
       expect(
         getCharacterDocument()?.character.scripts?.[0].script.blocks[0].body,
       ).toBe("changeState{value: 12}\n");
@@ -862,21 +856,14 @@ describe("renderApp", () => {
       expect(root.querySelector(".animation-editor")).not.toBeNull();
     });
 
+    // Animation 200 of the fixture has a frame on sprite (0, 0), which exists
+    // in the fixture `.sff` -- no warning yet.
+    navigateTo(root, "animations");
     root
-      .querySelector<HTMLButtonElement>('[data-action="add-animation"]')
-      ?.click();
-    root
-      .querySelector<HTMLButtonElement>(
-        '.animation-editor__animation-toggle[data-animation="0"]',
+      .querySelector<HTMLElement>(
+        '.animation-editor__animation-toggle[data-animation="200"]',
       )
       ?.click();
-    root
-      .querySelector<HTMLButtonElement>(
-        '[data-animation="0"] [data-action="add-frame"]',
-      )
-      ?.click();
-    // A freshly added frame defaults to sprite (0, 0), which exists in the
-    // fixture `.sff` — no warning yet.
     expect(
       root.querySelector<HTMLElement>(".animation-editor__sprite-warning")
         ?.hidden,
@@ -897,6 +884,9 @@ describe("renderApp", () => {
     root
       .querySelector<HTMLButtonElement>(".sprite-browser__delete-confirm")
       ?.click();
+    // The Animations section is drawn again with the sprites as they now are
+    // when it is shown, not at every sprite edit.
+    navigateTo(root, "animations");
 
     const warning = root.querySelector<HTMLElement>(
       ".animation-editor__sprite-warning",

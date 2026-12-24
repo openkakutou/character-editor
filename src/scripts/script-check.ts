@@ -44,7 +44,12 @@ export function resetScriptCheckForTests(): void {
 
 /** The library's message without "character: parsing state script file …:" and "zss:", and the line it names. */
 export function readScriptError(error: string): ScriptProblem {
-  const trimmed = error.replace(/^character: [^:]*"[^"]*": /, "");
+  const trimmed = error
+    .replace(
+      /^character: the saved state script file cannot be read again: /,
+      "",
+    )
+    .replace(/^character: [^:]*"[^"]*": /, "");
   const located = /^zss: line (\d+): (.*)$/s.exec(trimmed);
   if (located === null) {
     return { line: null, message: trimmed.replace(/^zss: /, "") };

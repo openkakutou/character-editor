@@ -121,9 +121,15 @@
     },
     "labelSeparator": " — ",
     "export": {
+      "sheetWriting": "Writing the sprite sheet ({{size}} MB): this takes a few seconds, you can keep working.",
       "failed": {
         "title": "Saving didn't finish",
         "action": "Try again, and check the problems listed in the Save section."
+      },
+      "spriteSheet": {
+        "title": "The sprite sheet cannot be saved",
+        "cause": "{{reason}}",
+        "action": "Change that sprite or undo the change, then save again."
       },
       "fileFailed": {
         "title": "Saving is blocked",
@@ -231,7 +237,10 @@
   },
   "sprites": {
     "noFileChosen": "Choose an image to import first.",
-    "cannotSave": "The sprite file (.sff) cannot be written yet. You can import, replace or delete sprites here and see the result, but Save is refused while any such change remains: undo it to save your other changes.",
+    "saveNote": "Imported, replaced, moved and deleted sprites are written to the sprite file (.sff) when you save; the file you opened is not changed until then. A picture the sheet cannot hold is refused when you save, saying what to change.",
+    "axisX": "Axis X",
+    "axisY": "Axis Y",
+    "editKindMove": "axis",
     "deletedHeading": "Deleted sprites",
     "deletedUnreferenced": "{{group}}, {{image}} — not referenced by any animation frame",
     "browserHeading": "Sprites ({{count}})",
@@ -390,6 +399,9 @@
     "leadRemove": "Remove line {{n}}",
     "leadsTitle": "Leads to",
     "leadsNote": "The game checks these lines from the first, in state -1, and goes to the first state whose conditions hold: move a line up to check it earlier.",
+    "addLeadLabel": "State to lead to",
+    "addLead": "Add a state",
+    "leadsNone": "No state yet: this command does nothing until a line leads it somewhere.",
     "noKeys": "No keys",
     "noCommandsYet": "No commands yet.",
     "loadingCommands": "Loading commands…",
@@ -413,6 +425,7 @@
     "bufferTimeHelp": "Number of ticks a command stays active once entered, so that a slightly early press still counts. 1 tick = 1/60 s."
   },
   "save": {
+    "scriptBlockProblem": "{{block}}, {{problem}}",
     "scriptProblemAtLine": "line {{line}}: {{message}}",
     "scriptLeftOut": "{{file}} is not saved, its text does not read ({{message}}). The other files are.",
     "heading": "Export",
@@ -684,11 +697,6 @@
     "cancel": "Go back",
     "confirm": "Save anyway"
   },
-  "codeEditor": {
-    "readOnly": "Read only.",
-    "tabHint": "Tab types a tab. Press Escape, then Tab, to leave the field.",
-    "problemAtLine": "Line {{line}}: {{message}}"
-  },
   "scripts": {
     "functionTitle": "Function {{name}}({{params}}){{ret}}",
     "statedefTitle": "State {{number}} (type: {{type}}, physics: {{physics}})",
@@ -705,6 +713,15 @@
     "consequence": "The other files are saved; these stay as they are in the folder.",
     "cancel": "Go back",
     "confirm": "Save the others"
+  },
+  "sffRefusal": {
+    "characterPalette": "Sprite {{group}}, {{image}} is drawn with the character's palette (its palette files recolour it), and the new picture has colours that palette does not hold. Redraw it with the colours of the palette (an indexed PNG made with it), or import it under another sprite number.",
+    "chosenPalette": "Sprite {{group}}, {{image}} is drawn with a palette the player can choose, so its picture can only use the colours of that palette. Redraw it with them.",
+    "tooManyColours": "Sprite {{group}}, {{image}}: the image has {{count}} colours and this sprite sheet holds 255 and a transparent one. Reduce its colours (an indexed PNG of at most 255 colours), then import it again.",
+    "trueColour": "Sprite {{group}}, {{image}}: the image needs true colour (semi-transparent pixels, or more than 255 colours) and this sprite sheet has none. Make every pixel opaque or fully transparent and keep at most 255 colours, then import it again.",
+    "full": "Sprite {{group}}, {{image}}: this sprite sheet is full (at most {{count}} sprites). Delete a sprite first.",
+    "sharedPalette": "Sprite {{group}}, {{image}} shares its palette with the sprite you changed, and cannot keep its picture after this change. Import the changed sprite with colours the sheet already uses, or leave it as it was.",
+    "other": "Sprite {{group}}, {{image}}: {{reason}}."
   },
   "filePicker": {
     "none": "No file chosen"

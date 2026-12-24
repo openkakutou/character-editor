@@ -36,8 +36,8 @@ import type {
 import { parseInput, renderInput } from "./command-input.ts";
 import {
   type LinkRef,
+  addLinkedChange,
   emptyCommandFile,
-  findLinkedStateNumber,
   inputProblem,
   linkedChanges,
   moveLinkedChange,
@@ -82,14 +82,10 @@ export interface CommandEditorHandle {
 interface CommandRow {
   id: number;
   command: Command;
-  /** Raw text of the target-state field; blank means "no link". Kept separately from `command` since it isn't part of the `.cmd` command model itself. */
-  targetStateText: string;
   /** Whether the user has left (blurred) a required field on this row yet -- gates only the *visual* invalid styling, never whether the row is actually committed. A freshly added row starts false; a loaded one starts true (see .vibe/decisions/008). */
   touched: boolean;
   /** The command name this row's ChangeState controller is currently keyed to in `commandFile.states`, or null if not linked -- tracked so a rename can re-point the *old* link instead of rebuilding it. */
   lastLinkedName: string | null;
-  /** The state number that link points to, or null when not linked -- compared with the field so a commit only touches the controller when the link itself changed. */
-  linkedTarget: number | null;
   /** The input as the file had it (empty for a command just added): Ikemen GO's refusal of an input blocks the command only once the input was edited, never a command that loaded as it is. */
   loadedInput: string;
 }
@@ -244,15 +240,11 @@ export function renderCommandEditor(
   }
 
   function validateRow(row: CommandRow) {
-    // The state a loaded command already changes to is accepted as it is: it
-    // may live in a common state file (common1.cns) the editor never loads.
-    const known = availableStateNumbers();
-    if (row.linkedTarget !== null) known.push(row.linkedTarget);
     const validation = validateCommandRow(
       row.command.name,
       row.command.input,
-      row.targetStateText,
-      known,
+      "",
+      availableStateNumbers(),
     );
     const refusal = inputRefusal(row);
     if (
@@ -271,43 +263,30 @@ export function renderCommandEditor(
   }
 
   /**
-   * Brings the `ChangeState` controller of one valid row in line with its
-   * fields, touching it only when the link itself changed: editing a
-   * command's timing or input never rewrites a controller, and a rename
-   * re-points the controller's `command = "..."` trigger without dropping the
-   * other triggers it carries.
+   * Re-points the `command = "..."` trigger of the `ChangeState` lines of a
+   * renamed command (its other triggers and parameters stay), unless another
+   * row still carries the old name. The lines themselves are edited in the
+   * "Leads to" list, not here.
    */
-  function syncLink(
+  function syncRename(
     states: StateDef[],
     row: CommandRow,
     name: string,
-    target: number | null,
   ): StateDef[] {
-    let next = states;
     const previous = row.lastLinkedName;
+    let next = states;
     if (previous !== null && previous !== name) {
       if (nameSharedWithOtherRow(row, previous)) {
         row.lastLinkedName = null;
-        row.linkedTarget = null;
       } else {
         next = renameLinkedCommand(next, previous, name);
         row.lastLinkedName = name;
       }
     }
-    if (target === null) {
-      if (row.lastLinkedName !== null && !nameSharedWithOtherRow(row, name)) {
-        next = setLinkedState(next, name, null);
-      }
-      row.lastLinkedName = null;
-      row.linkedTarget = null;
-      return next;
+    if (row.lastLinkedName === null && linkedChanges(next, name).length > 0) {
+      row.lastLinkedName = name;
     }
-    if (row.lastLinkedName === name && row.linkedTarget === target) {
-      return next;
-    }
-    row.lastLinkedName = name;
-    row.linkedTarget = target;
-    return setLinkedState(next, name, target);
+    return next;
   }
 
   /**
@@ -321,16 +300,12 @@ export function renderCommandEditor(
     const commands: Command[] = [];
     for (const row of rows) {
       const validation = validateRow(row);
-      if (
-        validation.nameError !== null ||
-        validation.inputError !== null ||
-        validation.targetStateError !== null
-      ) {
+      if (validation.nameError !== null || validation.inputError !== null) {
         continue;
       }
       const name = row.command.name.trim();
       commands.push({ ...row.command, name });
-      states = syncLink(states, row, name, validation.targetState);
+      states = syncRename(states, row, name);
     }
     commandFile = { ...commandFile, commands, states };
     report(commandFile);
@@ -401,8 +376,10 @@ export function renderCommandEditor(
   function summaryOf(row: CommandRow): string {
     const name = row.command.name.trim() || t("commands.unnamed", "(unnamed)");
     const input = row.command.input.trim();
-    const target = row.targetStateText.trim();
-    if (target === "") {
+    const targets = linkedChanges(commandFile.states, row.command.name.trim())
+      .map((link) => link.target)
+      .join(", ");
+    if (targets === "") {
       return t("commands.rowSummaryNoState", "{{name}} · {{input}}", {
         name,
         input,
@@ -411,7 +388,7 @@ export function renderCommandEditor(
     return t("commands.rowSummary", "{{name}} · {{input}} → state {{state}}", {
       name,
       input,
-      state: target,
+      state: targets,
     });
   }
 
@@ -474,18 +451,12 @@ export function renderCommandEditor(
     );
     bufferTime.setAttribute("value", String(row.command.bufferTime));
 
-    const targetState = buildNumberField(
-      rowEl,
-      "targetState",
-      t("commands.targetStateLabel", "Target state"),
-    );
-    targetState.setAttribute("value", row.targetStateText);
-
     // Every state the command leads to, in the order the game checks them.
     const leadsTo = document.createElement("div");
     leadsTo.className = "command-editor__leads";
     rowEl.appendChild(leadsTo);
     let leadsKey = "";
+    let addLeadButton: HTMLElement | null = null;
 
     const removeButton = document.createElement("wuik-button");
     removeButton.setAttribute("variant", "secondary");
@@ -550,19 +521,12 @@ export function renderCommandEditor(
       onRowEdited();
     });
 
-    targetState.addEventListener("wuik-input", (event) => {
-      row.targetStateText = (
-        event as CustomEvent<{ value: string }>
-      ).detail.value;
-      onRowEdited();
-    });
-
     // "Submit": Enter in a field of this row reveals every error and moves
     // focus to the first invalid field. The kit's text inputs announce their
     // own error, so no live attribute is added here (announce once).
     rowEl.addEventListener("keydown", (event) => {
       // Only a field submits; a button keeps Enter for itself.
-      const fields = [nameInput, inputInput, time, bufferTime, targetState];
+      const fields = [nameInput, inputInput, time, bufferTime];
       const target = event.target as HTMLElement | null;
       const isField = target !== null && fields.includes(target);
       if (event.key !== "Enter" || !isField) return;
@@ -570,7 +534,6 @@ export function renderCommandEditor(
       let firstInvalid: HTMLElement | null = null;
       if (validation.nameError !== null) firstInvalid = nameInput;
       else if (validation.inputError !== null) firstInvalid = inputInput;
-      else if (validation.targetStateError !== null) firstInvalid = targetState;
       if (firstInvalid === null) return;
       event.preventDefault();
       row.touched = true;
@@ -626,6 +589,62 @@ export function renderCommandEditor(
       refreshAllRows();
     }
 
+    /** Why a whole-number target is refused: the character has no such state. `null` for a state it has and for an expression. */
+    function stateProblem(text: string): string | null {
+      if (!/^-?\d+$/.test(text)) return null;
+      if (availableStateNumbers().includes(Number(text))) return null;
+      return t("commands.targetStateNotFound", "No state {{state}} exists.", {
+        state: text,
+      });
+    }
+
+    function addRow(): HTMLElement {
+      const wrapper = document.createElement("div");
+      wrapper.className = "command-editor__lead-add";
+      const field = document.createElement("wuik-text-input");
+      field.setAttribute("type", "number");
+      field.setAttribute("step", "1");
+      field.setAttribute(
+        "label",
+        t("commands.addLeadLabel", "State to lead to"),
+      );
+      field.dataset.field = "addState";
+      const button = document.createElement("wuik-button");
+      button.setAttribute("variant", "secondary");
+      button.dataset.action = "add-lead";
+      button.textContent = t("commands.addLead", "Add a state");
+      addLeadButton = button;
+      let typed = "";
+      field.addEventListener("wuik-input", (event) => {
+        typed = (event as CustomEvent<{ value: string }>).detail.value;
+        field.removeAttribute("error");
+      });
+      button.addEventListener("click", () => {
+        const name = row.command.name.trim();
+        const text = typed.trim();
+        if (name === "") return;
+        if (!/^-?\d+$/.test(text)) {
+          field.setAttribute(
+            "error",
+            t(
+              "commands.targetStateNotWholeNumber",
+              "Target state must be a whole number.",
+            ),
+          );
+          return;
+        }
+        const problem = stateProblem(text);
+        if (problem !== null) {
+          field.setAttribute("error", problem);
+          return;
+        }
+        row.lastLinkedName = name;
+        changeLinks(addLinkedChange(commandFile.states, name, Number(text)));
+      });
+      wrapper.append(field, button);
+      return wrapper;
+    }
+
     function leadEntry(
       link: ReturnType<typeof linkedChanges>[number],
       index: number,
@@ -658,10 +677,16 @@ export function renderCommandEditor(
       target.setAttribute("value", link.target);
       target.addEventListener("wuik-change", (event) => {
         const value = (event as CustomEvent<{ value: string }>).detail.value;
-        if (value.trim() === "" || value === link.target) return;
-        changeLinks(
-          setLinkedChangeTarget(commandFile.states, ref, value.trim()),
-        );
+        const text = value.trim();
+        if (text === "" || text === link.target) return;
+        // A number must be a state the character has; an expression is kept as written.
+        const problem = stateProblem(text);
+        if (problem !== null) {
+          target.setAttribute("error", problem);
+          return;
+        }
+        target.removeAttribute("error");
+        changeLinks(setLinkedChangeTarget(commandFile.states, ref, text));
       });
 
       const when = document.createElement("span");
@@ -734,31 +759,33 @@ export function renderCommandEditor(
     }
 
     function renderLeadsTo(): void {
-      const links = linkedChanges(commandFile.states, row.command.name.trim());
+      const name = row.command.name.trim();
+      // A command with no name cannot be linked: the button says so by being off.
+      addLeadButton?.toggleAttribute("disabled", name === "");
+      const links = linkedChanges(commandFile.states, name);
       const key = JSON.stringify(links);
       if (key === leadsKey) return;
       leadsKey = key;
-      if (links.length === 0) {
-        leadsTo.replaceChildren();
-        targetState.removeAttribute("disabled");
-        return;
-      }
       const title = document.createElement("p");
       title.className = "command-editor__leads-title";
       title.textContent = t("commands.leadsTitle", "Leads to");
       const note = document.createElement("p");
       note.className = "command-editor__leads-note";
-      note.textContent = t(
-        "commands.leadsNote",
-        "The game checks these lines from the first, in state -1, and goes to the first state whose conditions hold: move a line up to check it earlier.",
-      );
+      note.textContent =
+        links.length === 0
+          ? t(
+              "commands.leadsNone",
+              "No state yet: this command does nothing until a line leads it somewhere.",
+            )
+          : t(
+              "commands.leadsNote",
+              "The game checks these lines from the first, in state -1, and goes to the first state whose conditions hold: move a line up to check it earlier.",
+            );
       const list = document.createElement("ol");
       list.className = "command-editor__leads-list";
       list.append(...links.map((link, i) => leadEntry(link, i, links.length)));
-      leadsTo.replaceChildren(title, list, note);
-      // Several states: the single field would say one of them.
-      if (links.length > 1) targetState.setAttribute("disabled", "");
-      else targetState.removeAttribute("disabled");
+      leadsTo.replaceChildren(title, list, note, addRow());
+      addLeadButton?.toggleAttribute("disabled", name === "");
     }
 
     function refresh(): void {
@@ -774,9 +801,6 @@ export function renderCommandEditor(
         inputInput,
         row.touched ? validation.inputError : null,
       );
-      // Target state has no "touched" gate: a blank value is always a
-      // valid, deliberate "no link" choice, never an unflagged draft.
-      applyTextFieldValidity(targetState, validation.targetStateError);
     }
 
     refresh();
@@ -840,10 +864,8 @@ export function renderCommandEditor(
       {
         id: nextId++,
         command: { name: "", input: "", time: 0, bufferTime: 0 },
-        targetStateText: "",
         touched: false,
         lastLinkedName: null,
-        linkedTarget: null,
         loadedInput: "",
       },
     ];
@@ -858,17 +880,15 @@ export function renderCommandEditor(
   function startReady(initial: CommandFile, isSeed: boolean): void {
     commandFile = initial;
     rows = initial.commands.map((command) => {
-      const linked = findLinkedStateNumber(initial.states, command.name);
+      const linked = linkedChanges(initial.states, command.name).length > 0;
       return {
         id: nextId++,
         command,
-        targetStateText: linked === null ? "" : String(linked),
         // Loaded rows reflect already-existing data: a blank/duplicate
         // name or empty input in the source file should show as invalid
         // immediately, unlike a row the user just added.
         touched: true,
-        lastLinkedName: linked === null ? null : command.name,
-        linkedTarget: linked,
+        lastLinkedName: linked ? command.name : null,
         loadedInput: command.input,
       };
     });

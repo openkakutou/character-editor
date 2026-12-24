@@ -235,4 +235,70 @@ describe("createExportController", () => {
     expect(controller.state).toEqual({ phase: "idle" });
     expect(controller.files).toBeNull();
   });
+
+  it("says the size of a sprite sheet while it is written, on a preview and on a save, and not once it is", async () => {
+    const seen: (number | null)[] = [];
+    const exportCharacterFiles = vi.fn(
+      async (
+        _doc: CharacterDocument,
+        options?: { onSheet?: (bytes: number | null) => void },
+      ) => {
+        options?.onSheet?.(100 * 1024 * 1024);
+        await Promise.resolve();
+        options?.onSheet?.(null);
+        return { ok: true as const, files: [file("a.def")] };
+      },
+    );
+    const controller = createExportController({
+      getDocument: () => doc,
+      validation: new ValidationStore(),
+      triggerDownload: vi.fn(),
+      exportCharacterFiles,
+      wait: async () => {},
+    });
+    controller.subscribe(() => {
+      seen.push(controller.sheetBytes);
+      if (controller.state.phase === "running") {
+        seen.push(controller.state.sheetBytes ?? null);
+      }
+    });
+
+    await controller.preview();
+    expect(seen).toContain(100 * 1024 * 1024);
+    expect(controller.sheetBytes).toBeNull();
+
+    seen.length = 0;
+    await controller.run();
+    expect(
+      seen.filter((bytes) => bytes === 100 * 1024 * 1024).length,
+    ).toBeGreaterThanOrEqual(2);
+    expect(controller.sheetBytes).toBeNull();
+    expect(controller.state.phase).toBe("saved");
+  });
+
+  it("downloads the files of the last preview without computing them again, when told to", async () => {
+    const { controller, triggerDownload } = setup({
+      ok: true,
+      files: [file("a.def")],
+    });
+    const compute = vi.fn(async () => ({
+      ok: true as const,
+      files: [file("a.def")],
+    }));
+    const again = createExportController({
+      getDocument: () => doc,
+      validation: new ValidationStore(),
+      triggerDownload,
+      exportCharacterFiles: compute,
+      wait: async () => {},
+    });
+    await again.preview();
+    await again.run({ useLastPreview: true });
+    expect(compute).toHaveBeenCalledTimes(1);
+    expect(triggerDownload).toHaveBeenCalledTimes(1);
+
+    await again.run();
+    expect(compute).toHaveBeenCalledTimes(2);
+    void controller;
+  });
 });

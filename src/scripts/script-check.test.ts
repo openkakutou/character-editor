@@ -38,6 +38,14 @@ describe("readScriptError", () => {
     ).toEqual({ line: 3, message: 'malformed block header "[x"' });
   });
 
+  it("reads the refusal of saveZss, which reads its own text again", () => {
+    expect(
+      readScriptError(
+        'character: the saved state script file cannot be read again: zss: line 8: unterminated block header "[oops"',
+      ),
+    ).toEqual({ line: 8, message: 'unterminated block header "[oops"' });
+  });
+
   it("keeps a message that names no line", () => {
     expect(readScriptError("zss: reading script source: boom")).toEqual({
       line: null,

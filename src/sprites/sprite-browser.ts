@@ -77,7 +77,7 @@ function resetViewportToFit(viewport: HTMLElement): void {
 /** The short bracketed badge word for a pending edit's own kind -- UI
  * chrome describing app state, not raw file data, so unlike a sprite's own
  * group/image index this is translated. */
-function describeEditKind(kind: "add" | "replace" | "delete"): string {
+function describeEditKind(kind: SpriteEdit["kind"]): string {
   switch (kind) {
     case "add":
       return t("sprites.editKindAdd", "add");
@@ -85,6 +85,8 @@ function describeEditKind(kind: "add" | "replace" | "delete"): string {
       return t("sprites.editKindReplace", "replace");
     case "delete":
       return t("sprites.editKindDelete", "delete");
+    case "move":
+      return t("sprites.editKindMove", "axis");
   }
 }
 
@@ -195,7 +197,7 @@ export function renderSpriteBrowser(
   heading.className = "editor-title";
   panel.appendChild(heading);
 
-  // Said before the user does any work: the .sff file cannot be written yet.
+  // Said before the user does any work: what saving does with these changes.
   const cannotSave = document.createElement("p");
   cannotSave.className = "sprite-browser__cannot-save";
   cannotSave.setAttribute("role", "note");
@@ -281,8 +283,8 @@ export function renderSpriteBrowser(
       count: String(totalSpriteCount(mergedGroups)),
     });
     cannotSave.textContent = t(
-      "sprites.cannotSave",
-      "The sprite file (.sff) cannot be written yet. You can import, replace or delete sprites here and see the result, but Save is refused while any such change remains: undo it to save your other changes.",
+      "sprites.saveNote",
+      "Imported, replaced, moved and deleted sprites are written to the sprite file (.sff) when you save; the file you opened is not changed until then. A picture the sheet cannot hold is refused when you save, saying what to change.",
     );
     refreshUnsavedBanner();
     updateImportDefaultGroup(mergedGroups);
@@ -727,7 +729,45 @@ export function renderSpriteBrowser(
       renderActionsConfirmingDelete(actions, sprite, preview),
     );
 
-    actions.append(replacePicker.element, failure.element, deleteButton);
+    actions.append(
+      axisFields(sprite),
+      replacePicker.element,
+      failure.element,
+      deleteButton,
+    );
+  }
+
+  /** The two numbers where the sprite's axis is: a change is one pending edit, the picture left as it is. */
+  function axisFields(sprite: Sprite): HTMLElement {
+    const row = document.createElement("div");
+    row.className = "sprite-browser__axis";
+    const make = (field: "axisX" | "axisY", label: string) => {
+      const input = document.createElement("wuik-text-input");
+      input.setAttribute("type", "number");
+      input.setAttribute("step", "1");
+      input.setAttribute("label", label);
+      input.setAttribute("value", String(sprite[field]));
+      input.dataset.field = field;
+      input.addEventListener("wuik-change", (event) => {
+        const value = (event as CustomEvent<{ value: string }>).detail.value;
+        const parsed = Number.parseInt(value, 10);
+        if (!Number.isInteger(parsed) || parsed === sprite[field]) return;
+        commitEdit({
+          kind: "move",
+          group: sprite.group,
+          image: sprite.image,
+          axisX: field === "axisX" ? parsed : sprite.axisX,
+          axisY: field === "axisY" ? parsed : sprite.axisY,
+        });
+        rerenderList({ group: sprite.group, image: sprite.image });
+      });
+      return input;
+    };
+    row.append(
+      make("axisX", t("sprites.axisX", "Axis X")),
+      make("axisY", t("sprites.axisY", "Axis Y")),
+    );
+    return row;
   }
 
   async function handleReplace(

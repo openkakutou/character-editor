@@ -311,3 +311,115 @@ describe("countReferencingFrames", () => {
     expect(countReferencingFrames([], 0, 0)).toBe(0);
   });
 });
+
+describe("moving a sprite's axis", () => {
+  const pixels = new Uint8Array(4);
+
+  it("is one pending edit that a later replace of the same sprite keeps the axis of", () => {
+    const moved = applySpriteEdit([], {
+      kind: "move",
+      group: 0,
+      image: 1,
+      axisX: 3,
+      axisY: 4,
+    });
+    const replaced = applySpriteEdit(moved, {
+      kind: "replace",
+      group: 0,
+      image: 1,
+      pixels,
+      width: 1,
+      height: 1,
+    });
+    expect(replaced).toEqual([
+      {
+        kind: "replace",
+        group: 0,
+        image: 1,
+        pixels,
+        width: 1,
+        height: 1,
+        axisX: 3,
+        axisY: 4,
+      },
+    ]);
+  });
+
+  it("moves the axis of a pending replace or import instead of adding an edit", () => {
+    const added: SpriteEdit = {
+      kind: "add",
+      group: 2,
+      image: 0,
+      pixels,
+      width: 1,
+      height: 1,
+    };
+    expect(
+      applySpriteEdit([added], {
+        kind: "move",
+        group: 2,
+        image: 0,
+        axisX: 7,
+        axisY: 8,
+      }),
+    ).toEqual([{ ...added, axisX: 7, axisY: 8 }]);
+  });
+
+  it("is dropped for a sprite that is going to be deleted", () => {
+    const deleted: SpriteEdit = { kind: "delete", group: 0, image: 1 };
+    expect(
+      applySpriteEdit([deleted], {
+        kind: "move",
+        group: 0,
+        image: 1,
+        axisX: 1,
+        axisY: 1,
+      }),
+    ).toEqual([deleted]);
+  });
+
+  it("is shown in the merged sprite list, the rest of the sprite unchanged", () => {
+    const merged = mergeSpriteGroups(baseGroups(), [
+      { kind: "move", group: 0, image: 1, axisX: 30, axisY: 40 },
+    ]);
+    expect(merged[0].sprites[1]).toEqual({
+      group: 0,
+      image: 1,
+      width: 12,
+      height: 12,
+      axisX: 30,
+      axisY: 40,
+      palette: 0,
+    });
+  });
+
+  it("is not a picture to preview", () => {
+    expect(
+      spriteEditFor(
+        [{ kind: "move", group: 0, image: 1, axisX: 1, axisY: 1 }],
+        { group: 0, image: 1 },
+      ),
+    ).toBeUndefined();
+  });
+
+  it("shows the axis a replace was given", () => {
+    const merged = mergeSpriteGroups(baseGroups(), [
+      {
+        kind: "replace",
+        group: 0,
+        image: 0,
+        pixels,
+        width: 2,
+        height: 2,
+        axisX: 9,
+        axisY: 8,
+      },
+    ]);
+    expect(merged[0].sprites[0]).toMatchObject({
+      axisX: 9,
+      axisY: 8,
+      width: 2,
+      height: 2,
+    });
+  });
+});

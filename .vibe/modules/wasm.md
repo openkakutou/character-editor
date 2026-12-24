@@ -9,3 +9,5 @@
 `warmUpEngine(options)` starts or joins the one memoized instantiation (a failed attempt is forgotten, so Retry tries again).
 
 **`snd` bridge (item 023):** `src/wasm/snd-bridge.ts` loads `snd.wasm` and its own `wasm_exec.js` from `public/wasm/snd/` (a separate Go runtime from `character`'s) and wraps `OpenKakutouSnd`: `applySndEdits(sndBytes, edits)` replays add/replace/delete edits in order and stops at the module's first refusal, `decodeSndSound(sndBytes, group, sample)` returns the editor's `Sound` shape. Memoized like the `character` bridge; `resetSndBridgeForTests`.
+
+- `bridge.ts` `saveSff`; `sff-save.ts` writes a sheet of `WORKER_FROM_BYTES` or more in `sff-worker.ts` (its own module instance), else on the page.

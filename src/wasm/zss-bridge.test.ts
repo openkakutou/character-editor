@@ -118,18 +118,17 @@ describe("saveZss", () => {
     );
   });
 
-  it("writes a body with a stray block line, which then fails to read, naming the line", async () => {
+  it("refuses a body with a stray block line, since the library reads again what it writes, naming the line", async () => {
     const original = text(zssText);
     const character = await load(original);
     const script = structuredClone(character.scripts?.[0].script);
     if (!script) throw new Error("no script");
     script.blocks[2].body = "changeState{value: 12}\n[oops\n";
     const result = await saveZss(original, script, options);
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    const again = await load(result.bytes);
-    expect(again.scripts?.[0].error).toBe(
-      'character: parsing state script file "moves.zss": zss: line 14: unterminated block header "[oops"',
-    );
+    expect(result).toEqual({
+      ok: false,
+      error:
+        'character: the saved state script file cannot be read again: zss: line 14: unterminated block header "[oops"',
+    });
   });
 });

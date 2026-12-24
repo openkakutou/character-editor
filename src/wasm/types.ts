@@ -122,6 +122,8 @@ export interface StateDef {
   moveHitPersist: boolean;
   hitCountPersist: boolean;
   sprPriority: number;
+  /** The header fields the file wrote, as it wrote them: the library keeps it for a state read from a file, and writes a zero field of a new state only when it names it. */
+  written?: Record<string, string>;
   controllers: Controller[];
 }
 

@@ -6,7 +6,7 @@
 // library's own parser.
 import { t } from "../i18n/i18n.ts";
 import type { ScriptProblem } from "../scripts/script-check.ts";
-import { createCodeEditor } from "../ui/code-editor.ts";
+import { highlightZss } from "../scripts/zss-highlight.ts";
 import { createListRow } from "../ui/list-row.ts";
 import type { ScriptBlock, ScriptFile } from "../wasm/types.ts";
 
@@ -106,22 +106,37 @@ export function renderScriptBlockRow(
   where.className = "script-block__file";
   where.textContent = t("scripts.inFile", "In {{file}}", { file: file.file });
 
-  const editor = createCodeEditor({
-    label: t("scripts.textLabel", "Script of {{title}}", {
-      title: blockTitle(block),
-    }),
-    value: block.body,
-    onUndo: () => {
-      flush();
-      handlers.onUndo?.();
-    },
-    onRedo: () => {
-      flush();
-      handlers.onRedo?.();
-    },
-    onInput: () => {
-      schedule();
-    },
+  const field = document.createElement("wuik-code-field");
+  field.setAttribute(
+    "label",
+    t("scripts.textLabel", "Script of {{title}}", { title: blockTitle(block) }),
+  );
+  field.value = block.body;
+  field.highlight = (text) =>
+    highlightZss(text).map((token) =>
+      token.type === "plain"
+        ? { text: token.text }
+        : {
+            text: token.text,
+            type: token.type === "controller" ? "function" : token.type,
+          },
+    );
+  // The text as the field last said it: the field is the kit's, not read back.
+  let text = block.body;
+  field.addEventListener("wuik-input", (event) => {
+    text = (event as CustomEvent<{ value: string }>).detail.value;
+    schedule();
+  });
+  // Ctrl+Z and Ctrl+Y act on the app's history, not on the textarea's own.
+  field.addEventListener("wuik-undo", (event) => {
+    event.preventDefault();
+    flush();
+    handlers.onUndo?.();
+  });
+  field.addEventListener("wuik-redo", (event) => {
+    event.preventDefault();
+    flush();
+    handlers.onRedo?.();
   });
 
   let timer: number | undefined;
@@ -133,13 +148,13 @@ export function renderScriptBlockRow(
     const run = ++checkRun;
     let problem: ScriptProblem | null = null;
     try {
-      problem = await handlers.check(editor.value);
+      problem = await handlers.check(text);
     } catch {
       // The engine itself is unavailable: its owner reports that, not this field.
       return;
     }
     if (run !== checkRun) return;
-    editor.setProblem(problem);
+    field.setProblem(problem);
   }
 
   function flush(): void {
@@ -147,7 +162,7 @@ export function renderScriptBlockRow(
     timer = undefined;
     if (!pending) return;
     pending = false;
-    block.body = editor.value;
+    block.body = text;
     handlers.onChange();
     void checkNow();
   }
@@ -158,9 +173,9 @@ export function renderScriptBlockRow(
     timer = window.setTimeout(flush, SCRIPT_EDIT_PAUSE_MS);
   }
 
-  editor.textarea.addEventListener("focusout", flush);
+  field.addEventListener("focusout", flush);
 
-  body.append(headerList(block), where, editor.element);
+  body.append(headerList(block), where, field);
 
   return {
     key,
@@ -175,7 +190,7 @@ export function renderScriptBlockRow(
         block.name ?? "",
         file.file,
         Object.values(block.headerParams).join(" "),
-        editor.value,
+        text,
       ]
         .join("\n")
         .toLowerCase(),

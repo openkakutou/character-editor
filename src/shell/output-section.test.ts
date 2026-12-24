@@ -10,6 +10,7 @@ function fakeController(files: ExportController["files"]): ExportController {
     state: { phase: "idle" },
     files,
     leftOut: [],
+    sheetBytes: null,
     preview: async () => {},
     run: async () => {},
     reset: () => {},
@@ -67,6 +68,25 @@ describe("renderOutputSection", () => {
     );
     root.querySelector<HTMLElement>('[data-action="go-to-issue"]')?.click();
     expect(onGoToIssue).toHaveBeenCalledWith(issue);
+  });
+
+  it("lists the errors before the warnings, whatever order they were found in", () => {
+    const validation = new ValidationStore();
+    validation.setIssues("document", [
+      { ...issue, id: "w1", severity: "warning", message: "A warning." },
+      { ...issue, id: "e1", severity: "error", message: "An error." },
+    ]);
+    const root = document.createElement("div");
+    renderOutputSection(root, {
+      validation,
+      controller: fakeController([]),
+      onGoToIssue: vi.fn(),
+    });
+    expect(
+      [...root.querySelectorAll<HTMLElement>(".output-section__problem")].map(
+        (item) => item.dataset.issue,
+      ),
+    ).toEqual(["e1", "w1"]);
   });
 
   it("re-renders when the validation store changes", () => {

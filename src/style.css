@@ -1181,8 +1181,19 @@ wuik-button[hidden] {
   display: none;
 }
 
-.state-editor__statedef-body > div {
+.state-editor__statedef-body > div,
+.state-editor__statedef-body > .state-editor__text {
   flex-basis: 100%;
+  min-width: 0;
+}
+
+/* A state's text is long: read it on a few lines, the field scrolls. */
+.state-editor__text {
+  --wuik-code-field-height: clamp(8rem, 28vh, 16rem);
+}
+
+.state-editor__text[hidden] {
+  display: none;
 }
 
 /*
@@ -1425,147 +1436,6 @@ wuik-button[hidden] {
   overflow-wrap: anywhere;
 }
 
-/*
- * The code field: a transparent textarea over a coloured copy of its text, with
- * the line numbers beside them. The text, the layer and the numbers share one
- * font and one line height, or the colours would drift from the caret.
- */
-.code-editor {
-  display: flex;
-  flex-direction: column;
-  gap: var(--wuik-space-1);
-  min-width: 0;
-}
-
-.code-editor__frame {
-  display: flex;
-  height: clamp(12rem, 45vh, 32rem);
-  overflow: hidden;
-  background: var(--wuik-color-surface);
-  border: var(--wuik-border-width) solid var(--wuik-color-border-control);
-  border-radius: var(--wuik-radius-control);
-}
-
-.code-editor__frame:focus-within {
-  outline: var(--wuik-focus-ring-width) solid var(--wuik-color-focus);
-  outline-offset: calc(-1 * var(--wuik-focus-ring-width));
-}
-
-.code-editor__gutter,
-.code-editor__layer,
-.code-editor__input {
-  margin: 0;
-  padding: var(--wuik-space-2) var(--wuik-space-3);
-  font-family: var(--wuik-font-family-mono);
-  font-size: var(--wuik-font-size-sm);
-  line-height: 1.5;
-  tab-size: 4;
-  box-sizing: border-box;
-}
-
-.code-editor__gutter {
-  flex: 0 0 auto;
-  min-width: 3rem;
-  padding-right: var(--wuik-space-2);
-  overflow: hidden;
-  text-align: right;
-  color: var(--wuik-color-text-muted);
-  border-right: var(--wuik-border-width) solid var(--wuik-color-border);
-  user-select: none;
-}
-
-/* The numbers stop above the horizontal scrollbar of the field, like its text. */
-.code-editor__gutter::after {
-  content: "";
-  display: block;
-  height: 1.5rem;
-}
-
-.code-editor__gutter .is-problem {
-  background: var(--wuik-color-error);
-  color: var(--wuik-color-on-error);
-  font-weight: var(--wuik-font-weight-bold);
-}
-
-.code-editor__surface {
-  position: relative;
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.code-editor__layer,
-.code-editor__input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  white-space: pre;
-  overflow-wrap: normal;
-}
-
-.code-editor__layer {
-  overflow: hidden;
-  color: var(--wuik-color-text);
-  pointer-events: none;
-  padding-bottom: calc(var(--wuik-space-2) + 1.5rem);
-}
-
-.code-editor__input {
-  overflow: auto;
-  resize: none;
-  color: transparent;
-  caret-color: var(--wuik-color-text);
-  background: transparent;
-  border: 0;
-  outline: none;
-}
-
-.code-editor__input::selection {
-  color: transparent;
-  background: color-mix(in srgb, var(--wuik-color-focus) 40%, transparent);
-}
-
-.code-editor__token--comment {
-  color: var(--wuik-color-text-muted);
-  font-style: italic;
-}
-
-.code-editor__token--string {
-  color: var(--wuik-color-warning);
-}
-
-.code-editor__token--number {
-  color: var(--wuik-color-primary);
-}
-
-.code-editor__token--keyword {
-  color: var(--wuik-color-primary);
-  font-weight: var(--wuik-font-weight-bold);
-}
-
-.code-editor__token--controller {
-  color: var(--wuik-color-success);
-}
-
-.code-editor__hint,
-.code-editor__problem {
-  margin: 0;
-  font-size: var(--wuik-font-size-sm);
-}
-
-.code-editor__hint {
-  color: var(--wuik-color-text-muted);
-}
-
-.code-editor__problem {
-  padding-left: var(--wuik-space-2);
-  border-left: var(--wuik-border-width-strong) solid var(--wuik-color-error);
-}
-
-.code-editor__problem[hidden] {
-  display: none;
-}
-
 /* An input drawn (commands/command-input.ts): arrows and button letters in one run, signs small beside their key. */
 .command-input {
   display: inline-flex;
@@ -1689,4 +1559,14 @@ wuik-button[hidden] {
   overflow-wrap: anywhere;
   font-family: var(--wuik-font-family-mono);
   font-size: var(--wuik-font-size-sm);
+}
+
+/* The axis of the selected sprite: two numbers beside the picture's actions. */
+.sprite-browser__axis {
+  display: flex;
+  gap: var(--wuik-space-3);
+}
+
+.sprite-browser__axis wuik-text-input {
+  width: 7rem;
 }

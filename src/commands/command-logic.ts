@@ -149,6 +149,49 @@ export function renameLinkedCommand(
 }
 
 /**
+ * Adds a `ChangeState` to `targetState` triggered by `command = "<name>"`, last
+ * in the always-run state -1 (the one a `.cmd` holds), which a new `.cmd`
+ * does not have yet: it is made then. The game checks it after the others.
+ * Never mutates `states`.
+ */
+export function addLinkedChange(
+  states: readonly StateDef[],
+  commandName: string,
+  targetState: number,
+): StateDef[] {
+  const controller: Controller = {
+    type: CHANGE_STATE_TYPE,
+    triggers: [commandTrigger(commandName)],
+    parameters: { value: String(targetState) },
+  };
+  if (states.length === 0) {
+    return [
+      {
+        number: -1,
+        type: "U",
+        moveType: "I",
+        physics: "U",
+        anim: 0,
+        ctrl: false,
+        powerAdd: 0,
+        juggle: 0,
+        faceP2: false,
+        hitDefPersist: false,
+        moveHitPersist: false,
+        hitCountPersist: false,
+        sprPriority: 0,
+        controllers: [controller],
+      },
+    ];
+  }
+  const [first, ...rest] = states;
+  return [
+    { ...first, controllers: [...first.controllers, controller] },
+    ...rest,
+  ];
+}
+
+/**
  * Creates, updates, or removes the `ChangeState` controller linking
  * `commandName` to `targetState` (`null` removes the link). Never mutates
  * `states`. Every other controller — including ones this editor didn't

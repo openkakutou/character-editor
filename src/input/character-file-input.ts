@@ -451,7 +451,7 @@ function resolveRequiredReference(
 
 /** What a required file the folder does not give is reported as: named when the `.def` names it, else by its key. */
 function missingFile(
-  kind: "air" | "cns",
+  kind: "air" | "cns" | "sff",
   key: string,
   result: { status: string; referencedName?: string },
 ): UnreadableFile {
@@ -588,14 +588,22 @@ export async function loadCharacterFromChosenDef(
   const spriteOptional =
     references.modelFile.trim() !== "" && references.spriteFile.trim() === "";
   let sffEntry: GatheredFile | undefined;
+  let sffMissing: UnreadableFile | undefined;
   if (!spriteOptional) {
     const sffResolved = resolveRequiredReference(
       "sff",
       references.spriteFile,
       files,
     );
-    if (!sffResolved.ok) return sffResolved.result;
-    sffEntry = sffResolved.entry;
+    if (sffResolved.ok) {
+      sffEntry = sffResolved.entry;
+    } else if (sffResolved.result.status === "reference-not-found") {
+      // Opened with a sheet that holds no sprite, and said to be missing: the
+      // sprites imported meanwhile are written to it when saving.
+      sffMissing = missingFile("sff", "sprite", sffResolved.result);
+    } else {
+      return sffResolved.result;
+    }
   }
   const cnsResolved = resolveRequiredReference(
     "cns",
@@ -646,6 +654,7 @@ export async function loadCharacterFromChosenDef(
     air: new Uint8Array(0),
     cns: new Uint8Array(0),
   } as LoadedFileBytes;
+  if (sffMissing !== undefined) unreadable.push(sffMissing);
   if (!airResolved.ok) {
     unreadable.push(missingFile("air", "anim", airResolved.result));
   }

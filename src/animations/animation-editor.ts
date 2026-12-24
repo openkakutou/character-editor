@@ -365,6 +365,7 @@ export function renderAnimationEditor(
       const isOpen = expanded.has(number);
       parts.body.hidden = !isOpen;
       parts.toggle.toggleAttribute("expanded", isOpen);
+      if (isOpen) parts.state.ensureBuilt();
     }
     detailEmpty.hidden = expanded.size > 0;
     detail.appendChild(detailEmpty);
@@ -400,7 +401,11 @@ export function renderAnimationEditor(
   interface OpenAnimation {
     toggle: HTMLElement;
     body: HTMLElement;
-    state: { stopPlayback: () => void; showCurrent: () => void };
+    state: {
+      ensureBuilt: () => unknown;
+      stopPlayback: () => void;
+      showCurrent: () => void;
+    };
   }
 
   function renderAnimationPanel(anim: Animation): OpenAnimation {
@@ -423,7 +428,20 @@ export function renderAnimationEditor(
     const body = document.createElement("div");
     body.className = "animation-editor__animation-body";
     body.dataset.animation = String(anim.number);
-    const state = renderAnimationBody(body, anim);
+    // The frames, the stage and the boxes are built when the animation is
+    // opened, not for every animation of the list at once: a sheet of 400
+    // animations and 5,000 frames is a few hundred elements to draw, not
+    // tens of thousands.
+    let built: { stopPlayback: () => void; showCurrent: () => void } | null =
+      null;
+    const state = {
+      ensureBuilt: () => {
+        if (built === null) built = renderAnimationBody(body, anim);
+        return built;
+      },
+      stopPlayback: () => built?.stopPlayback(),
+      showCurrent: () => state.ensureBuilt().showCurrent(),
+    };
     return { toggle, body, state };
   }
 

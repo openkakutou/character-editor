@@ -180,6 +180,26 @@ describe("renderAnimationEditor — animation/frame CRUD and reorder", () => {
     expect(root.querySelector('[data-animation="0"]')).not.toBeNull();
   });
 
+  it("draws the frames of an animation when it is opened, not those of the whole list", () => {
+    const root = document.createElement("div");
+    const animations = [1, 2, 3].map((number) => ({
+      number,
+      frames: [frame(), frame()],
+      loopStart: 0,
+    }));
+    renderAnimationEditor(root, fixtureCharacter({ animations }), null, [], {
+      onChange: vi.fn(),
+    });
+    expect(root.querySelectorAll('[data-action="add-frame"]')).toHaveLength(0);
+
+    toggleAnimation(root, 2);
+    expect(root.querySelectorAll('[data-action="add-frame"]')).toHaveLength(1);
+    expect(frameRows(root, 2)).toHaveLength(2);
+
+    toggleAnimation(root, 3);
+    expect(root.querySelectorAll('[data-action="add-frame"]')).toHaveLength(2);
+  });
+
   it("numbers a second added animation one past the highest existing number", () => {
     const root = document.createElement("div");
     const onChange = vi.fn();

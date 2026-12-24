@@ -70,6 +70,7 @@ import {
   pickReplacementFile,
 } from "./problems/replace-file.ts";
 import { createExportController } from "./save/export-controller.ts";
+import { readStateText } from "./save/state-text.ts";
 import { checkBlockBody } from "./scripts/script-check.ts";
 import { createAppShell } from "./shell/app-shell.ts";
 import { createEmptyAnimationDialog } from "./shell/empty-animation-dialog.ts";
@@ -260,6 +261,10 @@ export function renderApp(
   // handle to ask it to reflect a history change from the outside.
   let paletteEditorHandle: PaletteEditorHandle | null = null;
   let commandEditorHandle: CommandEditorHandle | null = null;
+  // A sprite edit is made in the Sprites section: the Animations section, which
+  // checks its frames against the sprites, is drawn again when it is opened.
+  let animationsStale = false;
+  const pendingDraws = new Map<SectionId, () => void>();
 
   const shell = createAppShell({
     version,
@@ -268,6 +273,14 @@ export function renderApp(
     onExport: requestExport,
     onHelp: () => helpDialog.open(),
     onOpenAnother: () => void openAnotherCharacter(),
+    onShow: (id) => {
+      const draw = pendingDraws.get(id);
+      if (draw !== undefined) {
+        pendingDraws.delete(id);
+        draw();
+      }
+      if (id === "animations" && animationsStale) rerenderAnimationEditor();
+    },
     onNavigate: (id) => {
       if (id === "output") void exportController.preview();
     },
@@ -382,13 +395,18 @@ export function renderApp(
   /** Re-runs the validation rules and rebuilds the registry's sources from the live state. */
   function revalidate(): void {
     const doc = getCharacterDocument();
-    validation.setIssues(
-      DOCUMENT_SOURCE,
-      doc === null ? [] : validateCharacterDocument(doc),
-    );
-    validation.setIssues(LOAD_SOURCE, loadIssues(doc?.unreadable ?? []));
-    validation.setIssues(ENGINE_SOURCE, engineIssues(engine.state.problem));
-    validation.setIssues(ACTION_SOURCE, actionIssues(actionProblems.values()));
+    validation.batch(() => {
+      validation.setIssues(
+        DOCUMENT_SOURCE,
+        doc === null ? [] : validateCharacterDocument(doc),
+      );
+      validation.setIssues(LOAD_SOURCE, loadIssues(doc?.unreadable ?? []));
+      validation.setIssues(ENGINE_SOURCE, engineIssues(engine.state.problem));
+      validation.setIssues(
+        ACTION_SOURCE,
+        actionIssues(actionProblems.values()),
+      );
+    });
   }
 
   // -- Problems banner -----------------------------------------------------
@@ -587,7 +605,7 @@ export function renderApp(
       return;
     }
     void confirmIncompleteExport().then((proceed) => {
-      if (proceed) void exportController.run();
+      if (proceed) void exportController.run({ useLastPreview: true });
     });
   }
 
@@ -688,10 +706,25 @@ export function renderApp(
     "state change",
   );
   /** What the States screen needs: the edit sink, the library's reading of a script's text, and the app's history for Ctrl+Z in a script field. */
+  /** Reads a `.cns` state as its file will have it, from the states as they now are; nothing when the character has no `.cns` to read. */
+  function stateTextReader(): StateEditorOptions["stateText"] {
+    return async (index) => {
+      const doc = getCharacterDocument();
+      if (doc === null || !doc.files.cns) return null;
+      return readStateText(
+        doc.files.cns,
+        doc.character.stateDefs,
+        index,
+        options.bridgeOptions,
+      );
+    };
+  }
+
   function stateEditorOptions(): StateEditorOptions {
     return {
       onChange: onStatesPatch,
       checkScriptBody: (body) => checkBlockBody(body, options.bridgeOptions),
+      stateText: stateTextReader(),
       onUndo: () => stepHistory("undo"),
       onRedo: () => stepHistory("redo"),
     };
@@ -725,6 +758,7 @@ export function renderApp(
   }
 
   function rerenderAnimationEditor(): void {
+    animationsStale = false;
     const doc = getCharacterDocument();
     if (!doc) return;
     const model = animationModel(doc.files);
@@ -762,32 +796,75 @@ export function renderApp(
     );
   }
 
+  /**
+   * Draws a section's editor now when it is on screen, else when it is next
+   * shown: an Undo or a locale change redraws one section, not eight (the
+   * state and animation lists of a large character are thousands of elements).
+   */
+  function drawWhenShown(
+    id: SectionId,
+    draw: () => void,
+    deferOthers: boolean,
+  ): void {
+    if (!deferOthers || shell.current === id) {
+      pendingDraws.delete(id);
+      draw();
+      return;
+    }
+    pendingDraws.set(id, draw);
+  }
+
   function renderDocumentBackedEditors(
     character: CharacterData,
     files: LoadedFileBytes,
+    deferOthers = false,
   ): void {
-    renderCharacteristicsEditor(shell.content.identity, character, {
-      onChange: onIdentityPatch,
-    });
-    renderSpriteBrowser(shell.content.sprites, character, files.sff, [], {
-      paletteBytes: files.defaultPalette?.bytes ?? null,
-      problems: problemSink,
-      onEngineFailure: (error) => engine.report(error),
-      onSpriteEdit: (edit) => {
-        addSpriteEdit(edit);
-        refreshChrome();
-        rerenderAnimationEditor();
-      },
-    });
-    renderStateEditor(shell.content.states, character, stateEditorOptions());
-    rerenderAnimationEditor();
+    drawWhenShown(
+      "identity",
+      () =>
+        renderCharacteristicsEditor(shell.content.identity, character, {
+          onChange: onIdentityPatch,
+        }),
+      deferOthers,
+    );
+    drawWhenShown(
+      "sprites",
+      () =>
+        renderSpriteBrowser(shell.content.sprites, character, files.sff, [], {
+          paletteBytes: files.defaultPalette?.bytes ?? null,
+          problems: problemSink,
+          onEngineFailure: (error) => engine.report(error),
+          onSpriteEdit: (edit) => {
+            addSpriteEdit(edit);
+            refreshChrome();
+            animationsStale = true;
+          },
+        }),
+      deferOthers,
+    );
+    drawWhenShown(
+      "states",
+      () =>
+        renderStateEditor(
+          shell.content.states,
+          character,
+          stateEditorOptions(),
+        ),
+      deferOthers,
+    );
+    drawWhenShown("animations", rerenderAnimationEditor, deferOthers);
     // Sound edits are undoable, so the browser follows Undo/Redo like the
     // sprite browser: the open groups and the selected sound survive the
     // re-render (they live per root), only playback stops.
-    renderSoundBrowser(shell.content.sounds, character, files, {
-      editing: soundEditing(files),
-      problems: problemSink,
-    });
+    drawWhenShown(
+      "sounds",
+      () =>
+        renderSoundBrowser(shell.content.sounds, character, files, {
+          editing: soundEditing(files),
+          problems: problemSink,
+        }),
+      deferOthers,
+    );
   }
 
   /**
@@ -888,7 +965,7 @@ export function renderApp(
    */
   function onHistoryChange(): void {
     const doc = getCharacterDocument();
-    if (doc) renderDocumentBackedEditors(doc.character, doc.files);
+    if (doc) renderDocumentBackedEditors(doc.character, doc.files, true);
     if (doc && unreadableKey() !== mountedUnreadableKey) {
       // A file was replaced or put back: the editors built from it start over.
       mountResourceEditors(doc.character, doc.files);

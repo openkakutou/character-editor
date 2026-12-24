@@ -5,3 +5,5 @@
 **Depends on:** `modules/wasm.md` (for `loadCmd`, `CommandFile`/`Command`/`StateDef`/`Controller`), `modules/i18n.md`
 
 Item 025 (decision 025): `command-input.ts` is the port of Ikemen GO's input reading (parse, draw); `command-logic.ts` lists the `ChangeState` of a command (`linkedChanges`), moves, retargets and removes one (`moveLinkedChange`, `setLinkedChangeTarget`, `removeLinkedChange`) and says why an input is refused (`inputProblem`). The row shows the input drawn and the "Leads to" lines, in the order of state -1.
+
+- "Leads to" is the only place for the states of a command (edit, reorder, remove, add through `addLinkedChange`); there is no "Target state" field.

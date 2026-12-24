@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getI18n, initAppI18n } from "../i18n/i18n.ts";
 import type { CharacterData, StateDef } from "../wasm/types.ts";
-import { renderStateEditor } from "./state-editor.ts";
+import { STATE_TEXT_REFRESH_MS, renderStateEditor } from "./state-editor.ts";
 
 function fixtureCharacter(
   overrides: Partial<CharacterData> = {},
@@ -572,6 +572,7 @@ describe("renderStateEditor", () => {
     expect(lastPatch.stateDefs).toHaveLength(3);
     const added = lastPatch.stateDefs?.find((s) => s.number === 201);
     expect(added?.controllers).toEqual([]);
+    expect(added?.written).toEqual({ ctrl: "0" });
   });
 
   it("starts numbering from 0 when creating the first StateDef", () => {
@@ -735,5 +736,70 @@ describe("renderStateEditor list keyboard (item 031)", () => {
     );
     expect(tabIndexes(root)).toEqual([-1, -1, 0]);
     root.remove();
+  });
+
+  it("shows the text of an opened state as its file has it, read only, and none when the file does not give it", async () => {
+    const root = document.createElement("div");
+    const stateText = vi.fn(async (index: number) =>
+      index === 0 ? "[Statedef 0]\ntype = S" : null,
+    );
+    renderStateEditor(
+      root,
+      fixtureCharacter({
+        stateDefs: [stateDef({ number: 0 }), stateDef({ number: 200 })],
+      }),
+      { onChange: vi.fn(), stateText },
+    );
+    expect(stateText).not.toHaveBeenCalled();
+
+    click(
+      root.querySelector('.state-editor__statedef-toggle[data-statedef="0"]'),
+    );
+    click(
+      root.querySelector('.state-editor__statedef-toggle[data-statedef="200"]'),
+    );
+    await vi.waitFor(() => expect(stateText).toHaveBeenCalledTimes(2));
+    expect(stateText.mock.calls.map(([index]) => index)).toEqual([0, 1]);
+
+    const first = root.querySelector<HTMLElement & { value: string }>(
+      '[data-statedef="0"].state-editor__statedef-body wuik-code-field',
+    );
+    expect(first?.hasAttribute("readonly")).toBe(true);
+    expect(first?.value).toBe("[Statedef 0]\ntype = S");
+    expect(first?.hidden).toBe(false);
+    const second = root.querySelector<HTMLElement>(
+      '[data-statedef="200"].state-editor__statedef-body wuik-code-field',
+    );
+    expect(second?.hidden).toBe(true);
+  });
+
+  it("reads the text of the open state again after an edit made in the forms", async () => {
+    vi.useFakeTimers();
+    try {
+      const root = document.createElement("div");
+      let shown = "first";
+      const stateText = vi.fn(async () => shown);
+      renderStateEditor(
+        root,
+        fixtureCharacter({ stateDefs: [stateDef({ number: 0 })] }),
+        { onChange: vi.fn(), stateText },
+      );
+      click(
+        root.querySelector('.state-editor__statedef-toggle[data-statedef="0"]'),
+      );
+      await vi.advanceTimersByTimeAsync(0);
+      const field = root.querySelector<HTMLElement & { value: string }>(
+        "wuik-code-field",
+      );
+      expect(field?.value).toBe("first");
+
+      shown = "second";
+      click(root.querySelector('[data-action="add-controller"]'));
+      expect(field?.value).toBe("first");
+      await vi.advanceTimersByTimeAsync(STATE_TEXT_REFRESH_MS);
+      expect(field?.value).toBe("second");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

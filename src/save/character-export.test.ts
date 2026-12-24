@@ -7,6 +7,7 @@ import type { SoundEdit } from "../sounds/sound-edits.ts";
 import type { SpriteEdit } from "../sprites/sprite-edits.ts";
 import { resetWasmBridgeForTests } from "../wasm/bridge.ts";
 import type { WasmBridgeOptions } from "../wasm/bridge.ts";
+import type { SffSaveRun } from "../wasm/sff-save.ts";
 import { decodeSndSound, resetSndBridgeForTests } from "../wasm/snd-bridge.ts";
 import type { CharacterData, CommandFile } from "../wasm/types.ts";
 import { exportCharacterFiles } from "./character-export.ts";
@@ -64,38 +65,225 @@ function okSave(bytes: Uint8Array) {
 }
 
 describe("exportCharacterFiles", () => {
-  it("blocks export and lists the specific pending sprite edits, without calling any save function", async () => {
+  describe("the sprite sheet", () => {
     const edits: SpriteEdit[] = [
-      { kind: "delete", group: 0, image: 0 },
+      { kind: "delete", group: 5, image: 0 },
       {
         kind: "add",
         group: 1,
         image: 2,
-        pixels: new Uint8Array(),
+        pixels: new Uint8Array(4),
         width: 1,
         height: 1,
+        axisX: 3,
+        axisY: 4,
       },
     ];
-    const doc = baseDocument({ spriteEdits: edits });
-    const saveDef = okSave(textBytes("def"));
-    const saveAir = okSave(textBytes("air"));
-    const saveCns = okSave(textBytes("cns"));
-    const saveCmd = okSave(textBytes("cmd"));
-
-    const result = await exportCharacterFiles(doc, {
-      saveDef,
-      saveAir,
-      saveCns,
-      saveCmd,
+    const withSheet = () =>
+      baseDocument({
+        character: baseCharacter({
+          spriteFile: "sprites/x.sff",
+          sprites: [
+            {
+              index: 5,
+              sprites: [
+                {
+                  group: 5,
+                  image: 0,
+                  width: 1,
+                  height: 1,
+                  axisX: 0,
+                  axisY: 0,
+                  palette: 0,
+                },
+              ],
+            },
+          ],
+        }),
+        files: { ...baseDocument().files, sff: textBytes("ORIGINAL-SHEET") },
+        spriteEdits: edits,
+      });
+    const others = () => ({
+      saveDef: okSave(textBytes("def")),
+      saveAir: okSave(textBytes("air")),
+      saveCns: okSave(textBytes("cns")),
+      saveCmd: okSave(textBytes("cmd")),
     });
 
-    expect(result.ok).toBe(false);
-    if (result.ok) throw new Error("expected a blocked result");
-    expect(result.reason).toEqual({ kind: "pending-sprite-edits", edits });
-    expect(saveDef).not.toHaveBeenCalled();
-    expect(saveAir).not.toHaveBeenCalled();
-    expect(saveCns).not.toHaveBeenCalled();
-    expect(saveCmd).not.toHaveBeenCalled();
+    it("writes the sheet under its own name, from the original bytes sent once and the edits in the library's words", async () => {
+      const saveSheet = vi.fn(async (_run: SffSaveRun) => ({
+        ok: true as const,
+        bytes: textBytes("NEW-SHEET"),
+      }));
+      const result = await exportCharacterFiles(withSheet(), {
+        ...others(),
+        saveSheet,
+      });
+      expect(result.ok).toBe(true);
+      if (!result.ok) throw new Error("expected ok");
+      const sheet = result.files.find((f) => f.kind === "sff");
+      expect(sheet?.fileName).toBe("x.sff");
+      expect(sheet?.unchanged).toBe(false);
+      expect(new TextDecoder().decode(sheet?.bytes)).toBe("NEW-SHEET");
+      expect(saveSheet).toHaveBeenCalledTimes(1);
+      const run = saveSheet.mock.calls[0][0];
+      expect(new TextDecoder().decode(run.original)).toBe("ORIGINAL-SHEET");
+      expect(JSON.parse(run.editsJSON)).toEqual([
+        { kind: "delete", group: 5, image: 0 },
+        {
+          kind: "add",
+          group: 1,
+          image: 2,
+          width: 1,
+          height: 1,
+          colors: "rgba",
+          pixels: 0,
+          axisX: 3,
+          axisY: 4,
+        },
+      ]);
+      expect(run.buffers).toHaveLength(1);
+    });
+
+    it("writes no sheet when no sprite was edited", async () => {
+      const saveSheet = vi.fn();
+      const doc = withSheet();
+      doc.spriteEdits = [];
+      const result = await exportCharacterFiles(doc, {
+        ...others(),
+        saveSheet,
+      });
+      if (!result.ok) throw new Error("expected ok");
+      expect(result.files.map((f) => f.kind)).not.toContain("sff");
+      expect(saveSheet).not.toHaveBeenCalled();
+    });
+
+    it("blocks the save with the library's refusal worded for a creator", async () => {
+      const result = await exportCharacterFiles(withSheet(), {
+        ...others(),
+        saveSheet: async () => ({
+          ok: false,
+          error:
+            "sprite (group 1, image 2): the image has 400 colours, a v1 sheet holds 255 and a transparent one (Ikemen GO does not read true colour in a v1 sheet): reduce its colours first",
+        }),
+      });
+      expect(result).toEqual({
+        ok: false,
+        reason: {
+          kind: "serialize-error",
+          fileKind: "sff",
+          fileName: "x.sff",
+          message:
+            "Sprite 1, 2: the image has 400 colours and this sprite sheet holds 255 and a transparent one. Reduce its colours (an indexed PNG of at most 255 colours), then import it again.",
+        },
+      });
+    });
+
+    it("does not write a stand-in for a sheet that could not be read", async () => {
+      const saveSheet = vi.fn();
+      const doc = withSheet();
+      doc.unreadable = [
+        { kind: "sff", fileName: "x.sff", detail: "unreadable" },
+      ];
+      const result = await exportCharacterFiles(doc, {
+        ...others(),
+        saveSheet,
+      });
+      if (!result.ok) throw new Error("expected ok");
+      expect(result.files.map((f) => f.kind)).not.toContain("sff");
+      expect(saveSheet).not.toHaveBeenCalled();
+    });
+
+    it("writes a sheet the folder lacked, from the stand-in, when the .def names it, and not when it names none", async () => {
+      const missing = [
+        {
+          kind: "sff" as const,
+          fileName: "x.sff",
+          detail: "x.sff: file not found in the folder",
+          missing: true as const,
+        },
+      ];
+      const saveSheet = vi.fn(async (_run: SffSaveRun) => ({
+        ok: true as const,
+        bytes: textBytes("NEW-SHEET"),
+      }));
+      const named = withSheet();
+      named.unreadable = missing;
+      const result = await exportCharacterFiles(named, {
+        ...others(),
+        saveSheet,
+      });
+      if (!result.ok) throw new Error("expected ok");
+      expect(result.files.find((f) => f.kind === "sff")?.fileName).toBe(
+        "x.sff",
+      );
+
+      const unnamed = withSheet();
+      unnamed.character.spriteFile = "";
+      unnamed.unreadable = [{ ...missing[0], fileName: "sprite" }];
+      saveSheet.mockClear();
+      const second = await exportCharacterFiles(unnamed, {
+        ...others(),
+        saveSheet,
+      });
+      if (!second.ok) throw new Error("expected ok");
+      expect(second.files.map((f) => f.kind)).not.toContain("sff");
+      expect(saveSheet).not.toHaveBeenCalled();
+    });
+
+    it("tells the progress when the writing starts and ends", async () => {
+      const told: (number | null)[] = [];
+      await exportCharacterFiles(withSheet(), {
+        ...others(),
+        saveSheet: async () => ({ ok: true, bytes: textBytes("N") }),
+        onSheet: (bytes) => told.push(bytes),
+      });
+      expect(told).toEqual([14, null]);
+    });
+
+    it("reads a moved sprite's picture from the original sheet to write it again under its new axis", async () => {
+      const doc = withSheet();
+      doc.spriteEdits = [
+        { kind: "move", group: 5, image: 0, axisX: 9, axisY: 8 },
+      ];
+      const resolveSpritePixels = vi.fn(async () => [
+        {
+          ok: true as const,
+          pixels: new Uint8Array([1, 2, 3, 255]),
+          width: 1,
+          height: 1,
+        },
+      ]);
+      const saveSheet = vi.fn(async (_run: SffSaveRun) => ({
+        ok: true as const,
+        bytes: textBytes("N"),
+      }));
+      await exportCharacterFiles(doc, {
+        ...others(),
+        saveSheet,
+        resolveSpritePixels,
+      });
+      expect(resolveSpritePixels).toHaveBeenCalledWith(
+        doc.files.sff,
+        [[5, 0]],
+        null,
+        undefined,
+      );
+      const run = saveSheet.mock.calls[0][0];
+      expect(JSON.parse(run.editsJSON)).toEqual([
+        {
+          kind: "replace",
+          group: 5,
+          image: 0,
+          width: 1,
+          height: 1,
+          colors: "rgba",
+          pixels: 0,
+          axisX: 9,
+          axisY: 8,
+        },
+      ]);
+    });
   });
 
   it("leaves out a .air or .cns the folder did not have, and writes no stand-in for it", async () => {
@@ -761,7 +949,8 @@ describe("exportCharacterFiles: the .zss state scripts (real WASM)", () => {
     expect(result.leftOut).toEqual([
       {
         fileName: "moves.zss",
-        message: 'line 8: unterminated block header "[oops"',
+        message:
+          'State 210 (type: C, physics: ?), line 2: unterminated block header "[oops"',
       },
     ]);
   });

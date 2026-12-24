@@ -9,3 +9,5 @@
 **Depends on:** `modules/wasm.md` (`resolveSpritePixels`, `CharacterData`), `modules/i18n.md`, `@openkakutou/web-ui-kit` (`<wuik-viewport>`, `<wuik-button>`, `<wuik-panel>`)
 
 Previews carry a request token and show a placeholder with Retry on failure; import and replace failures appear under their control as inline errors that count on the Sprites badge and leave the registry when dismissed or when the screen is rebuilt.
+
+- `MoveSpriteEdit` (axis) merges into a pending add/replace; the sprite panel has `axisX`/`axisY` number fields. All sprite edits are saved (the old "cannot be saved yet" note is `sprites.saveNote`).

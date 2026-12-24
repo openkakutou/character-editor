@@ -22,6 +22,7 @@ import {
   type SectionId,
   sectionNumber,
 } from "./sections.ts";
+import { sheetProgressText } from "./sheet-progress.ts";
 import { COMPACT_QUERY, createThemeSwitch } from "./theme-switch.ts";
 
 const APP_TITLE = "Character Editor";
@@ -37,6 +38,8 @@ export interface AppShellOptions {
   onOpenAnother: () => void;
   /** Called after the user chose a section (click or drawer), before focus moves to its heading. */
   onNavigate?: (id: SectionId) => void;
+  /** Called each time a section is brought on screen, however it was reached. */
+  onShow?: (id: SectionId) => void;
 }
 
 export interface AppShell {
@@ -331,7 +334,10 @@ export function createAppShell(options: AppShellOptions): AppShell {
               })
             : label;
         setAria(exportButton, "aria-busy", "true");
-        saveStatus.textContent = t("export.working", "Saving…");
+        saveStatus.textContent =
+          exportState.sheetBytes === undefined
+            ? t("export.working", "Saving…")
+            : sheetProgressText(exportState.sheetBytes);
         return;
       case "saved":
         exportButton.textContent = label;
@@ -450,6 +456,7 @@ export function createAppShell(options: AppShellOptions): AppShell {
     nav.current = id;
     document.title = documentTitle();
     if (drawerOpen) closeDrawer({ restoreFocus: false });
+    options.onShow?.(id);
     if (goOptions.focus) headers.get(id)?.focusHeading();
   }
 

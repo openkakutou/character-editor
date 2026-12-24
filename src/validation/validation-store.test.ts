@@ -59,4 +59,20 @@ describe("ValidationStore", () => {
     expect(store.hasRun).toBe(false);
     expect(store.issues).toEqual([]);
   });
+
+  it("tells its listeners once for several sources replaced in a batch, and not at all for an empty batch", () => {
+    const store = new ValidationStore();
+    const listener = vi.fn();
+    store.subscribe(listener);
+
+    store.batch(() => {
+      store.setIssues("a", []);
+      store.setIssues("b", []);
+      store.setIssues("c", []);
+    });
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    store.batch(() => {});
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
 });

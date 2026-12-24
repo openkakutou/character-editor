@@ -62,6 +62,11 @@ describe("script left out dialog", () => {
       "script-left-out-proceed",
     ]);
     expect(buttons[0].hasAttribute("autofocus")).toBe(true);
+    // The advised choice is the highlighted one.
+    expect(buttons.map((b) => b.getAttribute("variant"))).toEqual([
+      "primary",
+      "secondary",
+    ]);
 
     const back = dialog.confirm(left);
     press(element, "script-left-out-cancel");
