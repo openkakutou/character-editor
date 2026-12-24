@@ -13,6 +13,7 @@
 // dropping the edit quietly. `.zss` is never edited (this app has no `.zss`
 // editor) -- it is passed through byte-for-byte when supplied, omitted
 // otherwise. See .vibe/decisions/009-export-scope-input-files-only-block-on-unwritable-sprite-edits.md.
+import { fillEmptyAnimations } from "../animations/animation-logic.ts";
 import type { CharacterDocument } from "../document/character-document.ts";
 import { t } from "../i18n/i18n.ts";
 import { buildEditedSnd as defaultBuildEditedSnd } from "../sounds/sound-editing.ts";
@@ -200,6 +201,11 @@ function blockedBySerializeError(
   };
 }
 
+/** Whether the folder had no file of this kind, so the loaded bytes are an empty stand-in. */
+function isMissing(doc: CharacterDocument, kind: "air" | "cns"): boolean {
+  return doc.unreadable.some((file) => file.kind === kind && file.missing);
+}
+
 /**
  * Computes every file Export can currently produce from `doc`, or the one
  * reason it can't. Sprite edits are checked first: if any are pending, this
@@ -238,26 +244,6 @@ export async function exportCharacterFiles(
     return blockedBySerializeError("def", defFileName, defResult.error);
   }
 
-  const airFileName = fileNameFor("air", doc.character.animationFile);
-  const airResult = await saveAirFn(
-    doc.files.air,
-    doc.character.animations,
-    options.bridgeOptions,
-  );
-  if (!airResult.ok) {
-    return blockedBySerializeError("air", airFileName, airResult.error);
-  }
-
-  const cnsFileName = fileNameFor("cns", doc.character.constantsFile);
-  const cnsResult = await saveCnsFn(
-    doc.files.cns,
-    doc.character.stateDefs,
-    options.bridgeOptions,
-  );
-  if (!cnsResult.ok) {
-    return blockedBySerializeError("cns", cnsFileName, cnsResult.error);
-  }
-
   const files: ExportedFile[] = [
     {
       kind: "def",
@@ -265,19 +251,48 @@ export async function exportCharacterFiles(
       bytes: defResult.bytes,
       unchanged: bytesEqual(defResult.bytes, doc.files.def),
     },
-    {
+  ];
+
+  // A `.air` or `.cns` the folder did not have is left out, not written from
+  // an empty stand-in: the export dialog named it before this point.
+  if (!isMissing(doc, "air")) {
+    const airFileName = fileNameFor("air", doc.character.animationFile);
+    // The library cannot write an empty animation that is read back as the
+    // next one's frames: it is written as those frames, what the user was
+    // warned of.
+    const airResult = await saveAirFn(
+      doc.files.air,
+      fillEmptyAnimations(doc.character.animations),
+      options.bridgeOptions,
+    );
+    if (!airResult.ok) {
+      return blockedBySerializeError("air", airFileName, airResult.error);
+    }
+    files.push({
       kind: "air",
       fileName: airFileName,
       bytes: airResult.bytes,
       unchanged: bytesEqual(airResult.bytes, doc.files.air),
-    },
-    {
+    });
+  }
+
+  if (!isMissing(doc, "cns")) {
+    const cnsFileName = fileNameFor("cns", doc.character.constantsFile);
+    const cnsResult = await saveCnsFn(
+      doc.files.cns,
+      doc.character.stateDefs,
+      options.bridgeOptions,
+    );
+    if (!cnsResult.ok) {
+      return blockedBySerializeError("cns", cnsFileName, cnsResult.error);
+    }
+    files.push({
       kind: "cns",
       fileName: cnsFileName,
       bytes: cnsResult.bytes,
       unchanged: bytesEqual(cnsResult.bytes, doc.files.cns),
-    },
-  ];
+    });
+  }
 
   if (shouldExportCmd(doc)) {
     const cmdFileName = fileNameFor("cmd", doc.character.commandFile);

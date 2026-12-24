@@ -1,3 +1,5 @@
+import type { WuikTextInputElement } from "@openkakutou/web-ui-kit";
+import { attachListNavigation } from "@openkakutou/web-ui-kit";
 import { t } from "../i18n/i18n.ts";
 import { tCount } from "../i18n/plural.ts";
 import {
@@ -26,9 +28,9 @@ import {
   spriteEditFor,
 } from "../sprites/sprite-edits.ts";
 import { createHelpHint } from "../ui/help-hint.ts";
-import { attachListNavigation } from "../ui/list-navigation.ts";
 import { focusKitControl } from "../ui/list-row.ts";
 import { createListRow } from "../ui/list-row.ts";
+import { createNumberCell } from "../ui/number-cell.ts";
 import { createViewportFit } from "../ui/viewport-fit.ts";
 // Animation editor (backlog item 006): create and edit `.air` animations —
 // add/remove/reorder Frames, edit each Frame's sprite reference and
@@ -56,6 +58,8 @@ import type {
 import { composeAnimationBox } from "./animation-box.ts";
 import {
   type ClsnResizeHandle,
+  type ReplacedAnimation,
+  emptyAnimationsReplaced,
   moveClsnBox,
   newAnimation,
   newClsnBox,
@@ -512,6 +516,12 @@ export function renderAnimationEditor(
         framesList.replaceChildren(
           emptyState(t("animations.noFramesYet", "No frames yet.")),
         );
+        const replaced = emptyAnimationsReplaced(animations).find(
+          (r) => r.number === anim.number,
+        );
+        if (replaced !== undefined) {
+          framesList.append(emptyReplacedNote(replaced));
+        }
       } else {
         framesList.replaceChildren(
           ...frames.map((frame, index) =>
@@ -694,6 +704,7 @@ export function renderAnimationEditor(
   ): HTMLElement {
     const button = document.createElement("wuik-button");
     button.setAttribute("variant", "secondary");
+    button.setAttribute("icon", "");
     button.dataset.action = action;
     button.setAttribute("aria-label", name);
     button.textContent = glyph;
@@ -736,6 +747,7 @@ export function renderAnimationEditor(
 
     const showButton = document.createElement("wuik-button");
     showButton.setAttribute("variant", "secondary");
+    showButton.setAttribute("icon", "");
     showButton.className = "animation-editor__frame-show";
     showButton.dataset.action = "show-frame";
     showButton.setAttribute(
@@ -747,20 +759,19 @@ export function renderAnimationEditor(
     showButton.textContent = number;
     showButton.addEventListener("click", handlers.onShow);
 
-    const timeInput = document.createElement("input");
-    timeInput.type = "number";
-    timeInput.className = "field-number";
-    timeInput.step = "1";
-    timeInput.dataset.field = "time";
-    timeInput.setAttribute(
-      "aria-label",
-      t("animations.frameDurationAriaLabel", "Frame {{index}} duration", {
-        index: number,
-      }),
-    );
-    timeInput.value = String(frame.time);
+    const timeInput = createNumberCell({
+      field: "time",
+      label: t(
+        "animations.frameDurationAriaLabel",
+        "Frame {{index}} duration",
+        {
+          index: number,
+        },
+      ),
+      value: frame.time,
+    });
 
-    timeInput.addEventListener("blur", () => {
+    timeInput.addEventListener("focusout", () => {
       const parsed = Number.parseInt(timeInput.value, 10);
       frame.time = Number.isInteger(parsed) ? parsed : frame.time;
       timeInput.value = String(frame.time);
@@ -843,41 +854,26 @@ export function renderAnimationEditor(
     warning: HTMLElement,
     onCommit: () => void,
   ): HTMLElement[] {
-    const groupInput = document.createElement("input");
-    groupInput.type = "number";
-    groupInput.className = "field-number";
-    groupInput.min = "0";
-    groupInput.step = "1";
-    groupInput.dataset.field = "group";
-    groupInput.setAttribute(
-      "aria-label",
-      t(
+    const groupInput = createNumberCell({
+      field: "group",
+      label: t(
         "animations.frameSpriteGroupAriaLabel",
         "Frame {{index}} sprite group",
-        {
-          index: String(index + 1),
-        },
+        { index: String(index + 1) },
       ),
-    );
-    groupInput.value = String(frame.group);
-
-    const imageInput = document.createElement("input");
-    imageInput.type = "number";
-    imageInput.className = "field-number";
-    imageInput.min = "0";
-    imageInput.step = "1";
-    imageInput.dataset.field = "image";
-    imageInput.setAttribute(
-      "aria-label",
-      t(
+      value: frame.group,
+      min: 0,
+    });
+    const imageInput = createNumberCell({
+      field: "image",
+      label: t(
         "animations.frameSpriteImageAriaLabel",
         "Frame {{index}} sprite image",
-        {
-          index: String(index + 1),
-        },
+        { index: String(index + 1) },
       ),
-    );
-    imageInput.value = String(frame.image);
+      value: frame.image,
+      min: 0,
+    });
 
     function commitSpriteRef(): void {
       const group = Number.parseInt(groupInput.value, 10);
@@ -904,8 +900,8 @@ export function renderAnimationEditor(
           );
     }
 
-    groupInput.addEventListener("blur", commitSpriteRef);
-    imageInput.addEventListener("blur", commitSpriteRef);
+    groupInput.addEventListener("focusout", commitSpriteRef);
+    imageInput.addEventListener("focusout", commitSpriteRef);
     refreshWarning();
     // The column names are above the frames, once.
     return [groupInput, imageInput];
@@ -925,10 +921,10 @@ export function renderAnimationEditor(
         index: String(index + 1),
       },
     );
-    let clipControl: HTMLInputElement | HTMLSelectElement;
+    let clipControl: HTMLElement;
     if (model) {
-      const select = document.createElement("select");
-      select.className = "field-select animation-editor__clip";
+      const select = document.createElement("wuik-select");
+      select.className = "animation-editor__clip";
       // A clip the model lacks stays selectable so it is never rewritten silently.
       const names = model.clips.includes(pose.clip)
         ? model.clips
@@ -939,18 +935,20 @@ export function renderAnimationEditor(
         option.textContent = name;
         select.append(option);
       }
-      select.value = pose.clip;
-      select.addEventListener("change", () => {
-        pose.clip = select.value;
+      select.setAttribute("value", pose.clip);
+      select.addEventListener("wuik-change", (event) => {
+        pose.clip = (event as CustomEvent<{ value: string }>).detail.value;
         refreshWarning();
         onCommit();
       });
       clipControl = select;
     } else {
-      const input = document.createElement("input");
-      input.type = "text";
-      input.value = pose.clip;
-      input.addEventListener("blur", () => {
+      const input = document.createElement(
+        "wuik-text-input",
+      ) as WuikTextInputElement;
+      input.setAttribute("compact", "");
+      input.setAttribute("value", pose.clip);
+      input.addEventListener("focusout", () => {
         pose.clip = input.value;
         onCommit();
       });
@@ -959,20 +957,15 @@ export function renderAnimationEditor(
     clipControl.dataset.field = "clip";
     clipControl.setAttribute("aria-label", clipLabel);
 
-    const tickInput = document.createElement("input");
-    tickInput.type = "number";
-    tickInput.className = "field-number";
-    tickInput.min = "0";
-    tickInput.step = "1";
-    tickInput.dataset.field = "tick";
-    tickInput.setAttribute(
-      "aria-label",
-      t("animations.frameTickAriaLabel", "Frame {{index}} tick", {
+    const tickInput = createNumberCell({
+      field: "tick",
+      label: t("animations.frameTickAriaLabel", "Frame {{index}} tick", {
         index: String(index + 1),
       }),
-    );
-    tickInput.value = String(pose.tick);
-    tickInput.addEventListener("blur", () => {
+      value: pose.tick,
+      min: 0,
+    });
+    tickInput.addEventListener("focusout", () => {
       pose.tick = parseTick(tickInput.value, pose.tick);
       tickInput.value = String(pose.tick);
       onCommit();
@@ -1016,8 +1009,8 @@ export function renderAnimationEditor(
     modelInfo: { clips: readonly string[] },
     onKindChange: () => void,
   ): HTMLElement[] {
-    const select = document.createElement("select");
-    select.className = "field-select animation-editor__kind";
+    const select = document.createElement("wuik-select");
+    select.className = "animation-editor__kind";
     select.dataset.field = "kind";
     select.setAttribute(
       "aria-label",
@@ -1039,12 +1032,13 @@ export function renderAnimationEditor(
       }
       select.append(option);
     }
-    select.value = frame.pose ? "pose" : "sprite";
-    select.addEventListener("change", () => {
-      if (select.value === "pose") {
+    select.setAttribute("value", frame.pose ? "pose" : "sprite");
+    select.addEventListener("wuik-change", (event) => {
+      const chosen = (event as CustomEvent<{ value: string }>).detail.value;
+      if (chosen === "pose") {
         const firstClip = modelInfo.clips[0];
         if (firstClip === undefined) {
-          select.value = "sprite";
+          select.setAttribute("value", "sprite");
           return;
         }
         toPoseFrame(frame, firstClip);
@@ -1631,7 +1625,7 @@ export function renderAnimationEditor(
         updateBox(kind, index, setClsnBoxBounds(x, y, w, h));
       }
       for (const input of [xInput, yInput, wInput, hInput]) {
-        input.addEventListener("blur", commitFields);
+        input.addEventListener("focusout", commitFields);
       }
 
       const removeButton = document.createElement("wuik-button");
@@ -1680,15 +1674,8 @@ export function renderAnimationEditor(
       field: string,
       value: number,
       label: string,
-    ): HTMLInputElement {
-      const input = document.createElement("input");
-      input.type = "number";
-      input.className = "field-number";
-      input.step = "1";
-      input.dataset.field = field;
-      input.setAttribute("aria-label", label);
-      input.value = String(value);
-      return input;
+    ): WuikTextInputElement {
+      return createNumberCell({ field, label, value });
     }
 
     addClsn1.addEventListener("click", () => {
@@ -2200,7 +2187,7 @@ export function renderAnimationEditor(
 
   function wrapField(
     labelText: string,
-    input: HTMLInputElement | HTMLSelectElement,
+    input: HTMLElement,
     help?: { label: string; text: string },
   ): HTMLElement {
     const label = document.createElement("label");
@@ -2242,6 +2229,19 @@ export function renderAnimationEditor(
       "animations.modelPreviewUnavailable",
       "The 3D model is unavailable, so this frame cannot be drawn.",
     );
+  }
+
+  /** Says before the work is lost: a file cannot keep this animation empty, it will play another. */
+  function emptyReplacedNote(replaced: ReplacedAnimation): HTMLElement {
+    const note = document.createElement("p");
+    note.className = "animation-editor__empty-replaced";
+    note.setAttribute("role", "status");
+    note.textContent = t(
+      "animations.emptyReplaced",
+      "A file cannot keep this animation empty: once saved and reloaded it plays the frames of animation {{plays}}. Add a frame to keep it as it is.",
+      { plays: String(replaced.plays) },
+    );
+    return note;
   }
 
   function emptyState(text: string): HTMLElement {

@@ -111,6 +111,19 @@ describe("problemSentence", () => {
   });
 });
 
+describe("problemSentence for a missing file", () => {
+  it("says the file is missing and how to add it, not that it may be damaged", () => {
+    expect(
+      problemSentence({
+        code: "file.missing",
+        params: { fileName: "kfm.air" },
+      }),
+    ).toBe(
+      "kfm.air is missing. The folder does not hold it, or the .def does not name it. Add the file.",
+    );
+  });
+});
+
 describe("detailOf", () => {
   it("returns an Error's message and stringifies anything else", () => {
     expect(detailOf(new Error("boom"))).toBe("boom");

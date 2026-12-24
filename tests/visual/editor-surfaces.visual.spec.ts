@@ -218,3 +218,58 @@ test.describe("animation editor", () => {
     await expect(viewport).toHaveScreenshot("animation-editor-clsn-boxes.png");
   });
 });
+
+test.describe("animation screen layout", () => {
+  async function openFirstAnimation(page: import("@playwright/test").Page) {
+    await createBasicCharacter(page, "animations", ".animation-editor");
+    await page.locator(".animation-editor__animation-toggle").first().click();
+    await expect(
+      page.locator(".animation-editor__frame").first(),
+    ).toBeVisible();
+    await waitForVisualReady(page);
+  }
+
+  async function box(page: import("@playwright/test").Page, selector: string) {
+    const found = await page.locator(selector).first().boundingBox();
+    if (!found) throw new Error(`${selector} is not drawn`);
+    return found;
+  }
+
+  test("keeps the frames beside the stage at 1024 px (item 033)", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await openFirstAnimation(page);
+
+    const stage = await box(page, ".animation-editor__stage");
+    const frames = await box(page, ".animation-editor__fields");
+    expect(frames.x).toBeGreaterThanOrEqual(stage.x + stage.width);
+    expect(frames.y).toBeLessThan(stage.y + stage.height);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(1024);
+
+    await expect(page.locator(".animation-editor__list")).toHaveScreenshot(
+      "animation-list-1024.png",
+    );
+  });
+
+  test("gives the stage as much room as the frames at 1440 px", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openFirstAnimation(page);
+
+    const stage = await box(page, ".animation-editor__stage");
+    const frames = await box(page, ".animation-editor__fields");
+    expect(stage.width).toBeGreaterThanOrEqual(frames.width - 8);
+    expect(stage.width * stage.height).toBeGreaterThan(
+      frames.width * frames.height,
+    );
+    expect(frames.x).toBeGreaterThanOrEqual(stage.x + stage.width);
+
+    await expect(page.locator(".animation-editor__list")).toHaveScreenshot(
+      "animation-list-1440.png",
+    );
+  });
+});

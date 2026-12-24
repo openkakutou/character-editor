@@ -17,11 +17,9 @@ function selectField(
   field: string,
   labelText: string,
   options: readonly (readonly [string, string])[],
-): { label: HTMLLabelElement; select: HTMLSelectElement } {
-  const label = document.createElement("label");
-  label.textContent = labelText;
-  const select = document.createElement("select");
-  select.className = "field-select";
+): HTMLElement {
+  const select = document.createElement("wuik-select");
+  select.setAttribute("label", labelText);
   select.dataset.field = field;
   for (const [value, text] of options) {
     const option = document.createElement("option");
@@ -29,8 +27,8 @@ function selectField(
     option.textContent = text;
     select.append(option);
   }
-  label.append(select);
-  return { label, select };
+  select.setAttribute("value", options[0][0]);
+  return select;
 }
 
 /**
@@ -61,22 +59,35 @@ export function createModelViewControls(
     t("animations.previewPalette", "Palette"),
     slots,
   );
-  element.append(facingField.label, paletteField.label);
+  element.append(facingField, paletteField);
 
-  facingField.select.addEventListener("change", onChange);
-  paletteField.select.addEventListener("change", onChange);
+  let facing: Facing = 1;
+  let paletteSlot = 1;
+  facingField.addEventListener("wuik-change", (event) => {
+    const value = (event as CustomEvent<{ value: string }>).detail.value;
+    facing = value === "-1" ? -1 : 1;
+    onChange();
+  });
+  paletteField.addEventListener("wuik-change", (event) => {
+    const value = (event as CustomEvent<{ value: string }>).detail.value;
+    paletteSlot = Number(value);
+    onChange();
+  });
 
   return {
     element,
     get facing() {
-      return facingField.select.value === "-1" ? -1 : 1;
+      return facing;
     },
     get paletteSlot() {
-      return Number(paletteField.select.value);
+      return paletteSlot;
     },
     setFacingAvailable(available) {
-      facingField.label.hidden = !available;
-      if (!available) facingField.select.value = "1";
+      facingField.hidden = !available;
+      if (!available) {
+        facing = 1;
+        facingField.setAttribute("value", "1");
+      }
     },
   };
 }

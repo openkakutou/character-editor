@@ -1,3 +1,4 @@
+import { attachListNavigation } from "@openkakutou/web-ui-kit";
 import { onLocaleChange, t } from "../i18n/i18n.ts";
 import { tCount } from "../i18n/plural.ts";
 // The sound browser (backlog items 017 and 023): lists every sound of the
@@ -15,7 +16,6 @@ import {
 } from "../problems/inline-error.ts";
 import { createProblemView } from "../problems/problem-view.ts";
 import { type FilePicker, createFilePicker } from "../ui/file-picker.ts";
-import { attachListNavigation } from "../ui/list-navigation.ts";
 import { createListRow, focusKitControl } from "../ui/list-row.ts";
 import type { CharacterData, Sound } from "../wasm/types.ts";
 import type {
@@ -305,6 +305,7 @@ export function renderSoundBrowser(
       const expanded = expandedGroups.has(group.index);
       const toggleButton = createListRow({
         className: "sound-browser__group-toggle",
+        headingLevel: 3,
         expandable: true,
         expanded,
         text: t("sounds.groupToggle", "Group {{index}} ({{count}})", {

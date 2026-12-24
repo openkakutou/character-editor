@@ -182,3 +182,53 @@ export function spriteReferenceExists(
     (g) => g.index === group && g.sprites.some((s) => s.image === image),
   );
 }
+
+/** An empty animation and the number of the later animation whose frames it plays once the file is read again. */
+export interface ReplacedAnimation {
+  number: number;
+  plays: number;
+}
+
+/** The first animation after `index`, in the order of the list, that has frames. */
+function laterAnimationWithFrames(
+  animations: readonly Animation[],
+  index: number,
+): Animation | undefined {
+  return animations.slice(index + 1).find((a) => a.frames.length > 0);
+}
+
+/**
+ * A `.air` file cannot keep an animation empty unless nothing after it has
+ * frames: Ikemen GO gives an empty action the frames of the next action in the
+ * file (`src/anim.go:1341-1354` @ 54d4148a), and so does the `character`
+ * library the WASM module is built from (checked on v0.36.0 and v0.36.1).
+ */
+export function emptyAnimationsReplaced(
+  animations: readonly Animation[],
+): ReplacedAnimation[] {
+  const replaced: ReplacedAnimation[] = [];
+  animations.forEach((animation, index) => {
+    if (animation.frames.length > 0) return;
+    const later = laterAnimationWithFrames(animations, index);
+    if (later === undefined) return;
+    replaced.push({ number: animation.number, plays: later.number });
+  });
+  return replaced;
+}
+
+/** The list with each such animation holding a copy of the frames and loop start it will play, which the library then accepts to write. */
+export function fillEmptyAnimations(
+  animations: readonly Animation[],
+): readonly Animation[] {
+  if (emptyAnimationsReplaced(animations).length === 0) return animations;
+  return animations.map((animation, index) => {
+    if (animation.frames.length > 0) return animation;
+    const later = laterAnimationWithFrames(animations, index);
+    if (later === undefined) return animation;
+    return {
+      ...animation,
+      frames: structuredClone(later.frames),
+      loopStart: later.loopStart,
+    };
+  });
+}

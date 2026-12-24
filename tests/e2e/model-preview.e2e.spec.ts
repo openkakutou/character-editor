@@ -117,7 +117,7 @@ async function setTick(editor: Locator, page: Page, tick: number) {
   const input = page
     .locator('[data-animation="200"] .animation-editor__frame')
     .nth(3)
-    .locator('[data-field="tick"]');
+    .locator('[data-field="tick"] input');
   await input.fill(String(tick));
   await input.blur();
   await expect(editor.locator(".preview-failure")).toBeHidden();
@@ -140,7 +140,9 @@ test("a 3D frame is drawn, wears the chosen palette and turns with facing", asyn
     path: testInfo.outputPath("model-preview-pal1-right.png"),
   });
 
-  await editor.locator('[data-field="preview-palette"]').selectOption("2");
+  await editor
+    .locator('[data-field="preview-palette"] select')
+    .selectOption("2");
   // pal2 is the blue mannequin.
   await expect
     .poll(async () => {
@@ -157,7 +159,9 @@ test("a 3D frame is drawn, wears the chosen palette and turns with facing", asyn
   // Facing left turns the model 180 degrees about the vertical axis: seen along Z
   // its silhouette is the mirror image of the facing-right one about the axis.
   expect(await maskOverlap(canvas, true)).toBeLessThan(0.8);
-  await editor.locator('[data-field="preview-facing"]').selectOption("-1");
+  await editor
+    .locator('[data-field="preview-facing"] select')
+    .selectOption("-1");
   await expect.poll(() => maskOverlap(canvas, true)).toBeGreaterThan(0.95);
   expect(await maskOverlap(canvas, false)).toBeLessThan(0.8);
   await editor.screenshot({

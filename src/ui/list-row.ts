@@ -8,6 +8,8 @@ export interface ListRowOptions {
   /** A disclosure row: a click toggles `expanded`. */
   expandable?: boolean;
   expanded?: boolean;
+  /** The row heads a group: the kit puts its button inside a heading of this level (1 to 6), so screen readers list the group. */
+  headingLevel?: number;
   /** The current row of a selection (`aria-current`). */
   selected?: boolean;
   /** Stays focusable (a kit `disabled` row drops out of the tab order) but ignores activation; the caller guards its click. */
@@ -20,6 +22,9 @@ export function createListRow(options: ListRowOptions): HTMLElement {
   row.textContent = options.text;
   if (options.expandable) row.setAttribute("expandable", "");
   if (options.expandable && options.expanded) row.setAttribute("expanded", "");
+  if (options.headingLevel !== undefined) {
+    row.setAttribute("heading-level", String(options.headingLevel));
+  }
   if (options.selected) row.setAttribute("selected", "");
   if (options.unavailable) row.setAttribute("aria-disabled", "true");
   return row;

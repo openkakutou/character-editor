@@ -18,6 +18,9 @@ export default defineConfig({
     testDir: "./tests/visual",
     outputDir: "./test-results",
     use: { baseURL: `http://localhost:${DEV_SERVER_PORT}` },
+    // The preset's 2% lets a panel moved by a few pixels pass: measured at
+    // 0.0002 (docs/testing.md).
+    expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.0002 } },
   }),
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },

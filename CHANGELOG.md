@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-24
+
+### Added
+
+- An animation left with no frame before another one that has frames is flagged as soon as it is empty and in the Output list, naming the animation it will play once the file is read again; Save asks first and, if confirmed, writes those frames in its place (a file cannot keep it empty).
+- A character whose `.air` or `.cns` is missing from the folder, or not named by the `.def`, opens with that part empty and says what is missing; adding the file with "Replace" reads the character again with it. Save leaves a missing file out.
+- Keyboard test: a character made, a frame edited, undone, redone and saved with the keys only, and the two questions that ask before leaving (the safe button has the focus, Tab stays on the dialog).
+- A test that saves five real characters of the collection (Kung Fu Man, Takuma XIII, a large one, one with `.zss` files, one in Shift-JIS): one edit of each kind changes one line of its own file, and undoing everything gives every file back byte for byte.
+
+### Changed
+
+- web-ui-kit 0.27.0: the kit's list navigation, theme switch, compact number input, select, icon buttons, heading levels of the groups and `autofocus` on the safe button of a question replace the app's own copies; its types replace `src/types/web-ui-kit.d.ts`.
+- Commands opens on its first command instead of an empty right side.
+- At 1024 px the frames of an animation stay beside the stage (the list of animations goes above them); at 1440 px the stage is as wide as the frames and taller.
+- The cells of a frame and of a box, the clip, the frame type, the facing and the palette of the 3D preview are the kit's compact number input and select.
+
 ## [0.21.0] - 2026-12-23
 
 ### Added
@@ -211,7 +227,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fixed the GitHub Pages deployment failing on every push since the character file input landed, by fetching the `character` library's WebAssembly build before running the test suite in CI.
 
-[Unreleased]: https://github.com/openkakutou/character-editor/compare/v0.21.0...HEAD
+[Unreleased]: https://github.com/openkakutou/character-editor/compare/v0.22.0...HEAD
+[0.22.0]: https://github.com/openkakutou/character-editor/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/openkakutou/character-editor/compare/v0.20.1...v0.21.0
 [0.20.1]: https://github.com/openkakutou/character-editor/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/openkakutou/character-editor/compare/v0.19.1...v0.20.0

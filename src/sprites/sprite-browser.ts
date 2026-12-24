@@ -1,3 +1,4 @@
+import { attachListNavigation } from "@openkakutou/web-ui-kit";
 import { onLocaleChange, t } from "../i18n/i18n.ts";
 import { tCount } from "../i18n/plural.ts";
 import {
@@ -16,7 +17,6 @@ import { detailOf } from "../problems/problem.ts";
 // sprite-edits.ts. Persisting these edits into a real `.sff` file is out of
 // scope here — see .vibe/decisions/004-sprite-edits-in-memory-overlay-not-persisted.md.
 import { type FilePicker, createFilePicker } from "../ui/file-picker.ts";
-import { attachListNavigation } from "../ui/list-navigation.ts";
 import { createListRow, focusKitControl } from "../ui/list-row.ts";
 import {
   type SpritePixelResult,
@@ -476,6 +476,7 @@ export function renderSpriteBrowser(
     const isExpanded = expandedGroups.has(group.index);
     const toggle = createListRow({
       className: "sprite-browser__group-toggle",
+      headingLevel: 3,
       expandable: true,
       expanded: isExpanded,
       text: t("sprites.groupToggle", "Group {{index}} ({{count}})", {

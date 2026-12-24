@@ -39,7 +39,7 @@ export function actionIssues(
 
 export function unreadableProblem(file: UnreadableFile): Problem {
   return {
-    code: "file.unreadable",
+    code: file.missing ? "file.missing" : "file.unreadable",
     params: { fileName: file.fileName },
     detail: file.detail,
   };

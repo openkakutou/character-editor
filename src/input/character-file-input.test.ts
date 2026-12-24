@@ -506,6 +506,75 @@ describe("loadCharacterFromChosenDef / loadCharacterFromFolderFiles", () => {
     });
   });
 
+  it("opens a character whose .air is missing from the folder, with no animation, and says the file is missing", async () => {
+    const files = [
+      gathered("ryu/ryu.def", defText()),
+      gathered("ryu/ryu.sff", fixtureBytes("v1-basic.sff")),
+      gathered("ryu/ryu.cns", fixtureBytes("sample.cns")),
+    ];
+
+    const result = await loadCharacterFromFolderFiles(files, testOptions);
+
+    expect(result.status).toBe("success");
+    if (result.status !== "success") throw new Error("expected success");
+    expect(result.unreadable).toEqual([
+      {
+        kind: "air",
+        fileName: "ryu.air",
+        detail: "ryu.air: file not found in the folder",
+        missing: true,
+      },
+    ]);
+    expect(result.files.air).toEqual(new Uint8Array(0));
+    expect(result.character.animations).toEqual([]);
+    expect(result.character.stateDefs.length).toBeGreaterThan(0);
+  });
+
+  it("opens a character whose .cns is missing from the folder, with no state, and says the file is missing", async () => {
+    const files = [
+      gathered("ryu/ryu.def", defText()),
+      gathered("ryu/ryu.air", fixtureBytes("sample.air")),
+      gathered("ryu/ryu.sff", fixtureBytes("v1-basic.sff")),
+    ];
+
+    const result = await loadCharacterFromFolderFiles(files, testOptions);
+
+    expect(result.status).toBe("success");
+    if (result.status !== "success") throw new Error("expected success");
+    expect(result.unreadable).toEqual([
+      {
+        kind: "cns",
+        fileName: "ryu.cns",
+        detail: "ryu.cns: file not found in the folder",
+        missing: true,
+      },
+    ]);
+    expect(result.character.stateDefs).toEqual([]);
+    expect(result.character.animations.length).toBeGreaterThan(0);
+  });
+
+  it("opens a character whose .def names no .air at all, as Ikemen GO does, and says so", async () => {
+    const def = defText().replace("anim = ryu.air\n", "");
+    const files = [
+      gathered("ryu/ryu.def", def),
+      gathered("ryu/ryu.sff", fixtureBytes("v1-basic.sff")),
+      gathered("ryu/ryu.cns", fixtureBytes("sample.cns")),
+    ];
+
+    const result = await loadCharacterFromFolderFiles(files, testOptions);
+
+    expect(result.status).toBe("success");
+    if (result.status !== "success") throw new Error("expected success");
+    expect(result.unreadable).toEqual([
+      {
+        kind: "air",
+        fileName: "anim",
+        detail: "the .def has no anim line",
+        missing: true,
+      },
+    ]);
+  });
+
   it("reports reference-ambiguous, naming the reference and listing candidates, when two files share the referenced basename", async () => {
     const sffA = gathered("a/ryu.sff", fixtureBytes("v1-basic.sff"));
     const sffB = gathered("b/ryu.sff", fixtureBytes("v1-basic.sff"));

@@ -1,3 +1,4 @@
+import { emptyAnimationsReplaced } from "../animations/animation-logic.ts";
 // Pure validation of the loaded character, feeding the sidebar badges and the
 // Output section's problem list (UX flow 001). Every rule flags only
 // something objectively wrong in the data: an error blocks nothing by
@@ -173,7 +174,28 @@ function animationIssues(doc: CharacterDocument): ValidationIssue[] {
       ),
     );
   }
+  const replacedBy = new Map(
+    emptyAnimationsReplaced(animations).map((r) => [r.number, r.plays]),
+  );
   for (const animation of animations) {
+    const plays = replacedBy.get(animation.number);
+    if (plays !== undefined) {
+      issues.push(
+        issue(
+          "animations",
+          "empty-replaced",
+          animation.number,
+          "warning",
+          t(
+            "validation.animationEmptyReplaced",
+            "Animation {{number}} has no frame. A file cannot keep it empty: once saved and reloaded it plays animation {{plays}}.",
+            { number: String(animation.number), plays: String(plays) },
+          ),
+          target(animation.number),
+        ),
+      );
+      continue;
+    }
     if (animation.frames.length === 0) {
       issues.push(
         issue(

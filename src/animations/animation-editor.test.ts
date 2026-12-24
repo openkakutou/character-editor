@@ -223,9 +223,9 @@ describe("renderAnimationEditor — animation/frame CRUD and reorder", () => {
     const groupInput = field(rows[0], "group");
     const timeInput = field(rows[0], "time");
     groupInput.value = "0";
-    groupInput.dispatchEvent(new Event("blur"));
+    groupInput.dispatchEvent(new Event("focusout"));
     timeInput.value = "12";
-    timeInput.dispatchEvent(new Event("blur"));
+    timeInput.dispatchEvent(new Event("focusout"));
 
     const lastCall = onChange.mock.calls.at(-1)?.[0];
     expect(lastCall.animations[0].frames[0].time).toBe(12);
@@ -238,6 +238,61 @@ describe("renderAnimationEditor — animation/frame CRUD and reorder", () => {
     // remove one frame, no confirmation required
     click(action(frameRows(root, 0)[0], "remove-frame"));
     expect(frameRows(root, 0)).toHaveLength(1);
+  });
+
+  describe("an empty animation the file cannot keep", () => {
+    function renderTwo(
+      animations: { number: number; frames: Frame[]; loopStart: number }[],
+    ): HTMLElement {
+      const root = document.createElement("div");
+      renderAnimationEditor(root, fixtureCharacter({ animations }), null, [], {
+        onChange: vi.fn(),
+      });
+      return root;
+    }
+
+    function note(root: HTMLElement, animationNumber: number): string | null {
+      return (
+        root.querySelector(
+          `[data-animation="${animationNumber}"] .animation-editor__empty-replaced`,
+        )?.textContent ?? null
+      );
+    }
+
+    it("says which animation it will play, as soon as the empty one is opened", () => {
+      const root = renderTwo([
+        { number: 7, frames: [], loopStart: 0 },
+        { number: 9, frames: [frame()], loopStart: 0 },
+      ]);
+      toggleAnimation(root, 7);
+      expect(note(root, 7)).toBe(
+        "A file cannot keep this animation empty: once saved and reloaded it plays the frames of animation 9. Add a frame to keep it as it is.",
+      );
+    });
+
+    it("says nothing for an empty animation that is the last, which a file keeps empty", () => {
+      const root = renderTwo([
+        { number: 1, frames: [frame()], loopStart: 0 },
+        { number: 7, frames: [], loopStart: 0 },
+      ]);
+      toggleAnimation(root, 7);
+      expect(note(root, 7)).toBeNull();
+    });
+
+    it("says it the moment the last frame of an animation is removed, and not once a frame is added", () => {
+      const root = renderTwo([
+        { number: 7, frames: [frame()], loopStart: 0 },
+        { number: 9, frames: [frame()], loopStart: 0 },
+      ]);
+      toggleAnimation(root, 7);
+      expect(note(root, 7)).toBeNull();
+
+      click(action(frameRows(root, 7)[0], "remove-frame"));
+      expect(note(root, 7)).toContain("plays the frames of animation 9");
+
+      addFrame(root, 7);
+      expect(note(root, 7)).toBeNull();
+    });
   });
 
   it("disables move-up on the first frame and move-down on the last", () => {
@@ -310,7 +365,7 @@ describe("renderAnimationEditor — animation/frame CRUD and reorder", () => {
 
     const timeInput = field(row, "time");
     timeInput.value = "42";
-    timeInput.dispatchEvent(new Event("blur"));
+    timeInput.dispatchEvent(new Event("focusout"));
     expect(onChange.mock.calls.at(-1)?.[0].animations[0].frames[0].time).toBe(
       42,
     );
@@ -443,8 +498,8 @@ describe("renderAnimationEditor — Clsn box editing", () => {
     const w = field(fields, "width");
     x.value = "3.7";
     w.value = "10.2";
-    x.dispatchEvent(new Event("blur"));
-    w.dispatchEvent(new Event("blur"));
+    x.dispatchEvent(new Event("focusout"));
+    w.dispatchEvent(new Event("focusout"));
 
     const box =
       onChange.mock.calls.at(-1)?.[0].animations[0].frames[0].clsn2[0];
@@ -1598,7 +1653,7 @@ describe("renderAnimationEditor — Clsn boxes written in any corner order", () 
 
   it("leaves the stored box unchanged when its fields are blurred without an edit", () => {
     const { root, onChange } = mountWithClsn2(bottomFirst);
-    field(fieldsEl(root), "x").dispatchEvent(new Event("blur"));
+    field(fieldsEl(root), "x").dispatchEvent(new Event("focusout"));
     expect(lastBox(onChange)).toEqual(bottomFirst);
   });
 });
@@ -1750,7 +1805,7 @@ describe("renderAnimationEditor frame lines and the shown frame (item 031)", () 
     const third = frameRows(root, 0)[2] as HTMLElement;
     const duration = field(third, "time");
     duration.value = "9";
-    duration.dispatchEvent(new Event("blur"));
+    duration.dispatchEvent(new Event("focusout"));
     expect(
       frameRows(root, 0).map((row) => row.getAttribute("aria-current")),
     ).toEqual([null, null, "true"]);

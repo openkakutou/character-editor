@@ -23,7 +23,6 @@ export const SECTION_BY_KIND: Readonly<Record<UnreadableKind, SectionId>> = {
   snd: "sounds",
   cmd: "commands",
   zss: "states",
-  // Required kinds never reach the unreadable list; they are mapped for completeness.
   def: "identity",
   air: "animations",
   cns: "states",
@@ -56,6 +55,17 @@ function unreadable(fileName: string, detail: string): ReplacementCheck {
   };
 }
 
+/** What parsing the new file of `kind` gives the character: only the part that file holds. */
+function patchFor(
+  kind: "sff" | "snd" | "air" | "cns",
+  character: CharacterData,
+): Partial<CharacterData> {
+  if (kind === "sff") return { sprites: character.sprites };
+  if (kind === "snd") return { sounds: character.sounds };
+  if (kind === "air") return { animations: character.animations };
+  return { stateDefs: character.stateDefs };
+}
+
 export async function checkReplacement(
   doc: CharacterDocument,
   kind: UnreadableKind,
@@ -82,24 +92,17 @@ export async function checkReplacement(
     }
   }
 
-  if (kind === "sff" || kind === "snd") {
+  if (kind === "sff" || kind === "snd" || kind === "air" || kind === "cns") {
     const { files } = doc;
     const loaded = await loadCharacter(
       files.def,
-      files.air,
+      kind === "air" ? bytes : files.air,
       kind === "sff" ? bytes : files.sff,
-      files.cns,
+      kind === "cns" ? bytes : files.cns,
       { ...options, sndBytes: kind === "snd" ? bytes : files.snd },
     );
     if (!loaded.ok) return unreadable(file.name, loaded.error);
-    return {
-      ok: true,
-      bytes,
-      patch:
-        kind === "sff"
-          ? { sprites: loaded.character.sprites }
-          : { sounds: loaded.character.sounds },
-    };
+    return { ok: true, bytes, patch: patchFor(kind, loaded.character) };
   }
 
   if (kind === "cmd") {

@@ -16,6 +16,14 @@ describe("createListRow", () => {
     expect(row.hasAttribute("expanded")).toBe(true);
   });
 
+  it("puts the button of a group header inside a heading of the given level", () => {
+    const row = createListRow({ text: "A", expandable: true, headingLevel: 3 });
+    expect(row.getAttribute("heading-level")).toBe("3");
+    expect(createListRow({ text: "B" }).hasAttribute("heading-level")).toBe(
+      false,
+    );
+  });
+
   it("marks a selected row and an unavailable row that stays focusable", () => {
     const row = createListRow({ text: "A", selected: true, unavailable: true });
     expect(row.hasAttribute("selected")).toBe(true);

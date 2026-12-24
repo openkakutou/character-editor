@@ -1,3 +1,4 @@
+import { attachListNavigation } from "@openkakutou/web-ui-kit";
 import { t } from "../i18n/i18n.ts";
 // State/combat logic editor (backlog item 007): a structured editor over
 // the parsed `.cns` model -- browse StateDefs and add/edit/remove/reorder
@@ -12,7 +13,6 @@ import { t } from "../i18n/i18n.ts";
 // re-evaluated live, and why only removing a whole StateDef (not a single
 // Controller) requires a confirm step.
 import { tCount } from "../i18n/plural.ts";
-import { attachListNavigation } from "../ui/list-navigation.ts";
 import { createListRow } from "../ui/list-row.ts";
 import { createTextField } from "../ui/text-field.ts";
 import type { CharacterData, Controller, StateDef } from "../wasm/types.ts";

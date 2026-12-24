@@ -98,6 +98,40 @@ describe("exportCharacterFiles", () => {
     expect(saveCmd).not.toHaveBeenCalled();
   });
 
+  it("leaves out a .air or .cns the folder did not have, and writes no stand-in for it", async () => {
+    const doc = baseDocument({
+      unreadable: [
+        {
+          kind: "air",
+          fileName: "kfm.air",
+          detail: "kfm.air: file not found in the folder",
+          missing: true,
+        },
+        {
+          kind: "cns",
+          fileName: "cns",
+          detail: "the .def has no cns line",
+          missing: true,
+        },
+      ],
+    });
+    const saveAir = okSave(textBytes("air"));
+    const saveCns = okSave(textBytes("cns"));
+
+    const result = await exportCharacterFiles(doc, {
+      saveDef: okSave(doc.files.def),
+      saveAir,
+      saveCns,
+      saveCmd: okSave(textBytes("cmd")),
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error("expected an ok result");
+    expect(result.files.map((f) => f.kind)).toEqual(["def"]);
+    expect(saveAir).not.toHaveBeenCalled();
+    expect(saveCns).not.toHaveBeenCalled();
+  });
+
   it("returns def/air/cns marked unchanged when their saved bytes match the original, and omits cmd/zss when neither was ever supplied", async () => {
     const doc = baseDocument();
     const result = await exportCharacterFiles(doc, {
@@ -510,6 +544,117 @@ describe("exportCharacterFiles (real WASM integration)", () => {
     const cns = result.files.find((f) => f.kind === "cns");
     expect(cns?.unchanged).toBe(false);
     expect(new TextDecoder().decode(cns?.bytes)).toContain("Statedef 12345");
+  });
+});
+
+describe("exportCharacterFiles: an empty animation the file cannot keep (real WASM, character v0.36.1)", () => {
+  const publicWasmDir = path.resolve(
+    import.meta.dirname,
+    "..",
+    "..",
+    "public",
+    "wasm",
+  );
+  const bridgeOptions: WasmBridgeOptions = {
+    fetchWasmExecSource: async () =>
+      readFileSync(path.join(publicWasmDir, "wasm_exec.js"), "utf-8"),
+    fetchWasmBytes: async () =>
+      new Uint8Array(readFileSync(path.join(publicWasmDir, "character.wasm"))),
+  };
+  const defBytes = textBytes(
+    ["[Info]", "name = Empty Test", "[Files]", "cns = e.cns", ""].join("\n"),
+  );
+  // Action 1 is empty and not the last: Ikemen GO (src/anim.go:1341-1354) gives it the frames of action 2.
+  const airText = [
+    "[Begin Action 1]",
+    "",
+    "[Begin Action 2]",
+    "0,0, 0,0, 7",
+    "0,1, 0,0, 9",
+    "",
+    "[Begin Action 3]",
+    "",
+  ].join("\n");
+  const airBytes = textBytes(airText);
+  const sffBytes = fixture("v1-basic.sff");
+  const cnsBytes = fixture("sample.cns");
+
+  async function load(air: Uint8Array) {
+    const { loadCharacter } = await import("../wasm/bridge.ts");
+    const loaded = await loadCharacter(
+      defBytes,
+      air,
+      sffBytes,
+      cnsBytes,
+      bridgeOptions,
+    );
+    if (!loaded.ok) throw new Error(`expected ok load: ${loaded.error}`);
+    return loaded.character;
+  }
+
+  it("is read as the next animation's frames, and the last one stays empty", async () => {
+    resetWasmBridgeForTests();
+    const character = await load(airBytes);
+    expect(
+      character.animations.map((a) => [a.number, a.frames.map((f) => f.time)]),
+    ).toEqual([
+      [1, [7, 9]],
+      [2, [7, 9]],
+      [3, []],
+    ]);
+  });
+
+  it("is refused by the library when asked to stay empty", async () => {
+    resetWasmBridgeForTests();
+    const { saveAir } = await import("../wasm/bridge.ts");
+    const character = await load(airBytes);
+    const asked = character.animations.map((a) =>
+      a.number === 1 ? { ...a, frames: [] } : a,
+    );
+    const result = await saveAir(airBytes, asked, bridgeOptions);
+    expect(result).toEqual({
+      ok: false,
+      error:
+        "character: the saved animation file does not read back as asked: [0].frames has 2 elements, 0 asked",
+    });
+  });
+
+  it("is saved as the frames it will play, which read back the same", async () => {
+    resetWasmBridgeForTests();
+    // Action 1 has a frame in the file; the user takes it out, leaving it empty before action 2.
+    const withFrame = textBytes(
+      airText.replace("[Begin Action 1]\n", "[Begin Action 1]\n0,2, 0,0, 5\n"),
+    );
+    const character = await load(withFrame);
+    expect(character.animations[0].frames.map((f) => f.time)).toEqual([5]);
+    const doc = baseDocument({
+      character: {
+        ...character,
+        constantsFile: "e.cns",
+        animations: character.animations.map((a) =>
+          a.number === 1 ? { ...a, frames: [] } : a,
+        ),
+      },
+      files: { def: defBytes, air: withFrame, sff: sffBytes, cns: cnsBytes },
+    });
+
+    const result = await exportCharacterFiles(doc, { bridgeOptions });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error("expected an ok result");
+    const air = result.files.find((f) => f.kind === "air");
+    expect(air?.unchanged).toBe(false);
+    expect(new TextDecoder().decode(air?.bytes)).toMatch(
+      /\[Begin Action 1\]\n0,0, 0,0, 7\n0,1, 0,0, 9\n/,
+    );
+    const reloaded = await load(air?.bytes ?? new Uint8Array());
+    expect(
+      reloaded.animations.map((a) => [a.number, a.frames.map((f) => f.time)]),
+    ).toEqual([
+      [1, [7, 9]],
+      [2, [7, 9]],
+      [3, []],
+    ]);
   });
 });
 

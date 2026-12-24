@@ -182,16 +182,17 @@ describe("renderApp", () => {
     expect(
       chrome?.querySelector('[data-action="theme-toggle"]'),
     ).not.toBeNull();
-    expect(chrome?.querySelectorAll("wuik-button")).toHaveLength(1);
+    expect(chrome?.querySelectorAll("wuik-button")).toHaveLength(0);
   });
 
   it("toggles the page theme from the kit's dark default to light, then back, when the theme button is activated", () => {
     const root = newRoot();
     renderApp(root, "0.1.0", "0.17.0");
 
-    const toggle = root.querySelector<HTMLElement>(
+    const host = root.querySelector<HTMLElement>(
       '.shell [data-action="theme-toggle"]',
     );
+    const toggle = host?.shadowRoot?.querySelector<HTMLElement>("wuik-button");
     if (!toggle) throw new Error("theme toggle not found");
     expect(toggle.textContent).toBe("Switch to light mode");
 
@@ -1370,6 +1371,48 @@ describe("renderApp", () => {
       exportButton?.click();
       dialog
         ?.querySelector<HTMLElement>('[data-action="export-confirm-proceed"]')
+        ?.click();
+      await vi.waitFor(() => expect(downloads.length).toBeGreaterThan(0));
+    });
+
+    it("asks before saving an animation left empty before another, naming what it will play, and saves it as those frames", async () => {
+      const downloads: string[] = [];
+      const root = newRoot();
+      renderApp(root, "0.1.0", "0.17.0", {
+        bridgeOptions,
+        triggerDownload: (_bytes, name) => downloads.push(name),
+      });
+      await loadCharacter(root);
+      const character = getCharacterDocument()?.character;
+      if (!character) throw new Error("no character loaded");
+      const withFrames = character.animations.find((a) => a.frames.length > 0);
+      if (!withFrames) throw new Error("fixture has no animation with frames");
+      character.animations = [
+        { number: 777, frames: [], loopStart: 0 },
+        withFrames,
+      ];
+      const dialog = root.querySelector<HTMLElement>(".empty-animation-dialog");
+      const exportButton = root.querySelector<HTMLElement>(
+        '[data-action="download-all"]',
+      );
+
+      exportButton?.click();
+      await vi.waitFor(() => expect(dialog?.hasAttribute("open")).toBe(true));
+      expect(dialog?.textContent).toContain(
+        `Animation 777 will play animation ${withFrames.number}.`,
+      );
+      expect(downloads).toEqual([]);
+
+      dialog
+        ?.querySelector<HTMLElement>('[data-action="empty-animation-cancel"]')
+        ?.click();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(downloads).toEqual([]);
+
+      exportButton?.click();
+      await vi.waitFor(() => expect(dialog?.hasAttribute("open")).toBe(true));
+      dialog
+        ?.querySelector<HTMLElement>('[data-action="empty-animation-proceed"]')
         ?.click();
       await vi.waitFor(() => expect(downloads.length).toBeGreaterThan(0));
     });

@@ -8,6 +8,7 @@ import {
   type AnimationEditorOptions,
   renderAnimationEditor,
 } from "./animations/animation-editor.ts";
+import { emptyAnimationsReplaced } from "./animations/animation-logic.ts";
 import {
   type CommandEditorHandle,
   renderCommandEditor,
@@ -67,6 +68,7 @@ import {
 } from "./problems/replace-file.ts";
 import { createExportController } from "./save/export-controller.ts";
 import { createAppShell } from "./shell/app-shell.ts";
+import { createEmptyAnimationDialog } from "./shell/empty-animation-dialog.ts";
 import { createExportConfirmDialog } from "./shell/export-confirm-dialog.ts";
 import { createHelpDialog } from "./shell/help-dialog.ts";
 import { createHomeView } from "./shell/home-view.ts";
@@ -74,7 +76,7 @@ import { createLeaveDialog } from "./shell/leave-dialog.ts";
 import { renderOutputSection } from "./shell/output-section.ts";
 import type { SectionId } from "./shell/sections.ts";
 import { installShellShortcuts } from "./shell/shell-shortcuts.ts";
-import { applyInitialTheme } from "./shell/theme-toggle.ts";
+import { startTheme } from "./shell/theme-switch.ts";
 import { installGlobalShortcutListener } from "./shortcuts/global-shortcut-listener.ts";
 import {
   type SoundBrowserEditing,
@@ -230,6 +232,7 @@ export function renderApp(
     confirmIncompleteExport(),
   );
   const exportConfirmDialog = createExportConfirmDialog();
+  const emptyAnimationDialog = createEmptyAnimationDialog();
   const engine = createEngineRetry(() => warmUpEngine(options.bridgeOptions));
   // Failed user actions (a refused import…): shown under the control, counted
   // on the section's badge, announced once, gone when dismissed.
@@ -290,6 +293,7 @@ export function renderApp(
     helpDialog.element,
     leaveDialog.element,
     exportConfirmDialog.element,
+    emptyAnimationDialog.element,
   );
   cleanups.push(
     () => home.destroy(),
@@ -297,6 +301,7 @@ export function renderApp(
     () => helpDialog.destroy(),
     () => leaveDialog.destroy(),
     () => exportConfirmDialog.destroy(),
+    () => emptyAnimationDialog.destroy(),
   );
 
   // -- Status, badges and announcements -----------------------------------
@@ -581,9 +586,17 @@ export function renderApp(
 
   /** Asks first when files could not be read, so nothing is exported as if complete. */
   async function confirmIncompleteExport(): Promise<boolean> {
-    const unreadable = getCharacterDocument()?.unreadable ?? [];
-    if (unreadable.length === 0) return true;
-    return exportConfirmDialog.confirm(unreadable.map((file) => file.fileName));
+    const doc = getCharacterDocument();
+    const unreadable = doc?.unreadable ?? [];
+    if (unreadable.length > 0) {
+      const proceed = await exportConfirmDialog.confirm(
+        unreadable.map((file) => file.fileName),
+      );
+      if (!proceed) return false;
+    }
+    const replaced = emptyAnimationsReplaced(doc?.character.animations ?? []);
+    if (replaced.length === 0) return true;
+    return emptyAnimationDialog.confirm(replaced);
   }
 
   function stepHistory(direction: "undo" | "redo"): void {
@@ -962,7 +975,7 @@ let shellShortcutsRemoval: (() => void) | undefined;
  * first paint already has the right language.
  */
 async function mount(): Promise<void> {
-  applyInitialTheme();
+  startTheme();
   await initAppI18n();
   const app = document.querySelector<HTMLDivElement>("#app");
   if (app) {

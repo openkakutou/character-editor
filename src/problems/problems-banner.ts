@@ -11,6 +11,7 @@
 import { onLocaleChange, t } from "../i18n/i18n.ts";
 import { tCount } from "../i18n/plural.ts";
 import type { UnreadableFile } from "../input/character-file-input.ts";
+import { unreadableProblem } from "./problem-issues.ts";
 import { type ProblemView, createProblemView } from "./problem-view.ts";
 import { type Problem, describeProblem, problemSentence } from "./problem.ts";
 
@@ -52,13 +53,7 @@ let nextId = 0;
 
 /** The problem a row reports: the original unreadable file, or why the last replacement failed. */
 export function fileProblem(entry: BannerFile): Problem {
-  return (
-    entry.failure ?? {
-      code: "file.unreadable",
-      params: { fileName: entry.file.fileName },
-      detail: entry.file.detail,
-    }
-  );
+  return entry.failure ?? unreadableProblem(entry.file);
 }
 
 function keyOf(file: UnreadableFile): string {

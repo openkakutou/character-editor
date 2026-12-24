@@ -578,10 +578,15 @@ describe("renderCommandEditor", () => {
       root.remove();
     });
 
-    it("shows no command's fields until one is chosen, then only that one's", async () => {
+    it("opens on the first command, then shows only the one chosen", async () => {
       const root = await mountTwo();
       const [first, second] = rows(root);
-      expect([first.hidden, second.hidden]).toEqual([true, true]);
+      expect([first.hidden, second.hidden]).toEqual([false, true]);
+      expect(toggles(root)[0]?.hasAttribute("expanded")).toBe(true);
+      expect(
+        root.querySelector<HTMLElement>(".command-editor__detail-empty")
+          ?.hidden,
+      ).toBe(true);
 
       toggles(root)[1]?.click();
       expect([first.hidden, second.hidden]).toEqual([true, false]);

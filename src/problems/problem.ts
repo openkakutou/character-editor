@@ -6,6 +6,7 @@ import { t } from "../i18n/i18n.ts";
 
 export const PROBLEM_CODES = [
   "file.unreadable",
+  "file.missing",
   "load.partial",
   "load.failed",
   "load.commandFile",
@@ -55,6 +56,11 @@ export const PROBLEM_DEFAULTS: Record<ProblemCode, ProblemDefaults> = {
     title: "Couldn't read {{fileName}}",
     cause: "The file may be damaged.",
     action: "Replace it.",
+  },
+  "file.missing": {
+    title: "{{fileName}} is missing",
+    cause: "The folder does not hold it, or the .def does not name it.",
+    action: "Add the file.",
   },
   "load.partial": {
     title: "Opened with unreadable files",

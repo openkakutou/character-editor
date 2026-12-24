@@ -99,6 +99,32 @@ describe("checkReplacement", () => {
     expect(result.problem.detail).toBeTruthy();
   });
 
+  it("accepts an animation file and brings the animations it holds", async () => {
+    const result = await checkReplacement(
+      document_(),
+      "air",
+      file("new.air", fixture("sample.air")),
+      testOptions,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.patch.animations?.length).toBeGreaterThan(0);
+    expect(result.patch.stateDefs).toBeUndefined();
+  });
+
+  it("accepts a constants file and brings the states it holds", async () => {
+    const result = await checkReplacement(
+      document_(),
+      "cns",
+      file("new.cns", fixture("sample.cns")),
+      testOptions,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.patch.stateDefs?.length).toBeGreaterThan(0);
+    expect(result.patch.animations).toBeUndefined();
+  });
+
   it("accepts a valid sound file and reports its sounds", async () => {
     const result = await checkReplacement(
       document_(),

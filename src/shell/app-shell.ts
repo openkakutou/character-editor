@@ -22,7 +22,7 @@ import {
   type SectionId,
   sectionNumber,
 } from "./sections.ts";
-import { COMPACT_QUERY, createThemeToggle } from "./theme-toggle.ts";
+import { COMPACT_QUERY, createThemeSwitch } from "./theme-switch.ts";
 
 const APP_TITLE = "Character Editor";
 const FOLD_STORAGE_KEY = "character-editor-sidebar-collapsed";
@@ -160,7 +160,7 @@ export function createAppShell(options: AppShellOptions): AppShell {
   const modifiedIndicator = element("span", "app-unsaved-indicator");
   const spacer = element("div", "toolbar-spacer");
   const helpButton = button("help", "ghost");
-  const themeToggle = createThemeToggle();
+  const themeToggle = createThemeSwitch();
   const localeSwitcher = document.createElement(
     "wuik-locale-switcher",
   ) as unknown as WuikLocaleSwitcherElement;

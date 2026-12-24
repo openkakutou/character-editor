@@ -1,56 +1,6 @@
-/*
- * The one shared field class for numeric inputs: the kit has no number
- * field (`wuik-text-input` is type="text" only), so a native input takes the
- * kit text input's own look. Text and select fields use the kit parts.
- */
-.field-number {
-  box-sizing: border-box;
-  width: 6rem;
-  min-height: var(--wuik-control-height);
-  padding: 0 var(--wuik-space-3);
-  font: inherit;
-  color: var(--wuik-color-text);
-  background: var(--wuik-color-bg);
-  border: var(--wuik-border-width) solid var(--wuik-color-border-control);
-  border-radius: var(--wuik-radius-control);
-}
-
-.field-number:focus-visible {
-  outline: var(--wuik-focus-ring-width) solid var(--wuik-color-focus);
-  outline-offset: calc(-1 * var(--wuik-focus-ring-width));
-}
-
-.field-number.is-invalid {
-  outline: var(--wuik-focus-ring-width) solid var(--wuik-color-error);
-  outline-offset: var(--wuik-focus-ring-offset);
-}
-
-/* A focused invalid field keeps the error colour: the state must not vanish on focus. */
-.field-number.is-invalid:focus-visible {
-  outline-color: var(--wuik-color-error);
-  outline-offset: calc(-1 * var(--wuik-focus-ring-width));
-}
-
-/* A native select, styled like `.field-number` until the kit has one. */
-.field-select {
-  box-sizing: border-box;
-  min-height: var(--wuik-control-height);
-  padding: 0 var(--wuik-space-3);
-  font: inherit;
-  color: var(--wuik-color-text);
-  background: var(--wuik-color-bg);
-  border: var(--wuik-border-width) solid var(--wuik-color-border-control);
-  border-radius: var(--wuik-radius-control);
-}
-
-.field-select:focus-visible {
-  outline: var(--wuik-focus-ring-width) solid var(--wuik-color-focus);
-  outline-offset: calc(-1 * var(--wuik-focus-ring-width));
-}
-
-/* A label wrapping a numeric field or a select stacks the caption over it, like the kit's fields. */
-label:has(> .field-number),
-label:has(> .field-select) {
+/* A label wrapping a numeric cell or a select stacks the caption over it, like the kit's fields. */
+label:has(> wuik-text-input),
+label:has(> wuik-select) {
   display: flex;
   flex-direction: column;
   gap: var(--wuik-space-1);
@@ -676,7 +626,7 @@ wuik-button[hidden] {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--wuik-space-2);
+  gap: var(--wuik-space-1);
 }
 
 .animation-editor__frame {
@@ -697,35 +647,28 @@ wuik-button[hidden] {
   font-weight: var(--wuik-font-weight-medium);
 }
 
-/*
- * shortcut: the kit has no compact or icon-only button; a smaller horizontal
- * padding is set through the token its button reads, until the kit offers one.
- */
-.animation-editor__frame wuik-button {
-  --wuik-space-4: var(--wuik-space-2);
-}
-
 .animation-editor__head-show,
 .animation-editor__frame-show {
-  flex: 0 0 2.25rem;
+  flex: 0 0 var(--wuik-control-height);
 }
 
 .animation-editor__head-group,
 .animation-editor__head-image,
-.animation-editor__frame > input[data-field="group"],
-.animation-editor__frame > input[data-field="image"] {
-  flex: 0 0 4rem;
-  width: 4rem;
+.animation-editor__frame > wuik-text-input[data-field="group"],
+.animation-editor__frame > wuik-text-input[data-field="image"] {
+  flex: 0 0 3.25rem;
+  width: 3.25rem;
 }
 
 .animation-editor__head-time,
-.animation-editor__frame > input[data-field="time"] {
-  flex: 0 0 5rem;
-  width: 5rem;
+.animation-editor__frame > wuik-text-input[data-field="time"] {
+  flex: 0 0 3.75rem;
+  width: 3.75rem;
 }
 
 .animation-editor__head-time {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--wuik-space-1);
   line-height: 1.2;
@@ -733,7 +676,8 @@ wuik-button[hidden] {
 
 .animation-editor__head-boxes,
 .animation-editor__frame-boxes {
-  flex: 0 0 5.5rem;
+  flex: 0 0 6rem;
+  white-space: nowrap;
 }
 
 .animation-editor__playback-frame {
@@ -774,11 +718,6 @@ wuik-button[hidden] {
   display: flex;
   flex-wrap: wrap;
   gap: var(--wuik-space-3);
-}
-
-/* `hidden` loses to the `display` above at equal specificity. */
-label[hidden]:has(> .field-select) {
-  display: none;
 }
 
 .animation-editor__facing-note {
@@ -1349,6 +1288,7 @@ label[hidden]:has(> .field-select) {
 }
 
 .animation-editor__list {
+  container: animation-list / inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
@@ -1357,10 +1297,22 @@ label[hidden]:has(> .field-select) {
 
 .animation-editor__index {
   display: flex;
-  flex: 0 1 15rem;
+  flex: 0 1 14rem;
   flex-direction: column;
   max-height: 70vh;
   overflow: auto;
+}
+
+/* Not wide enough for the list, the stage and the frames side by side: the list goes above, a short scrolling strip, so the frames stay beside the stage. */
+@container animation-list (max-width: 62rem) {
+  .animation-editor__index {
+    flex: 1 1 100%;
+    max-height: 10rem;
+  }
+
+  .animation-editor__detail {
+    flex: 1 1 100%;
+  }
 }
 
 .animation-editor__detail {
@@ -1386,7 +1338,7 @@ label[hidden]:has(> .field-select) {
 
 .animation-editor__stage {
   display: flex;
-  flex: 1 1 19rem;
+  flex: 1 1 14rem;
   flex-direction: column;
   gap: var(--wuik-space-3);
   min-width: 0;
@@ -1394,7 +1346,7 @@ label[hidden]:has(> .field-select) {
 
 .animation-editor__fields {
   display: flex;
-  flex: 1 1 29rem;
+  flex: 0 1 27rem;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--wuik-space-2);
@@ -1407,7 +1359,7 @@ label[hidden]:has(> .field-select) {
 
 .animation-editor__stage .animation-editor__playback-viewport {
   max-width: none;
-  height: clamp(18rem, 55vh, 40rem);
+  height: clamp(18rem, 58vh, 44rem);
 }
 
 /* States: the list on one side, the open state's controllers beside it. */

@@ -8,3 +8,7 @@ A Clsn box is shown and edited as the area it covers, smaller value first on eac
 The Clsn editor and playback previews use the shared request token and failure placeholder; a rejected request is reported as an engine failure.
 
 3D frames (item 027): a frame with a `pose` shows a Clip choice (the model's clips; a clip missing from the model is kept and warned, free text without a usable model) and a Tick instead of Group/Image; with a model, a Sprite / 3D pose switch per frame, and Add frame after a 3D frame adds one. Both previews draw 3D frames through the `renderModel` option (`modules/model3d.md`) with Facing (left = half turn, boxes mirrored read-only) and Palette controls (`model-view-controls.ts`); editing a frame's clip, tick, group or image redraws its open box editor.
+
+Empty animations (item 030, decision 023): `emptyAnimationsReplaced` names each empty animation that a later one with frames would replace once the file is read again, and `fillEmptyAnimations` gives it those frames for the save; the animation says so as soon as it is empty (`animation-editor__empty-replaced`), the validation lists a warning, and `shell/empty-animation-dialog.ts` asks at Save.
+
+Layout: the list of animations goes above the detail when the screen is narrower than 62rem, so the frames stay beside the stage at 1024 px; the cells are `ui/number-cell.ts`.

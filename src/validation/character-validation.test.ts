@@ -192,6 +192,29 @@ describe("validateCharacterDocument", () => {
       expect(ids(doc)).toEqual(["animations:no-frame:7"]);
     });
 
+    it("warns, naming what it will play, about an empty animation with frames after it", () => {
+      const doc = documentWith({
+        animations: [animation(7, []), animation(9, [frame(0, 0)])],
+      });
+      const issues = validateCharacterDocument(doc);
+      expect(issues).toHaveLength(1);
+      expect(issues[0]).toMatchObject({
+        id: "animations:empty-replaced:7",
+        section: "animations",
+        severity: "warning",
+        message:
+          "Animation 7 has no frame. A file cannot keep it empty: once saved and reloaded it plays animation 9.",
+        target: { selector: '[data-animation="7"]' },
+      });
+    });
+
+    it("keeps the error for an empty animation nothing after it makes up for", () => {
+      const doc = documentWith({
+        animations: [animation(1, [frame(0, 0)]), animation(7, [])],
+      });
+      expect(ids(doc)).toEqual(["animations:no-frame:7"]);
+    });
+
     it("warns once per animation whose frames use a missing sprite", () => {
       const doc = documentWith({
         animations: [animation(3, [frame(9, 9), frame(9, 8), frame(0, 0)])],

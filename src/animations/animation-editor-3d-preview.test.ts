@@ -188,11 +188,13 @@ function openBoxEditor(root: HTMLElement): HTMLElement {
 
 function choose(scope: HTMLElement, field: string, value: string): void {
   const select = need(
-    scope.querySelector<HTMLSelectElement>(`[data-field="${field}"]`),
+    scope.querySelector<HTMLElement>(`[data-field="${field}"]`),
     field,
   );
-  select.value = value;
-  select.dispatchEvent(new Event("change"));
+  select.setAttribute("value", value);
+  select.dispatchEvent(
+    new CustomEvent("wuik-change", { detail: { value }, bubbles: true }),
+  );
 }
 
 async function settle(): Promise<void> {
@@ -256,10 +258,12 @@ describe("animation editor, box editor preview of a 3D frame", () => {
     const { root, calls } = setup([poseFrame()]);
     const editor = openBoxEditor(root);
     const palette = need(
-      editor.querySelector<HTMLSelectElement>('[data-field="preview-palette"]'),
+      editor.querySelector<HTMLElement>('[data-field="preview-palette"]'),
       "palette",
     );
-    expect(Array.from(palette.options).map((o) => o.value)).toEqual(["1", "2"]);
+    expect(
+      Array.from(palette.querySelectorAll("option")).map((o) => o.value),
+    ).toEqual(["1", "2"]);
     choose(editor, "preview-palette", "2");
     expect(calls.at(-1)?.request.paletteSlot).toBe(2);
     expect(calls.at(-1)?.request.facing).toBe(1);
@@ -344,10 +348,10 @@ describe("animation editor, box editor preview of a 3D frame", () => {
       row.querySelector<HTMLInputElement>('[data-field="tick"]'),
       "tick",
     );
-    tick.dispatchEvent(new Event("blur"));
+    tick.dispatchEvent(new Event("focusout"));
     expect(calls).toHaveLength(1);
     tick.value = "12";
-    tick.dispatchEvent(new Event("blur"));
+    tick.dispatchEvent(new Event("focusout"));
     expect(calls).toHaveLength(2);
     expect(calls[1].request.tick).toBe(12);
     choose(row, "clip", "Walk_Loop");
@@ -386,10 +390,10 @@ describe("animation editor, box editor preview of a 3D frame", () => {
       "image",
     );
     image.value = "0";
-    image.dispatchEvent(new Event("blur"));
+    image.dispatchEvent(new Event("focusout"));
     expect(resolve.mock.calls.length).toBe(before);
     image.value = "1";
-    image.dispatchEvent(new Event("blur"));
+    image.dispatchEvent(new Event("focusout"));
     expect(resolve.mock.calls.length).toBe(before + 1);
   });
 
@@ -440,7 +444,7 @@ describe("animation editor, playback preview with 3D frames", () => {
       ),
       "facing",
     );
-    return need(select.closest<HTMLElement>("label"), "facing label");
+    return select;
   }
 
   it("offers facing only for an action that has a 3D frame", () => {

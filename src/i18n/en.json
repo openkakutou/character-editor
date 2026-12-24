@@ -8,10 +8,6 @@
     "undoAriaLabel": "Undo last change",
     "redo": "Redo",
     "redoAriaLabel": "Redo last undone change",
-    "themeToggleDark": "Switch to dark mode",
-    "themeToggleLight": "Switch to light mode",
-    "themeToggleDarkShort": "Dark",
-    "themeToggleLightShort": "Light",
     "wizardDivider": "or"
   },
   "errors": {
@@ -22,6 +18,11 @@
         "title": "Couldn't read {{fileName}}",
         "cause": "The file may be damaged.",
         "action": "Replace it."
+      },
+      "missing": {
+        "title": "{{fileName}} is missing",
+        "cause": "The folder does not hold it, or the .def does not name it.",
+        "action": "Add the file."
       }
     },
     "load": {
@@ -290,6 +291,7 @@
     "addFrame": "Add frame",
     "removeAnimation": "Remove animation",
     "noFramesYet": "No frames yet.",
+    "emptyReplaced": "A file cannot keep this animation empty: once saved and reloaded it plays the frames of animation {{plays}}. Add a frame to keep it as it is.",
     "frameSpriteGroupAriaLabel": "Frame {{index}} sprite group",
     "frameSpriteImageAriaLabel": "Frame {{index}} sprite image",
     "frameDurationAriaLabel": "Frame {{index}} duration",
@@ -456,6 +458,7 @@
     "noPalette": "No palette is declared.",
     "animationDuplicate": "Animation {{number}} is defined more than once.",
     "animationNoFrame": "Animation {{number}} has no frame.",
+    "animationEmptyReplaced": "Animation {{number}} has no frame. A file cannot keep it empty: once saved and reloaded it plays animation {{plays}}.",
     "stateDuplicate": "State {{number}} is defined more than once.",
     "stateMissingAnimation": "State {{state}} uses animation {{anim}}, which does not exist.",
     "commandNameEmpty": "Command {{n}} has no name.",
@@ -659,6 +662,14 @@
     "body_other": "These files could not be read and will be left out: {{names}}. The exported character will be incomplete.",
     "confirm": "Export anyway",
     "cancel": "Cancel"
+  },
+  "emptyAnimation": {
+    "title": "Save with empty animations?",
+    "body": "A file cannot keep an animation empty: it plays the frames of the next one that has some.",
+    "entry": "Animation {{number}} will play animation {{plays}}.",
+    "consequence": "Saving anyway writes those frames in place of the empty animation.",
+    "cancel": "Go back",
+    "confirm": "Save anyway"
   },
   "filePicker": {
     "none": "No file chosen"

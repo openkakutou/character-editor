@@ -224,7 +224,10 @@ export type CharacterInputResult =
 /** A file that could not be read at load time but does not stop the character from opening. */
 export interface UnreadableFile {
   kind: FileKind | "snd";
+  /** The file's name; for a `.def` that names none, the key that should have (`anim`, `cns`). */
   fileName: string;
+  /** The file is absent (not in the folder, or not named by the `.def`) rather than damaged. */
+  missing?: true;
   /** Raw technical text from the browser, for the "Show details" disclosure. */
   detail: string;
 }
@@ -434,6 +437,29 @@ function resolveRequiredReference(
   };
 }
 
+/** What a required file the folder does not give is reported as: named when the `.def` names it, else by its key. */
+function missingFile(
+  kind: "air" | "cns",
+  key: string,
+  result: { status: string; referencedName?: string },
+): UnreadableFile {
+  const name = result.referencedName ?? "";
+  if (name === "") {
+    return {
+      kind,
+      fileName: key,
+      detail: `the .def has no ${key} line`,
+      missing: true,
+    };
+  }
+  return {
+    kind,
+    fileName: name,
+    detail: `${name}: file not found in the folder`,
+    missing: true,
+  };
+}
+
 /**
  * Reads and parses a single already-chosen `.def` candidate: learns which
  * sibling files it references, resolves each against `files` (the same
@@ -457,12 +483,18 @@ export async function loadCharacterFromChosenDef(
 
   const references = parseDefFileReferences(new TextDecoder().decode(defBytes));
 
+  const unreadable: UnreadableFile[] = [];
+  // Ikemen GO opens a character whose `.def` names no `.air` or `.cns`; the
+  // editor also opens one whose file is not in the folder, with that part
+  // empty, and says what is missing so the user can add it.
   const airResolved = resolveRequiredReference(
     "air",
     references.animationFile,
     files,
   );
-  if (!airResolved.ok) return airResolved.result;
+  if (!airResolved.ok && airResolved.result.status !== "reference-not-found") {
+    return airResolved.result;
+  }
   // A 3D character may have no sprite file: its `model` key makes `sprite` optional.
   const spriteOptional =
     references.modelFile.trim() !== "" && references.spriteFile.trim() === "";
@@ -481,7 +513,9 @@ export async function loadCharacterFromChosenDef(
     references.constantsFile,
     files,
   );
-  if (!cnsResolved.ok) return cnsResolved.result;
+  if (!cnsResolved.ok && cnsResolved.result.status !== "reference-not-found") {
+    return cnsResolved.result;
+  }
 
   // .cmd is optional: only an error if the .def actually names one that
   // can't be located; simply not referenced is not an error.
@@ -510,10 +544,9 @@ export async function loadCharacterFromChosenDef(
   const zssEntry =
     zssResolution.status === "success" ? zssResolution.entry : undefined;
 
-  const toRead: { kind: FileKind; entry: GatheredFile }[] = [
-    { kind: "air", entry: airResolved.entry },
-    { kind: "cns", entry: cnsResolved.entry },
-  ];
+  const toRead: { kind: FileKind; entry: GatheredFile }[] = [];
+  if (airResolved.ok) toRead.push({ kind: "air", entry: airResolved.entry });
+  if (cnsResolved.ok) toRead.push({ kind: "cns", entry: cnsResolved.entry });
   if (sffEntry) toRead.push({ kind: "sff", entry: sffEntry });
   if (cmdEntry) toRead.push({ kind: "cmd", entry: cmdEntry });
   if (zssEntry) toRead.push({ kind: "zss", entry: zssEntry });
@@ -521,8 +554,15 @@ export async function loadCharacterFromChosenDef(
   const bytesByKind = {
     def: defBytes,
     defFileName: entry.file.name,
+    air: new Uint8Array(0),
+    cns: new Uint8Array(0),
   } as LoadedFileBytes;
-  const unreadable: UnreadableFile[] = [];
+  if (!airResolved.ok) {
+    unreadable.push(missingFile("air", "anim", airResolved.result));
+  }
+  if (!cnsResolved.ok) {
+    unreadable.push(missingFile("cns", "cns", cnsResolved.result));
+  }
   for (const [index, { kind, entry: fileEntry }] of toRead.entries()) {
     options.onProgress?.({ step: "files", done: index, total: toRead.length });
     const attempt = await readKindBytes(kind, fileEntry.file, readFileBytes);

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Animation, ClsnBox, SpriteGroup } from "../wasm/types.ts";
 import {
+  emptyAnimationsReplaced,
+  fillEmptyAnimations,
   moveClsnBox,
   newAnimation,
   newClsnBox,
@@ -217,5 +219,78 @@ describe("restoreClsnBoxOrder", () => {
     expect(
       restoreClsnBoxOrder({ left: -16, top: -165, right: 16, bottom: 0 }, area),
     ).toEqual(area);
+  });
+});
+
+describe("animations the file cannot keep empty", () => {
+  const frameA = newFrame();
+  const frameB = { ...newFrame(), time: 9 };
+
+  it("names an empty animation and the later one whose frames it will play", () => {
+    const list = [
+      animation({ number: 1 }),
+      animation({ number: 2, frames: [frameA], loopStart: 0 }),
+      animation({ number: 3 }),
+    ];
+    expect(emptyAnimationsReplaced(list)).toEqual([{ number: 1, plays: 2 }]);
+  });
+
+  it("skips empty animations in between: it plays the first later one that has frames", () => {
+    const list = [
+      animation({ number: 5 }),
+      animation({ number: 6 }),
+      animation({ number: 9, frames: [frameB] }),
+    ];
+    expect(emptyAnimationsReplaced(list)).toEqual([
+      { number: 5, plays: 9 },
+      { number: 6, plays: 9 },
+    ]);
+  });
+
+  it("follows the order of the list, not the numbers", () => {
+    const list = [
+      animation({ number: 40 }),
+      animation({ number: 3, frames: [frameA] }),
+    ];
+    expect(emptyAnimationsReplaced(list)).toEqual([{ number: 40, plays: 3 }]);
+  });
+
+  it("leaves alone empty animations with nothing after them that has frames", () => {
+    expect(
+      emptyAnimationsReplaced([
+        animation({ number: 1, frames: [frameA] }),
+        animation({ number: 2 }),
+        animation({ number: 3 }),
+      ]),
+    ).toEqual([]);
+    expect(emptyAnimationsReplaced([])).toEqual([]);
+  });
+
+  it("fills each of them with the frames and loop start it will play, leaving the others as they are", () => {
+    const filled = fillEmptyAnimations([
+      animation({ number: 1 }),
+      animation({ number: 2, frames: [frameA, frameB], loopStart: 1 }),
+      animation({ number: 3 }),
+    ]);
+    expect(filled.map((a) => [a.number, a.frames.length, a.loopStart])).toEqual(
+      [
+        [1, 2, 1],
+        [2, 2, 1],
+        [3, 0, 0],
+      ],
+    );
+    expect(filled[0].frames).toEqual([frameA, frameB]);
+  });
+
+  it("copies the frames, so editing the filled animation does not touch the one it copies", () => {
+    const source = animation({ number: 2, frames: [frameA] });
+    const filled = fillEmptyAnimations([animation({ number: 1 }), source]);
+    filled[0].frames[0].time = 99;
+    expect(source.frames[0].time).toBe(frameA.time);
+  });
+
+  it("returns the very same list when nothing has to be filled", () => {
+    const list = [animation({ number: 1, frames: [frameA] })];
+    expect(fillEmptyAnimations(list)).toBe(list);
   });
 });

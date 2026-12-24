@@ -44,6 +44,8 @@ export function createLeaveDialog(
   const actions = document.createElement("div");
   actions.className = "leave-dialog__actions";
   const cancel = actionButton("leave-cancel", "secondary");
+  // The safe choice gets the focus when the dialog opens.
+  cancel.setAttribute("autofocus", "");
   const discard = actionButton("leave-discard", "danger");
   const exportFirst = actionButton("leave-export", "primary");
   // Cancel first in the tab order, so it is the focused default.
@@ -126,9 +128,6 @@ export function createLeaveDialog(
       return new Promise<boolean>((resolve) => {
         resolveChoice = resolve;
         dialog.showModal();
-        // The kit focuses the first native control it finds, which is not one
-        // of these shadow-hosted buttons: put the safe choice under focus.
-        cancel.shadowRoot?.querySelector("button")?.focus();
       });
     },
     destroy() {

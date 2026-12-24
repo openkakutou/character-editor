@@ -1,6 +1,6 @@
+import { attachListNavigation } from "@openkakutou/web-ui-kit";
 import { onLocaleChange, t } from "../i18n/i18n.ts";
 import { createProblemView } from "../problems/problem-view.ts";
-import { attachListNavigation } from "../ui/list-navigation.ts";
 // Command editor (backlog item 008): a structured editor over the parsed
 // `.cmd` model — view/edit an existing character's input commands (name,
 // input sequence, timing overrides) and optionally map each one to a
@@ -676,6 +676,8 @@ export function renderCommandEditor(
         linkedTarget: linked,
       };
     });
+    // The screen opens on the first command, not on an empty right side.
+    openId = rows[0]?.id ?? null;
     // Hands the parsed data to the caller as-is, before any edit, so the
     // shared document reflects the loaded commands right away rather than
     // staying at its empty placeholder until the user touches something.

@@ -37,6 +37,8 @@ export function createExportConfirmDialog(): ExportConfirmDialog {
   const actions = document.createElement("div");
   actions.className = "leave-dialog__actions";
   const cancel = actionButton("export-confirm-cancel", "secondary");
+  // The safe choice gets the focus when the dialog opens.
+  cancel.setAttribute("autofocus", "");
   const proceed = actionButton("export-confirm-proceed", "primary");
   // Cancel first in the tab order, so it is the focused default.
   actions.append(cancel, proceed);
@@ -94,7 +96,6 @@ export function createExportConfirmDialog(): ExportConfirmDialog {
       return new Promise<boolean>((resolve) => {
         resolveChoice = resolve;
         dialog.showModal();
-        cancel.shadowRoot?.querySelector("button")?.focus();
       });
     },
     destroy() {

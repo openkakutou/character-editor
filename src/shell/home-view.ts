@@ -15,7 +15,7 @@ import {
 } from "../wizard/new-character-wizard-view.ts";
 import { sectionDescription, sectionTitle } from "./section-text.ts";
 import { SECTION_IDS } from "./sections.ts";
-import { createThemeToggle } from "./theme-toggle.ts";
+import { createThemeSwitch } from "./theme-switch.ts";
 
 const APP_TITLE = "Character Editor";
 
@@ -48,7 +48,7 @@ export function createHomeView(options: HomeViewOptions): HomeView {
   ) as unknown as WuikLocaleSwitcherElement;
   localeSwitcher.className = "locale-switcher";
   localeSwitcher.i18n = getI18n();
-  const themeToggle = createThemeToggle();
+  const themeToggle = createThemeSwitch();
   chrome.append(localeSwitcher, themeToggle.element);
 
   const alertRegion = document.createElement("div");

@@ -71,6 +71,6 @@
 ## Editor polish pass (flow 003, implemented 2026-10-11)
 
 - Clsn boxes: `R` toggles move/resize, text badge, persistent live region, Escape returns to move then deselects, 24 px handles, focus kept across rebuilds and removals.
-- Wrappers in `src/ui/`: `file-picker` (localized button + status, never the browser's), `help-hint`, `list-row` (`wuik-list-row`), `text-field` (`wuik-text-input`). Native numeric fields share one `.field-number` class (kit gap).
+- Wrappers in `src/ui/`: `file-picker` (localized button + status, never the browser's), `help-hint`, `list-row` (`wuik-list-row`), `text-field` (`wuik-text-input`).  Numeric cells are the kit's compact `wuik-text-input` (`ui/number-cell.ts`), choices are `wuik-select`, icon buttons are `wuik-button icon`.
 - Content: shortcut labels and key caps localized, plurals via `tCount` (0 and 1 singular in French), one vocabulary (State, State controller, Hit box / Hurt box), full labels with "?" help on animation and command timing fields.
 - Every section body sits in a `wuik-panel`; one primary button per view; `showDirectoryPicker` used when available.

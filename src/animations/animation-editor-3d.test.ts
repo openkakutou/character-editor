@@ -124,16 +124,26 @@ function lastFrames(onChange: ReturnType<typeof vi.fn>): Frame[] {
   return onChange.mock.calls.at(-1)?.[0].animations[0].frames;
 }
 
+/** What a click on an option of a kit select does: its value changes and it says so. */
+function choose(select: HTMLElement, value: string): void {
+  select.setAttribute("value", value);
+  select.dispatchEvent(
+    new CustomEvent("wuik-change", { detail: { value }, bubbles: true }),
+  );
+}
+
+function optionValues(select: HTMLElement): string[] {
+  return Array.from(select.querySelectorAll("option")).map((o) => o.value);
+}
+
 function chooseClip(row: HTMLElement, clip: string): void {
-  const select = control<HTMLSelectElement>(row, "clip");
-  select.value = clip;
-  select.dispatchEvent(new Event("change"));
+  choose(control<HTMLElement>(row, "clip"), clip);
 }
 
 function setNumber(row: HTMLElement, name: string, value: string): void {
   const input = control<HTMLInputElement>(row, name);
   input.value = value;
-  input.dispatchEvent(new Event("blur"));
+  input.dispatchEvent(new Event("focusout"));
 }
 
 beforeAll(async () => {
@@ -144,11 +154,11 @@ describe("animation editor, 3D frames", () => {
   it("shows a clip choice with the model's clips in file order, the tick, and no sprite fields", () => {
     const { root } = render([poseFrame()]);
     const row = rows(root)[0];
-    const select = control<HTMLSelectElement>(row, "clip");
-    const options = Array.from(select.options).map((o) => o.value);
+    const select = control<HTMLElement>(row, "clip");
+    const options = optionValues(select);
     expect(options).toEqual(mannequinClips());
     expect(options).toHaveLength(25);
-    expect(select.value).toBe("Fight_Idle_Loop");
+    expect(select.getAttribute("value")).toBe("Fight_Idle_Loop");
     expect(control<HTMLInputElement>(row, "tick").value).toBe("10");
     expect(row.querySelector('[data-field="group"]')).toBeNull();
     expect(row.querySelector('[data-field="image"]')).toBeNull();
@@ -230,10 +240,10 @@ describe("animation editor, 3D frames", () => {
       modelIssue: "mannequin.glb: file not found in the folder",
     });
     const row = rows(root)[0];
-    const clip = control<HTMLInputElement>(row, "clip");
-    expect(clip.tagName).toBe("INPUT");
+    const clip = control<HTMLInputElement & HTMLElement>(row, "clip");
+    expect(clip.tagName).toBe("WUIK-TEXT-INPUT");
     clip.value = "Walk_Loop";
-    clip.dispatchEvent(new Event("blur"));
+    clip.dispatchEvent(new Event("focusout"));
     expect(lastFrames(onChange)[0].pose?.clip).toBe("Walk_Loop");
     expect(
       row.querySelector(".animation-editor__sprite-warning")?.textContent,
@@ -260,24 +270,22 @@ describe("animation editor, 3D frames", () => {
   it("switches a sprite frame to 3D with the first clip, keeping duration and boxes", () => {
     const { root, onChange } = render([spriteFrame()]);
     const row = rows(root)[0];
-    const kind = control<HTMLSelectElement>(row, "kind");
-    kind.value = "pose";
-    kind.dispatchEvent(new Event("change"));
+    const kind = control<HTMLElement>(row, "kind");
+    choose(kind, "pose");
     const [frame] = lastFrames(onChange);
     expect(frame.pose).toEqual({ clip: mannequinClips()[0], tick: 0 });
     expect([frame.group, frame.image]).toEqual([-1, -1]);
     expect(frame.time).toBe(7);
     expect(frame.clsn1).toHaveLength(1);
-    expect(control<HTMLSelectElement>(rows(root)[0], "clip").value).toBe(
-      mannequinClips()[0],
-    );
+    expect(
+      control<HTMLElement>(rows(root)[0], "clip").getAttribute("value"),
+    ).toBe(mannequinClips()[0]);
   });
 
   it("switches a 3D frame back to a sprite 0,0, keeping duration and boxes", () => {
     const { root, onChange } = render([poseFrame()]);
-    const kind = control<HTMLSelectElement>(rows(root)[0], "kind");
-    kind.value = "sprite";
-    kind.dispatchEvent(new Event("change"));
+    const kind = control<HTMLElement>(rows(root)[0], "kind");
+    choose(kind, "sprite");
     const [frame] = lastFrames(onChange);
     expect(frame.pose).toBeUndefined();
     expect([frame.group, frame.image]).toEqual([0, 0]);
@@ -306,15 +314,16 @@ describe("animation editor, 3D frames", () => {
     const { root, onChange } = render([spriteFrame()], {
       model: { clips: [] },
     });
-    const kind = control<HTMLSelectElement>(rows(root)[0], "kind");
-    const pose = Array.from(kind.options).find((o) => o.value === "pose");
+    const kind = control<HTMLElement>(rows(root)[0], "kind");
+    const pose = Array.from(kind.querySelectorAll("option")).find(
+      (o) => o.value === "pose",
+    );
     expect(pose?.disabled).toBe(true);
-    expect(kind.value).toBe("sprite");
+    expect(kind.getAttribute("value")).toBe("sprite");
     onChange.mockClear();
-    kind.value = "pose";
-    kind.dispatchEvent(new Event("change"));
+    choose(kind, "pose");
     expect(onChange).not.toHaveBeenCalled();
-    expect(kind.value).toBe("sprite");
+    expect(kind.getAttribute("value")).toBe("sprite");
   });
 
   it("shows no kind switch and no clip control for a character without a model", () => {

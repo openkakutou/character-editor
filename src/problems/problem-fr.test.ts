@@ -14,6 +14,13 @@ describe("problems in French", () => {
     expect(problemSentence(problem)).toBe(
       "Impossible de lire kfm.sff. Le fichier est peut-être endommagé. Remplacez-le.",
     );
+    const missing = {
+      code: "file.missing" as const,
+      params: { fileName: "kfm.air" },
+    };
+    expect(problemSentence(missing)).toBe(
+      "kfm.air est absent. Le dossier ne le contient pas, ou le .def ne le nomme pas. Ajoutez le fichier.",
+    );
     await getI18n()?.changeLanguage("en");
     expect(describeProblem(problem).title).toBe("Couldn't read kfm.sff");
     window.localStorage.clear();

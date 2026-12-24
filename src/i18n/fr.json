@@ -8,10 +8,6 @@
     "undoAriaLabel": "Annuler la dernière modification",
     "redo": "Rétablir",
     "redoAriaLabel": "Rétablir la dernière modification annulée",
-    "themeToggleDark": "Mode sombre",
-    "themeToggleLight": "Mode clair",
-    "themeToggleDarkShort": "Sombre",
-    "themeToggleLightShort": "Clair",
     "wizardDivider": "ou"
   },
   "errors": {
@@ -22,6 +18,11 @@
         "title": "Impossible de lire {{fileName}}",
         "cause": "Le fichier est peut-être endommagé.",
         "action": "Remplacez-le."
+      },
+      "missing": {
+        "title": "{{fileName}} est absent",
+        "cause": "Le dossier ne le contient pas, ou le .def ne le nomme pas.",
+        "action": "Ajoutez le fichier."
       }
     },
     "load": {
@@ -290,6 +291,7 @@
     "addFrame": "Ajouter une image",
     "removeAnimation": "Supprimer l'animation",
     "noFramesYet": "Aucune image pour l'instant.",
+    "emptyReplaced": "Un fichier ne peut pas garder cette animation vide : une fois enregistrée et rechargée, elle joue les frames de l'animation {{plays}}. Ajoutez une frame pour la garder telle quelle.",
     "frameSpriteGroupAriaLabel": "Groupe de sprite de l'image {{index}}",
     "frameSpriteImageAriaLabel": "Image de sprite de l'image {{index}}",
     "frameDurationAriaLabel": "Durée de l'image {{index}}",
@@ -456,6 +458,7 @@
     "noPalette": "Aucune palette n'est déclarée.",
     "animationDuplicate": "L'animation {{number}} est définie plusieurs fois.",
     "animationNoFrame": "L'animation {{number}} n'a aucune frame.",
+    "animationEmptyReplaced": "L'animation {{number}} n'a aucune frame. Un fichier ne peut pas la garder vide : une fois enregistré et rechargé, elle joue l'animation {{plays}}.",
     "stateDuplicate": "L'état {{number}} est défini plusieurs fois.",
     "stateMissingAnimation": "L'état {{state}} utilise l'animation {{anim}}, qui n'existe pas.",
     "commandNameEmpty": "La commande {{n}} n'a pas de nom.",
@@ -659,6 +662,14 @@
     "body_other": "Ces fichiers n'ont pas pu être lus et seront exclus : {{names}}. Le personnage exporté sera incomplet.",
     "confirm": "Exporter quand même",
     "cancel": "Annuler"
+  },
+  "emptyAnimation": {
+    "title": "Enregistrer avec des animations vides ?",
+    "body": "Un fichier ne peut pas garder une animation vide : elle joue les frames de la suivante qui en a.",
+    "entry": "L'animation {{number}} jouera l'animation {{plays}}.",
+    "consequence": "Enregistrer quand même écrit ces frames à la place de l'animation vide.",
+    "cancel": "Revenir",
+    "confirm": "Enregistrer quand même"
   },
   "filePicker": {
     "none": "Aucun fichier choisi"
