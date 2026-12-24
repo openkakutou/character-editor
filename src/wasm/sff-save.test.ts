@@ -55,15 +55,15 @@ describe("saveSheet", () => {
     expect(result).toEqual({ ok: true, bytes: new Uint8Array([9]) });
     expect(sent).toHaveLength(1);
     const { request, transfer } = sent[0];
-    expect(request.original).not.toBe(original);
+    expect(request.original === original).toBe(false);
     expect(request.original[0]).toBe(7);
     // The page still holds its sheet and its pictures: the worker got copies, which it owns.
     expect(original.byteLength).toBe(WORKER_FROM_BYTES);
     expect(picture.byteLength).toBe(4);
-    expect(transfer).toEqual([
-      request.original.buffer,
-      request.buffers[0].buffer,
-    ]);
+    // Compared by identity: `toEqual` lists the 16 MB byte by byte and runs out of memory.
+    expect(transfer).toHaveLength(2);
+    expect(transfer[0] === request.original.buffer).toBe(true);
+    expect(transfer[1] === request.buffers[0].buffer).toBe(true);
     expect(request.wasmUrl).toMatch(/^https?:\/\/.*\/wasm\/character\.wasm$/);
     expect(request.wasmExecUrl).toMatch(/^https?:\/\/.*\/wasm\/wasm_exec\.js$/);
     expect(terminated()).toBe(1);
