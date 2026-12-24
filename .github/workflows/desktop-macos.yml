@@ -1,12 +1,11 @@
 name: Desktop builds (macOS)
 
-# The Mac apps (Apple silicon and Intel) of the latest release, built once a
-# day when that release lacks them. Not on the tag itself: GitHub often has no
-# Mac to give, and each miss was a failed release run. See desktop.yml.
+# The Mac apps (Apple silicon and Intel) of the latest release, when that
+# release lacks them. Started by hand, not on a tag nor on a schedule: GitHub
+# often has no Mac to give, and each miss is a failed run and a mail to the
+# maintainer. See desktop.yml.
 
 on:
-  schedule:
-    - cron: '37 9 * * *'
   workflow_dispatch:
 
 permissions:
