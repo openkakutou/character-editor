@@ -11,7 +11,7 @@ Each release attaches one build per system. Stable links to the latest release:
 - macOS (Intel): `https://github.com/openkakutou/character-editor/releases/latest/download/character-editor-macos-amd64.zip`
 - Windows: `https://github.com/openkakutou/character-editor/releases/latest/download/character-editor-windows-amd64.zip`
 
-The Mac apps are built once a day (`.github/workflows/desktop-macos.yml`), so they can come up to a day after the others.
+The Mac apps are built by hand (`.github/workflows/desktop-macos.yml`), so they come after the others, when GitHub has a Mac to give.
 
 Builds are not signed yet, so macOS and Windows may warn on first launch.
 

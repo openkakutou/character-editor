@@ -2,7 +2,7 @@ name: Desktop builds
 
 # Native Fyne app (desktop/) for Linux and Windows. Pushes and PRs test and
 # build it; a version tag also attaches the packaged apps to that tag's GitHub
-# Release. The Mac apps are built by desktop-macos.yml, once a day: GitHub often
+# Release. The Mac apps are built by desktop-macos.yml, by hand: GitHub often
 # has no Mac to give, and a tag must not fail for it. See roadmap decision 022.
 
 on:
