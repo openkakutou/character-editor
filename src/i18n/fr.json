@@ -199,6 +199,7 @@
   "stateEditor": {
     "heading": "Logique d'état et de combat",
     "addStateDef": "Ajouter un état",
+    "search": "Chercher un état par numéro ou texte",
     "noStateDefsYet": "Aucun état pour l'instant.",
     "statedefSummary": "État {{number}} (type : {{type}}, type de mouvement : {{moveType}}, physique : {{physics}})",
     "addController": "Ajouter un contrôleur d'état",
@@ -402,6 +403,8 @@
     "bufferTimeHelp": "Nombre de ticks pendant lesquels une commande reste active une fois saisie, pour qu'une pression un peu trop tôt compte quand même. 1 tick = 1/60 s."
   },
   "save": {
+    "scriptProblemAtLine": "ligne {{line}} : {{message}}",
+    "scriptLeftOut": "{{file}} n'est pas enregistré, son texte ne se lit pas ({{message}}). Les autres fichiers le sont.",
     "heading": "Exportation",
     "refreshExport": "Actualiser l'exportation",
     "preparingExport": "Préparation de l'exportation…",
@@ -670,6 +673,21 @@
     "consequence": "Enregistrer quand même écrit ces frames à la place de l'animation vide.",
     "cancel": "Revenir",
     "confirm": "Enregistrer quand même"
+  },
+  "codeEditor": {
+    "readOnly": "Lecture seule.",
+    "tabHint": "Tab écrit une tabulation. Appuyez sur Échap, puis Tab, pour quitter le champ.",
+    "problemAtLine": "Ligne {{line}} : {{message}}"
+  },
+  "scripts": {
+    "functionTitle": "Fonction {{name}}({{params}}){{ret}}",
+    "statedefTitle": "État {{number}} (type : {{type}}, physique : {{physics}})",
+    "name": "Nom",
+    "parameters": "Paramètres",
+    "returns": "Retourne",
+    "inFile": "Dans {{file}}",
+    "textLabel": "Script de {{title}}",
+    "fileError": "{{file}} n'a pas pu être lu, ses états ne sont pas listés : {{error}}"
   },
   "filePicker": {
     "none": "Aucun fichier choisi"

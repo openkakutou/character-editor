@@ -146,6 +146,8 @@ export interface CharacterData {
   animations: Animation[];
   sprites: SpriteGroup[];
   stateDefs: StateDef[];
+  /** The `.zss` state scripts the `.def` declares, in Ikemen GO's load order; absent for a character created here. */
+  scripts?: ScriptFile[];
   /** Absent for a freshly created character (no `.snd` yet). */
   sounds?: SoundGroup[];
 }
@@ -213,3 +215,34 @@ export interface CommandFile {
 export type CharacterResult =
   | { ok: true; character: CharacterData }
   | { ok: false; error: string };
+
+/** One top-level block of a `.zss` file: a `[Statedef N; ...]` or a `[Function Name(...) ret]` and its raw script text. */
+export interface ScriptBlock {
+  kind: "Statedef" | "Function";
+  /** The state number of a plain integer Statedef; 0 otherwise. */
+  number: number;
+  /** The verbatim number token when it is not a plain integer (`const(StateDizzy)`, `+1`). */
+  numberRaw?: string;
+  /** A Statedef header's `key: value` fields, keyed by lowercase name. */
+  headerParams: Record<string, string>;
+  name?: string;
+  params: string[];
+  ret: string[];
+  /** Every line between this header and the next, verbatim. */
+  body: string;
+}
+
+/** A parsed `.zss` file: the text before its first block and its blocks in file order. */
+export interface Script {
+  preamble?: string;
+  blocks: ScriptBlock[];
+}
+
+/** One `.zss` state script of the character, as `character` reads it. */
+export interface ScriptFile {
+  /** The name it was loaded under: the `.def` entry, or `<entry>.zss` for the fallback. */
+  file: string;
+  script: Script;
+  /** Why the file could not be read or parsed; empty when it could. */
+  error?: string;
+}

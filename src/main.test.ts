@@ -141,10 +141,13 @@ async function loadCharacter(
   const dropZone = root.querySelector(".file-input__dropzone");
   if (!dropZone) throw new Error("dropzone not found");
   dispatchDrop(dropZone, files);
-  await vi.waitFor(() => {
-    expect(getCharacterDocument()).not.toBeNull();
-    expect(root.querySelector<HTMLElement>(".shell")?.hidden).toBe(false);
-  });
+  await vi.waitFor(
+    () => {
+      expect(getCharacterDocument()).not.toBeNull();
+      expect(root.querySelector<HTMLElement>(".shell")?.hidden).toBe(false);
+    },
+    { timeout: 10_000 },
+  );
 }
 
 describe("renderApp", () => {
@@ -203,6 +206,111 @@ describe("renderApp", () => {
     toggle.click();
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
     expect(toggle.textContent).toBe("Switch to light mode");
+  });
+
+  describe("the .zss scripts of a character", () => {
+    function filesWithScript(): File[] {
+      return [
+        fileFromBytes(
+          "ryu.def",
+          textBytes(defText("Script Character", "st = ryu.zss\n")),
+        ),
+        ...requiredFiles().slice(1),
+        fileFromBytes(
+          "ryu.zss",
+          textBytes("[Statedef 200; type: S;]\nchangeState{value: 11}\n"),
+        ),
+      ];
+    }
+
+    async function openScript(): Promise<{
+      root: HTMLElement;
+      area: HTMLTextAreaElement;
+    }> {
+      const root = newRoot();
+      renderApp(root, "0.1.0", "0.17.0", { bridgeOptions });
+      await loadCharacter(root, filesWithScript());
+      navigateTo(root, "states");
+      root.querySelector<HTMLElement>(".state-editor__script-toggle")?.click();
+      const area = root.querySelector<HTMLTextAreaElement>(
+        ".script-block textarea",
+      );
+      if (!area) throw new Error("no script field");
+      return { root, area };
+    }
+
+    it("lists a block of the script the .def declares, with its text in a code field", async () => {
+      const { root, area } = await openScript();
+      expect(
+        root.querySelector(".state-editor__script-toggle")?.firstChild
+          ?.textContent,
+      ).toBe("State 200 (type: S, physics: ?)");
+      expect(area.value).toBe("changeState{value: 11}\n");
+    });
+
+    it("keeps an edit on the document, shares the app's undo and redo with the field, and writes the changed block when saved", async () => {
+      const downloads: [Uint8Array, string][] = [];
+      const root = newRoot();
+      renderApp(root, "0.1.0", "0.17.0", {
+        bridgeOptions,
+        triggerDownload: (bytes, name) => downloads.push([bytes, name]),
+      });
+      await loadCharacter(root, filesWithScript());
+      navigateTo(root, "states");
+      root.querySelector<HTMLElement>(".state-editor__script-toggle")?.click();
+      const area = root.querySelector<HTMLTextAreaElement>(
+        ".script-block textarea",
+      );
+      if (!area) throw new Error("no script field");
+
+      area.value = "changeState{value: 12}\n";
+      area.dispatchEvent(new Event("input", { bubbles: true }));
+      area.dispatchEvent(new Event("focusout", { bubbles: true }));
+      expect(
+        getCharacterDocument()?.character.scripts?.[0].script.blocks[0].body,
+      ).toBe("changeState{value: 12}\n");
+      expect(isDirty()).toBe(true);
+
+      // Ctrl+Z in the field is the app's Undo: the screen is built again from the document.
+      area.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "z",
+          ctrlKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      expect(
+        getCharacterDocument()?.character.scripts?.[0].script.blocks[0].body,
+      ).toBe("changeState{value: 11}\n");
+      expect(isDirty()).toBe(false);
+      const rebuilt = root.querySelector<HTMLTextAreaElement>(
+        ".script-block textarea",
+      );
+      expect(rebuilt?.value).toBe("changeState{value: 11}\n");
+
+      rebuilt?.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "y",
+          ctrlKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      expect(
+        getCharacterDocument()?.character.scripts?.[0].script.blocks[0].body,
+      ).toBe("changeState{value: 12}\n");
+
+      root.querySelector<HTMLElement>('[data-action="download-all"]')?.click();
+      await vi.waitFor(
+        () => expect(downloads.map((d) => d[1])).toContain("ryu.zss"),
+        { timeout: 10_000 },
+      );
+      const zss = downloads.find((d) => d[1] === "ryu.zss");
+      expect(new TextDecoder().decode(zss?.[0])).toBe(
+        "[Statedef 200; type: S;]\nchangeState{value: 12}\n",
+      );
+    });
   });
 
   it("replaces previous content instead of appending on repeated renders", () => {

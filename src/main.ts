@@ -24,7 +24,10 @@ import {
   updateCharacterFields,
 } from "./document/character-document.ts";
 import { renderCharacteristicsEditor } from "./editors/characteristics-editor.ts";
-import { renderStateEditor } from "./editors/state-editor.ts";
+import {
+  type StateEditorOptions,
+  renderStateEditor,
+} from "./editors/state-editor.ts";
 import { getAppHistory, isDirty } from "./history/app-history.ts";
 import type { HistoryMeta } from "./history/app-history.ts";
 import { installUnsavedChangesGuard } from "./history/unsaved-changes-guard.ts";
@@ -67,6 +70,7 @@ import {
   pickReplacementFile,
 } from "./problems/replace-file.ts";
 import { createExportController } from "./save/export-controller.ts";
+import { checkBlockBody } from "./scripts/script-check.ts";
 import { createAppShell } from "./shell/app-shell.ts";
 import { createEmptyAnimationDialog } from "./shell/empty-animation-dialog.ts";
 import { createExportConfirmDialog } from "./shell/export-confirm-dialog.ts";
@@ -670,6 +674,15 @@ export function renderApp(
     "history.states",
     "state change",
   );
+  /** What the States screen needs: the edit sink, the library's reading of a script's text, and the app's history for Ctrl+Z in a script field. */
+  function stateEditorOptions(): StateEditorOptions {
+    return {
+      onChange: onStatesPatch,
+      checkScriptBody: (body) => checkBlockBody(body, options.bridgeOptions),
+      onUndo: () => stepHistory("undo"),
+      onRedo: () => stepHistory("redo"),
+    };
+  }
   const onAnimationsPatch = patchHandler(
     "animations",
     "history.animations",
@@ -728,9 +741,11 @@ export function renderApp(
     renderCharacteristicsEditor(shell.content.identity, doc.character, {
       onChange: onIdentityPatch,
     });
-    renderStateEditor(shell.content.states, doc.character, {
-      onChange: onStatesPatch,
-    });
+    renderStateEditor(
+      shell.content.states,
+      doc.character,
+      stateEditorOptions(),
+    );
   }
 
   function renderDocumentBackedEditors(
@@ -749,9 +764,7 @@ export function renderApp(
         rerenderAnimationEditor();
       },
     });
-    renderStateEditor(shell.content.states, character, {
-      onChange: onStatesPatch,
-    });
+    renderStateEditor(shell.content.states, character, stateEditorOptions());
     rerenderAnimationEditor();
     // Sound edits are undoable, so the browser follows Undo/Redo like the
     // sprite browser: the open groups and the selected sound survive the

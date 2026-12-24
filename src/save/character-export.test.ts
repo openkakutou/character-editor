@@ -658,6 +658,115 @@ describe("exportCharacterFiles: an empty animation the file cannot keep (real WA
   });
 });
 
+describe("exportCharacterFiles: the .zss state scripts (real WASM)", () => {
+  const publicWasmDir = path.resolve(
+    import.meta.dirname,
+    "..",
+    "..",
+    "public",
+    "wasm",
+  );
+  const bridgeOptions = {
+    fetchWasmExecSource: async () =>
+      readFileSync(path.join(publicWasmDir, "wasm_exec.js"), "utf-8"),
+    fetchWasmBytes: async () =>
+      new Uint8Array(readFileSync(path.join(publicWasmDir, "character.wasm"))),
+    fetchBlankSffBytes: async () =>
+      new Uint8Array(
+        readFileSync(
+          path.join(publicWasmDir, "..", "wizard", "blank-character.sff"),
+        ),
+      ),
+  };
+  const defBytes = textBytes(
+    "[Info]\nname = Z\n[Files]\nst = moves.zss\ncns = z.cns\nsprite = z.sff\nanim = z.air\n",
+  );
+  const zssText = [
+    "# banner",
+    "[StateDef 200; type: S;]",
+    "# punch",
+    "changeState{value: 11}",
+    "",
+    "[StateDef 210; type: C;]",
+    "changeState{value: 12}",
+    "",
+  ].join("\n");
+  const zssBytes = textBytes(zssText);
+
+  async function documentWithScript() {
+    resetWasmBridgeForTests();
+    const { loadCharacter } = await import("../wasm/bridge.ts");
+    const loaded = await loadCharacter(
+      defBytes,
+      fixture("sample.air"),
+      fixture("v1-basic.sff"),
+      fixture("sample.cns"),
+      { ...bridgeOptions, stateFiles: { "moves.zss": zssBytes } },
+    );
+    if (!loaded.ok) throw new Error(loaded.error);
+    return baseDocument({
+      character: loaded.character,
+      files: {
+        def: defBytes,
+        air: fixture("sample.air"),
+        sff: fixture("v1-basic.sff"),
+        cns: fixture("sample.cns"),
+        scripts: [{ key: "moves.zss", fileName: "moves.zss", bytes: zssBytes }],
+      },
+    });
+  }
+
+  it("gives an untouched script back byte for byte", async () => {
+    const doc = await documentWithScript();
+    const result = await exportCharacterFiles(doc, { bridgeOptions });
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error("expected ok");
+    const zss = result.files.find((f) => f.kind === "zss");
+    expect(zss?.fileName).toBe("moves.zss");
+    expect(zss?.unchanged).toBe(true);
+    expect(Buffer.from(zss?.bytes ?? []).equals(Buffer.from(zssBytes))).toBe(
+      true,
+    );
+    expect(result.leftOut).toEqual([]);
+  });
+
+  it("writes an edit of one block as that block's lines only", async () => {
+    const doc = await documentWithScript();
+    const block = doc.character.scripts?.[0].script.blocks[1];
+    if (!block) throw new Error("no block");
+    block.body = "changeState{value: 13}\n";
+    const result = await exportCharacterFiles(doc, { bridgeOptions });
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error("expected ok");
+    const zss = result.files.find((f) => f.kind === "zss");
+    expect(zss?.unchanged).toBe(false);
+    expect(new TextDecoder().decode(zss?.bytes)).toBe(
+      zssText.replace("changeState{value: 12}", "changeState{value: 13}"),
+    );
+  });
+
+  it("leaves a script whose text does not read out, naming the line, and still writes the other files", async () => {
+    const doc = await documentWithScript();
+    const block = doc.character.scripts?.[0].script.blocks[1];
+    if (!block) throw new Error("no block");
+    block.body = "changeState{value: 13}\n[oops\n";
+    const result = await exportCharacterFiles(doc, { bridgeOptions });
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error("expected ok");
+    expect(result.files.map((f) => f.kind).sort()).toEqual([
+      "air",
+      "cns",
+      "def",
+    ]);
+    expect(result.leftOut).toEqual([
+      {
+        fileName: "moves.zss",
+        message: 'line 8: unterminated block header "[oops"',
+      },
+    ]);
+  });
+});
+
 describe("exportCharacterFiles: the .snd file", () => {
   const sndBytes = textBytes("original snd");
   const sound = {

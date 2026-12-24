@@ -10,12 +10,18 @@
 // when no sprite edits are pending: the `sff` library's WASM build has no
 // encode/save call yet, so a pending sprite edit blocks export entirely
 // rather than silently exporting a `.sff` that doesn't reflect it, or
-// dropping the edit quietly. `.zss` is never edited (this app has no `.zss`
-// editor) -- it is passed through byte-for-byte when supplied, omitted
-// otherwise. See .vibe/decisions/009-export-scope-input-files-only-block-on-unwritable-sprite-edits.md.
+// dropping the edit quietly. A `.zss` state script is written by `saveZss`
+// (byte for byte when no block changed, only the changed blocks otherwise) and
+// left out, with the library's message, when what it would write does not
+// read; the other files are still written (item 022). See .vibe/decisions/009-export-scope-input-files-only-block-on-unwritable-sprite-edits.md.
 import { fillEmptyAnimations } from "../animations/animation-logic.ts";
 import type { CharacterDocument } from "../document/character-document.ts";
 import { t } from "../i18n/i18n.ts";
+import {
+  type ScriptCheckOptions,
+  type ScriptProblem,
+  checkScriptText,
+} from "../scripts/script-check.ts";
 import { buildEditedSnd as defaultBuildEditedSnd } from "../sounds/sound-editing.ts";
 import type { SoundEdit } from "../sounds/sound-edits.ts";
 import type { SpriteEdit } from "../sprites/sprite-edits.ts";
@@ -26,6 +32,7 @@ import {
   saveCmd as defaultSaveCmd,
   saveCns as defaultSaveCns,
   saveDef as defaultSaveDef,
+  saveZss as defaultSaveZss,
 } from "../wasm/bridge.ts";
 import type { SndBridgeOptions } from "../wasm/snd-bridge.ts";
 import type {
@@ -33,6 +40,7 @@ import type {
   CharacterData,
   CharacterInfoFields,
   CommandFile,
+  Script,
   StateDef,
 } from "../wasm/types.ts";
 
@@ -44,7 +52,7 @@ export interface ExportedFile {
   kind: ExportFileKind;
   fileName: string;
   bytes: Uint8Array;
-  /** True when `bytes` is byte-for-byte identical to what was originally loaded (or, for `.zss`, always -- it is only ever passed through). */
+  /** True when `bytes` is byte-for-byte identical to what was originally loaded . */
   unchanged: boolean;
 }
 
@@ -66,11 +74,26 @@ export type ExportBlockedReason =
   | PendingSpriteEditsBlockedReason
   | SerializeErrorBlockedReason;
 
+/** A `.zss` file Export did not write because its text does not read: the others are written. */
+export interface LeftOutFile {
+  fileName: string;
+  /** What the library says, with the line when it names one. */
+  message: string;
+}
+
 export type ExportResult =
-  | { ok: true; files: ExportedFile[] }
+  | { ok: true; files: ExportedFile[]; leftOut?: LeftOutFile[] }
   | { ok: false; reason: ExportBlockedReason };
 
 export interface ExportOptions {
+  /** Serializes `.zss` bytes. Defaults to the real WASM bridge; injectable for testing. */
+  saveZss?: (
+    originalZssBytes: Uint8Array,
+    script: Script,
+    options?: WasmBridgeOptions,
+  ) => Promise<SaveResult>;
+  /** Reads `.zss` bytes as the library does: what it says, or null when they read. Defaults to the real module. */
+  checkScript?: (bytes: Uint8Array) => Promise<ScriptProblem | null>;
   /** Serializes `.def` bytes. Defaults to the real WASM bridge; injectable for testing. */
   saveDef?: (
     originalDefBytes: Uint8Array,
@@ -104,7 +127,7 @@ export interface ExportOptions {
   /** Forwarded to the default `buildSnd` when it isn't overridden. */
   sndBridgeOptions?: SndBridgeOptions;
   /** Forwarded to whichever default `saveX` wrappers aren't overridden; ignored for an overridden one. */
-  bridgeOptions?: WasmBridgeOptions;
+  bridgeOptions?: ScriptCheckOptions;
 }
 
 const DEFAULT_FILE_NAMES: Readonly<Record<ExportFileKind, string>> = {
@@ -201,6 +224,15 @@ function blockedBySerializeError(
   };
 }
 
+/** "line 12: unterminated block header", or the message alone when the library names no line. */
+export function describeScriptProblem(problem: ScriptProblem): string {
+  if (problem.line === null) return problem.message;
+  return t("save.scriptProblemAtLine", "line {{line}}: {{message}}", {
+    line: String(problem.line),
+    message: problem.message,
+  });
+}
+
 /** Whether the folder had no file of this kind, so the loaded bytes are an empty stand-in. */
 function isMissing(doc: CharacterDocument, kind: "air" | "cns"): boolean {
   return doc.unreadable.some((file) => file.kind === kind && file.missing);
@@ -214,7 +246,7 @@ function isMissing(doc: CharacterDocument, kind: "air" | "cns"): boolean {
  * `.cns` are always attempted, in that order, each one's failure stopping
  * the whole export (no partial/corrupt bundle) before the next is even
  * attempted; `.cmd` is attempted only when `shouldExportCmd` says it
- * belongs; `.zss` is never reserialized, only passed through when supplied.
+ * belongs; each `.zss` the `.def` declares is serialized by `saveZss`.
  */
 export async function exportCharacterFiles(
   doc: CharacterDocument,
@@ -347,7 +379,53 @@ export async function exportCharacterFiles(
     });
   }
 
-  if (doc.files.zss) {
+  const leftOut: LeftOutFile[] = [];
+  const scripts = doc.files.scripts ?? [];
+  const saveZssFn = options.saveZss ?? defaultSaveZss;
+  const checkScriptFn =
+    options.checkScript ??
+    ((bytes: Uint8Array) => checkScriptText(bytes, options.bridgeOptions));
+  for (const script of scripts) {
+    const model = doc.character.scripts?.find((s) => s.file === script.key);
+    // A script the library could not read is given back as it was.
+    if (model === undefined || (model.error ?? "") !== "") {
+      files.push({
+        kind: "zss",
+        fileName: script.fileName,
+        bytes: script.bytes,
+        unchanged: true,
+      });
+      continue;
+    }
+    const saved = await saveZssFn(
+      script.bytes,
+      model.script,
+      options.bridgeOptions,
+    );
+    if (!saved.ok) {
+      leftOut.push({ fileName: script.fileName, message: saved.error });
+      continue;
+    }
+    const unchanged = bytesEqual(saved.bytes, script.bytes);
+    // What was written must read, or the character would not open with it.
+    const problem = unchanged ? null : await checkScriptFn(saved.bytes);
+    if (problem !== null) {
+      leftOut.push({
+        fileName: script.fileName,
+        message: describeScriptProblem(problem),
+      });
+      continue;
+    }
+    files.push({
+      kind: "zss",
+      fileName: script.fileName,
+      bytes: saved.bytes,
+      unchanged,
+    });
+  }
+
+  // A single `.zss` the folder held that no state file entry names is given back as it was.
+  if (doc.files.zss && scripts.length === 0) {
     files.push({
       kind: "zss",
       fileName: fileNameFor("zss", ""),
@@ -356,5 +434,5 @@ export async function exportCharacterFiles(
     });
   }
 
-  return { ok: true, files };
+  return { ok: true, files, leftOut };
 }

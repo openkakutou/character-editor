@@ -16,10 +16,20 @@ import { tCount } from "../i18n/plural.ts";
 import { createListRow } from "../ui/list-row.ts";
 import { createTextField } from "../ui/text-field.ts";
 import type { CharacterData, Controller, StateDef } from "../wasm/types.ts";
+import {
+  type ScriptBlockHandlers,
+  type ScriptBlockRow,
+  renderScriptBlockRow,
+} from "./script-blocks.ts";
 
 export interface StateEditorOptions {
   /** Called with a patch to merge into the loaded character on every committed edit. */
   onChange: (patch: Partial<CharacterData>) => void;
+  /** The library's reading of one script block's text (item 022); without it nothing is checked. */
+  checkScriptBody?: ScriptBlockHandlers["check"];
+  /** Ctrl+Z and Ctrl+Y typed in a script field act on the app's history. */
+  onUndo?: () => void;
+  onRedo?: () => void;
 }
 
 /** A Controller plus editor-only bookkeeping: a stable row id (list
@@ -51,7 +61,7 @@ interface ParameterRow {
  * `animation-editor.ts`'s own `uiStateByRoot`, the same "reset only for an
  * independently rendered instance (e.g. this module's own tests)" shape.
  * See .vibe/decisions/015-i18n-integration-approach.md. */
-const expandedByRoot = new WeakMap<HTMLElement, Set<number>>();
+const expandedByRoot = new WeakMap<HTMLElement, Set<string>>();
 
 /**
  * Renders the state/combat logic editor into `root`, replacing its
@@ -75,6 +85,25 @@ export function renderStateEditor(
   heading.className = "editor-title";
   heading.textContent = t("stateEditor.heading", "State and combat logic");
   container.appendChild(heading);
+
+  // Looks in the number, the summary, and the text of a script block.
+  const searchField = {
+    element: document.createElement("wuik-text-input"),
+    onsearch: (_value: string): void => undefined,
+  };
+  searchField.element.className = "state-editor__search";
+  searchField.element.setAttribute("type", "search");
+  searchField.element.setAttribute(
+    "label",
+    t("stateEditor.search", "Search states by number or text"),
+  );
+  searchField.element.dataset.field = "state-search";
+  searchField.element.addEventListener("wuik-input", (event) => {
+    searchField.onsearch(
+      (event as CustomEvent<{ value: string }>).detail.value,
+    );
+  });
+  container.appendChild(searchField.element);
 
   const list = document.createElement("div");
   list.className = "state-editor__list";
@@ -103,9 +132,60 @@ export function renderStateEditor(
     body: HTMLElement;
   }
 
+  let query = "";
+
+  /** One row of the list: a `.cns` state or a `.zss` block, with what the search looks in. */
+  interface ListEntry {
+    key: string;
+    toggle: HTMLElement;
+    body: HTMLElement;
+    searchText: () => string;
+    opened?: () => void;
+  }
+
+  function scriptEntries(): ListEntry[] {
+    const entries: ListEntry[] = [];
+    const scripts = character.scripts ?? [];
+    scripts.forEach((file, fileIndex) => {
+      file.script.blocks.forEach((block, blockIndex) => {
+        const row: ScriptBlockRow = renderScriptBlockRow(
+          file,
+          fileIndex,
+          block,
+          blockIndex,
+          {
+            onChange: () => options.onChange({ scripts }),
+            check: options.checkScriptBody,
+            onUndo: options.onUndo,
+            onRedo: options.onRedo,
+          },
+        );
+        entries.push(row);
+      });
+    });
+    return entries;
+  }
+
+  function scriptErrors(): HTMLElement[] {
+    return (character.scripts ?? [])
+      .filter((file) => (file.error ?? "") !== "")
+      .map((file) => {
+        const note = document.createElement("p");
+        note.className = "state-editor__script-error";
+        note.textContent = t(
+          "scripts.fileError",
+          "{{file}} could not be read, so its states are not listed: {{error}}",
+          { file: file.file, error: file.error ?? "" },
+        );
+        return note;
+      });
+  }
+
   function renderList(): void {
-    if (stateDefs.length === 0) {
+    const scriptRows = scriptEntries();
+    if (stateDefs.length === 0 && scriptRows.length === 0) {
       list.replaceChildren(
+        ...scriptErrors(),
         emptyState(t("stateEditor.noStateDefsYet", "No states yet.")),
       );
       return;
@@ -123,41 +203,71 @@ export function renderStateEditor(
       "stateEditor.selectOne",
       "Choose a state in the list to edit its controllers.",
     );
-    const openOnes = new Map<number, OpenStateDef>();
+    const entries: ListEntry[] = [];
     for (const def of stateDefs) {
       const parts = renderStateDefPanel(def);
-      openOnes.set(def.number, parts);
-      index.appendChild(parts.toggle);
-      detail.appendChild(parts.body);
+      entries.push({
+        key: `state:${def.number}`,
+        ...parts,
+        searchText: () =>
+          `${def.number}\n${parts.toggle.textContent ?? ""}\n${def.controllers
+            .map((c) => `${c.type} ${c.triggers.join(" ")}`)
+            .join("\n")}`.toLowerCase(),
+      });
+    }
+    entries.push(...scriptRows);
+    const openOnes = new Map<string, ListEntry>();
+    for (const entry of entries) {
+      openOnes.set(entry.key, entry);
+      index.appendChild(entry.toggle);
+      detail.appendChild(entry.body);
     }
     // Several states expanded in a restored state: only the last stays.
     const restored = [...expanded];
-    for (const number of restored.slice(0, -1)) expanded.delete(number);
-    for (const [number, parts] of openOnes) {
-      const isOpen = expanded.has(number);
+    for (const key of restored.slice(0, -1)) expanded.delete(key);
+    for (const [key, parts] of openOnes) {
+      const isOpen = expanded.has(key);
       parts.body.hidden = !isOpen;
       parts.toggle.toggleAttribute("expanded", isOpen);
+      if (isOpen) parts.opened?.();
     }
     detailEmpty.hidden = expanded.size > 0;
     detail.appendChild(detailEmpty);
 
-    for (const [number, parts] of openOnes) {
+    for (const [key, parts] of openOnes) {
       parts.toggle.addEventListener("click", () => {
         const nowOpen = parts.body.hidden;
-        for (const [otherNumber, other] of openOnes) {
-          if (otherNumber === number) continue;
+        for (const [otherKey, other] of openOnes) {
+          if (otherKey === key) continue;
           other.body.hidden = true;
           other.toggle.removeAttribute("expanded");
-          expanded.delete(otherNumber);
+          expanded.delete(otherKey);
         }
         parts.body.hidden = !nowOpen;
         parts.toggle.toggleAttribute("expanded", nowOpen);
-        if (nowOpen) expanded.add(number);
-        else expanded.delete(number);
+        if (nowOpen) {
+          expanded.add(key);
+          parts.opened?.();
+        } else {
+          expanded.delete(key);
+        }
         detailEmpty.hidden = expanded.size > 0;
       });
     }
-    list.replaceChildren(index, detail);
+
+    function applySearch(): void {
+      const needle = query.trim().toLowerCase();
+      for (const entry of entries) {
+        entry.toggle.hidden =
+          needle !== "" && !entry.searchText().includes(needle);
+      }
+    }
+    searchField.onsearch = (value) => {
+      query = value;
+      applySearch();
+    };
+    applySearch();
+    list.replaceChildren(...scriptErrors(), index, detail);
   }
 
   function renderStateDefPanel(def: StateDef): OpenStateDef {
@@ -638,7 +748,7 @@ export function renderStateEditor(
         controllers: [],
       },
     ];
-    expanded.add(number);
+    expanded.add(`state:${number}`);
     commit();
     renderList();
   });

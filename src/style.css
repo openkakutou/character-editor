@@ -1387,3 +1387,191 @@ wuik-button[hidden] {
   margin: 0;
   color: var(--wuik-color-text-muted);
 }
+
+/* States: the search field above the list, and a script that could not be read. */
+.state-editor__search {
+  max-width: 24rem;
+}
+
+.state-editor__script-error {
+  flex-basis: 100%;
+  margin: 0;
+  padding-left: var(--wuik-space-2);
+  border-left: var(--wuik-border-width-strong) solid var(--wuik-color-error);
+  font-size: var(--wuik-font-size-sm);
+}
+
+/* A `.zss` block: its header as a list of fields, then the code field of its text. */
+.script-block {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+}
+
+.script-block[hidden] {
+  display: none;
+}
+
+.script-block__file {
+  margin: 0;
+  font-size: var(--wuik-font-size-sm);
+  color: var(--wuik-color-text-muted);
+}
+
+.script-block__header {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--wuik-space-1) var(--wuik-space-3);
+  margin: 0;
+  font-size: var(--wuik-font-size-sm);
+}
+
+.script-block__header dt {
+  color: var(--wuik-color-text-muted);
+}
+
+.script-block__header dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/*
+ * The code field: a transparent textarea over a coloured copy of its text, with
+ * the line numbers beside them. The text, the layer and the numbers share one
+ * font and one line height, or the colours would drift from the caret.
+ */
+.code-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-1);
+  min-width: 0;
+}
+
+.code-editor__frame {
+  display: flex;
+  height: clamp(12rem, 45vh, 32rem);
+  overflow: hidden;
+  background: var(--wuik-color-surface);
+  border: var(--wuik-border-width) solid var(--wuik-color-border-control);
+  border-radius: var(--wuik-radius-control);
+}
+
+.code-editor__frame:focus-within {
+  outline: var(--wuik-focus-ring-width) solid var(--wuik-color-focus);
+  outline-offset: calc(-1 * var(--wuik-focus-ring-width));
+}
+
+.code-editor__gutter,
+.code-editor__layer,
+.code-editor__input {
+  margin: 0;
+  padding: var(--wuik-space-2) var(--wuik-space-3);
+  font-family: var(--wuik-font-family-mono);
+  font-size: var(--wuik-font-size-sm);
+  line-height: 1.5;
+  tab-size: 4;
+  box-sizing: border-box;
+}
+
+.code-editor__gutter {
+  flex: 0 0 auto;
+  min-width: 3rem;
+  padding-right: var(--wuik-space-2);
+  overflow: hidden;
+  text-align: right;
+  color: var(--wuik-color-text-muted);
+  border-right: var(--wuik-border-width) solid var(--wuik-color-border);
+  user-select: none;
+}
+
+/* The numbers stop above the horizontal scrollbar of the field, like its text. */
+.code-editor__gutter::after {
+  content: "";
+  display: block;
+  height: 1.5rem;
+}
+
+.code-editor__gutter .is-problem {
+  background: var(--wuik-color-error);
+  color: var(--wuik-color-on-error);
+  font-weight: var(--wuik-font-weight-bold);
+}
+
+.code-editor__surface {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.code-editor__layer,
+.code-editor__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+.code-editor__layer {
+  overflow: hidden;
+  color: var(--wuik-color-text);
+  pointer-events: none;
+  padding-bottom: calc(var(--wuik-space-2) + 1.5rem);
+}
+
+.code-editor__input {
+  overflow: auto;
+  resize: none;
+  color: transparent;
+  caret-color: var(--wuik-color-text);
+  background: transparent;
+  border: 0;
+  outline: none;
+}
+
+.code-editor__input::selection {
+  color: transparent;
+  background: color-mix(in srgb, var(--wuik-color-focus) 40%, transparent);
+}
+
+.code-editor__token--comment {
+  color: var(--wuik-color-text-muted);
+  font-style: italic;
+}
+
+.code-editor__token--string {
+  color: var(--wuik-color-warning);
+}
+
+.code-editor__token--number {
+  color: var(--wuik-color-primary);
+}
+
+.code-editor__token--keyword {
+  color: var(--wuik-color-primary);
+  font-weight: var(--wuik-font-weight-bold);
+}
+
+.code-editor__token--controller {
+  color: var(--wuik-color-success);
+}
+
+.code-editor__hint,
+.code-editor__problem {
+  margin: 0;
+  font-size: var(--wuik-font-size-sm);
+}
+
+.code-editor__hint {
+  color: var(--wuik-color-text-muted);
+}
+
+.code-editor__problem {
+  padding-left: var(--wuik-space-2);
+  border-left: var(--wuik-border-width-strong) solid var(--wuik-color-error);
+}
+
+.code-editor__problem[hidden] {
+  display: none;
+}

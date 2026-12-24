@@ -3,3 +3,5 @@
 **Files:** `src/editors/characteristics-editor.ts`, `src/editors/state-editor.ts`
 **Exports:** `renderCharacteristicsEditor(root, character, options): void`, `CharacteristicsEditorOptions`, `renderStateEditor(root, character, options): void`, `StateEditorOptions`
 **Depends on:** `modules/wasm.md` (for `CharacterData`/`StateDef`/`Controller`), `modules/i18n.md`
+
+`.zss` scripts (item 022, decision 024): `script-blocks.ts` renders the blocks of `character.scripts` as rows of the States list (`state-editor.ts` keys its rows `state:N` and `zss:file:block`, filters them with the search field) and the panel of a block: header, file and a `ui/code-editor.ts` field. The text goes to the model after a pause (`SCRIPT_EDIT_PAUSE_MS`) or when the field is left; `scripts/script-check.ts` asks the library to read it.

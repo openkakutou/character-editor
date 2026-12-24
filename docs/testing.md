@@ -383,3 +383,9 @@ npm run test:visual
 ## 3D preview: a real-browser end-to-end check (backlog item 027)
 
 The 3D model is drawn with three.js and WebGL, which jsdom does not have, so the Vitest suite tests the preview math and the editor wiring with a fake renderer. `tests/e2e/model-preview.e2e.spec.ts` (Playwright project `e2e`, run with `npx playwright test --project=e2e`, also run by `npm run test:visual` in CI) loads the vendored mannequin fixture (`src/model3d/testdata/mannequin/`) through the folder input and checks the real drawing: palette 1 is orange and palette 2 blue, facing left matches the mirrored silhouette of facing right, two ticks of a clip give different poses, and a tick past the clip's end holds its last pose.
+
+## `.zss` scripts, empty animations and missing files (v0.22.0)
+
+`src/wasm/zss-bridge.test.ts` and `src/scripts/script-check.test.ts` pin what the pinned module gives for `.zss` files (scripts in the load reply, `saveZss`, the line of an unterminated header). `src/save/real-characters.test.ts` (five characters of the collection) and `src/save/real-scripts.test.ts` (Akiha, Ikemen GO's Kung Fu Man, the `game` repository's `kfm_zss`) read real files in place, `KAKUTOU_CHARS_DIR` or `~/workspace/ikemen-quick-versus/chars`, and are skipped where they are not; they take minutes. `tests/e2e/keyboard-edit.e2e.spec.ts` does an edit, undo, redo and save, the leave question and a `.zss` block with keys only. The visual suite compares at `maxDiffPixelRatio` 0.0002 (two runs in the pinned container differ by 0 pixels); its screenshots are of elements, so the toolbar's version does not move them.
+
+Under a heavily loaded machine `src/main.test.ts` can pass 5 s on a test: run it (the config allows 30 s a test for that reason).

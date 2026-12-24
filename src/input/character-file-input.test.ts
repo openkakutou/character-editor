@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
+import { resetScriptCheckForTests } from "../scripts/script-check.ts";
 import { resetWasmBridgeForTests } from "../wasm/bridge.ts";
 import type { WasmBridgeOptions } from "../wasm/bridge.ts";
 import {
@@ -26,11 +27,17 @@ const publicWasmDir = path.resolve(
   "public",
   "wasm",
 );
-const testOptions: WasmBridgeOptions = {
+const testOptions: WasmBridgeOptions & CharacterFileInputOptions = {
   fetchWasmExecSource: async () =>
     readFileSync(path.join(publicWasmDir, "wasm_exec.js"), "utf-8"),
   fetchWasmBytes: async () =>
     new Uint8Array(readFileSync(path.join(publicWasmDir, "character.wasm"))),
+  fetchBlankSffBytes: async () =>
+    new Uint8Array(
+      readFileSync(
+        path.join(publicWasmDir, "..", "wizard", "blank-character.sff"),
+      ),
+    ),
 };
 
 const testdataDir = path.resolve(import.meta.dirname, "..", "wasm", "testdata");
@@ -59,6 +66,7 @@ function gathered(
 }
 
 beforeEach(() => {
+  resetScriptCheckForTests();
   resetWasmBridgeForTests();
 });
 
@@ -575,6 +583,53 @@ describe("loadCharacterFromChosenDef / loadCharacterFromFolderFiles", () => {
     ]);
   });
 
+  it("reads the .zss state scripts the .def declares, under the name the library gives them", async () => {
+    const def = defText(
+      "st = moves.zss\nst2 = other.cns\nstcommon = common1.cns\n",
+    );
+    const files = [
+      gathered("ryu/ryu.def", def),
+      gathered("ryu/ryu.air", fixtureBytes("sample.air")),
+      gathered("ryu/ryu.sff", fixtureBytes("v1-basic.sff")),
+      gathered("ryu/ryu.cns", fixtureBytes("sample.cns")),
+      gathered(
+        "ryu/sub/moves.zss",
+        "[Statedef 5; type: S;]\nchangeState{value: 0}\n",
+      ),
+      // A .cns state file the folder has: not a script.
+      gathered("ryu/other.cns", "[Statedef 7]\n"),
+      // Not found as common1.cns: Ikemen GO then tries common1.cns.zss.
+      gathered("ryu/common1.cns.zss", "[Function F()]\nreturn\n"),
+      gathered("ryu/unused.zss", "[Statedef 9]\n"),
+    ];
+
+    const result = await loadCharacterFromFolderFiles(files, testOptions);
+
+    expect(result.status).toBe("success");
+    if (result.status !== "success") throw new Error("expected success");
+    expect(result.files.scripts?.map((s) => [s.key, s.fileName])).toEqual([
+      ["moves.zss", "moves.zss"],
+      ["common1.cns.zss", "common1.cns.zss"],
+    ]);
+    expect(
+      result.character.scripts?.map((s) => [s.file, s.script.blocks.length]),
+    ).toEqual([
+      ["moves.zss", 1],
+      ["common1.cns.zss", 1],
+    ]);
+  });
+
+  it("reads no script, without probing the engine, when the folder has no .zss file", async () => {
+    const result = await loadCharacterFromFolderFiles(
+      completeFolder(),
+      testOptions,
+    );
+    expect(result.status).toBe("success");
+    if (result.status !== "success") throw new Error("expected success");
+    expect(result.files.scripts).toBeUndefined();
+    expect(result.character.scripts).toEqual([]);
+  });
+
   it("reports reference-ambiguous, naming the reference and listing candidates, when two files share the referenced basename", async () => {
     const sffA = gathered("a/ryu.sff", fixtureBytes("v1-basic.sff"));
     const sffB = gathered("b/ryu.sff", fixtureBytes("v1-basic.sff"));
@@ -616,6 +671,10 @@ describe("loadCharacterFromChosenDef / loadCharacterFromFolderFiles", () => {
   it("returns a read-error naming the offending file when a resolved required file cannot be read", async () => {
     const options: CharacterFileInputOptions = {
       ...testOptions,
+      // No stand-in sheet either: nothing to open the character with.
+      fetchBlankSffBytes: async () => {
+        throw new Error("no blank sheet");
+      },
       readFileBytes: async (file) => {
         if (file.name === "ryu.sff")
           throw new Error("simulated unreadable file");

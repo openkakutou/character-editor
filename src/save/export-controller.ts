@@ -17,6 +17,7 @@ import {
   type ExportOptions,
   type ExportResult,
   type ExportedFile,
+  type LeftOutFile,
   exportCharacterFiles as defaultExportCharacterFiles,
   describeSpriteEdit,
 } from "./character-export.ts";
@@ -99,6 +100,20 @@ function exportIssue(message: string, problem?: Problem): ValidationIssue {
   };
 }
 
+/** One warning per `.zss` file the export did not write: the rest of the character was. */
+function leftOutIssues(leftOut: readonly LeftOutFile[]): ValidationIssue[] {
+  return leftOut.map((file) => ({
+    id: `states:script-left-out:${file.fileName}`,
+    section: "states",
+    severity: "warning",
+    message: t(
+      "save.scriptLeftOut",
+      "{{file}} is not saved, its text does not read ({{message}}). The other files are.",
+      { file: file.fileName, message: file.message },
+    ),
+  }));
+}
+
 export { describeSpriteEdit };
 
 export function createExportController(
@@ -169,7 +184,10 @@ export function createExportController(
           ),
         ]);
       } else {
-        options.validation.setIssues(EXPORT_SOURCE, []);
+        options.validation.setIssues(
+          EXPORT_SOURCE,
+          leftOutIssues(result.leftOut ?? []),
+        );
       }
       notify();
     },
@@ -195,7 +213,10 @@ export function createExportController(
           );
           return;
         }
-        options.validation.setIssues(EXPORT_SOURCE, []);
+        options.validation.setIssues(
+          EXPORT_SOURCE,
+          leftOutIssues(result.leftOut ?? []),
+        );
         const startedEpoch = epoch;
         const total = result.files.length;
         state = { phase: "running", done: 0, total };

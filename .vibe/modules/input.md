@@ -11,3 +11,5 @@
 The `[Files]` read (item 027) also learns `model`, keeps the first value of a repeated key and only the first `[Files]` section, and removes quotes around a value, as `character`'s `def.Parse` does. The referenced `.glb` is an optional reference like the `.snd`: its bytes reach `files.model`, a missing, ambiguous or unreadable one becomes `files.modelIssue`, and a `.def` with a model may omit its sprite file (a blank sheet stands in).
 
 A `.air` or `.cns` that the folder does not hold, or that the `.def` does not name, no longer stops the opening (decision 023): the part is empty, the file is listed as `missing` and Save leaves it out.
+
+`.zss` (item 022): `readScriptFiles` finds the scripts the `.def` declares in the folder (the entries come from a probe load of the `.def` alone) and the load passes them as `stateFiles`; `files.scripts` keeps their bytes and `character.scripts` the blocks, without the engine's own common states.

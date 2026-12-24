@@ -14,6 +14,7 @@ import type {
   CharacterInfoFields,
   CharacterResult,
   CommandFile,
+  Script,
   StateDef,
 } from "./types.ts";
 
@@ -58,7 +59,9 @@ interface OpenKakutouCharacterGlobal {
     airBytes: Uint8Array,
     sffBytes: Uint8Array,
     cnsBytes: Uint8Array,
-    sndBytes?: Uint8Array,
+    sndBytes?: Uint8Array | null,
+    cmdBytes?: Uint8Array | null,
+    stateFiles?: Record<string, Uint8Array>,
   ): RawLoadResult;
   loadCmd(cmdBytes: Uint8Array): RawLoadCmdResult;
   resolveSprites(
@@ -74,6 +77,10 @@ interface OpenKakutouCharacterGlobal {
   saveCns(
     originalCnsBytes: Uint8Array,
     editedStateDefsJSON: string,
+  ): RawSaveResult;
+  saveZss(
+    originalZssBytes: Uint8Array,
+    editedScriptJSON: string,
   ): RawSaveResult;
   saveCmd(
     originalCmdBytes: Uint8Array,
@@ -179,6 +186,12 @@ export function resetWasmBridgeForTests(): void {
 /** `WasmBridgeOptions` plus the optional `.snd` file bytes `load` accepts as its fifth argument. */
 export interface LoadCharacterOptions extends WasmBridgeOptions {
   sndBytes?: Uint8Array;
+  /**
+   * The `.zss` state scripts the `.def` declares, each under its entry text
+   * (`st`, `stN`, `stcommon`, as written there) or `"<entry>.zss"` for
+   * Ikemen GO's fallback: the library reads them into `scripts`.
+   */
+  stateFiles?: Record<string, Uint8Array>;
 }
 
 /**
@@ -201,6 +214,8 @@ export async function loadCharacter(
     sffBytes,
     cnsBytes,
     options.sndBytes,
+    null,
+    options.stateFiles,
   );
 
   if (raw.error !== null) {
@@ -401,4 +416,25 @@ export async function saveCmd(
     JSON.stringify(commandFile),
   );
   return toSaveResult(raw, "OpenKakutouCharacter.saveCmd");
+}
+
+/**
+ * Serializes a `.zss` state script via the `character` WASM module's
+ * `saveZss`. `originalZssBytes` is the file as loaded (empty for a new one).
+ * Byte-exact to it when `script` equals what it parses to, else only the
+ * blocks that differ are rewritten; the saved text is read again, so a body
+ * that does not read back as the blocks asked for (a line starting with `[`
+ * that is no block header) is refused with the library's own message.
+ */
+export async function saveZss(
+  originalZssBytes: Uint8Array,
+  script: Script,
+  options: WasmBridgeOptions = {},
+): Promise<SaveResult> {
+  await ensureGoRuntimeReady(options);
+  const raw = getOpenKakutouCharacter().saveZss(
+    originalZssBytes,
+    JSON.stringify(script),
+  );
+  return toSaveResult(raw, "OpenKakutouCharacter.saveZss");
 }

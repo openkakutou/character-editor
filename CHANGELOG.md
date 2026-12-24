@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-24
+
+### Added
+
+- States lists the blocks of the `.zss` state scripts a character declares (its `st`, `stN` and `stcommon` files), beside the `.cns` states, with a `zss` tag and the file name. A search above the list looks for a number or a text. A block opens with its header and its file, and its text in a code field: line numbers, colours for comments, strings, numbers, keywords and controllers, Tab that types a tab (Escape then Tab leaves), Ctrl+Z and Ctrl+Y on the app's history. The library reads the text after a pause and the line it names is marked.
+- Save writes each `.zss` script with the library: byte for byte when no block changed, only the changed blocks otherwise. A script whose text does not read is left out with a warning, the other files are saved. Checked on Akiha and two Kung Fu Man scripts, and an edited script (one line of `kfm.zss`) played in Ikemen GO's nightly: same trace as the original until the first walk, then the edited speed.
+
 ## [0.22.0] - 2026-12-24
 
 ### Added
@@ -227,7 +234,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fixed the GitHub Pages deployment failing on every push since the character file input landed, by fetching the `character` library's WebAssembly build before running the test suite in CI.
 
-[Unreleased]: https://github.com/openkakutou/character-editor/compare/v0.22.0...HEAD
+[Unreleased]: https://github.com/openkakutou/character-editor/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/openkakutou/character-editor/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/openkakutou/character-editor/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/openkakutou/character-editor/compare/v0.20.1...v0.21.0
 [0.20.1]: https://github.com/openkakutou/character-editor/compare/v0.20.0...v0.20.1

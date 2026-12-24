@@ -7,3 +7,5 @@
 **Engine failures and errors (UX flow 002):** a rejected serialize call is handed to `onEngineFailure` instead of leaving an unhandled rejection; export errors are problems (`export.failed`, `export.fileFailed`) whose raw text is only the detail.
 
 **`.snd` (item 023):** the bundle includes the character's `.snd` when it had one: passed through byte for byte when no sound was edited, otherwise the original with the pending sound edits replayed through the `snd` WASM module (`buildEditedSnd`); a failure blocks the whole export like any serialize error. A pending sound edit never blocks export, unlike a pending sprite edit.
+
+`.zss` (item 022): each script of `files.scripts` is written by `saveZss` (`character.scripts` is the model), byte for byte when unchanged; one whose written text does not read (`scripts/script-check.ts`) is left out and listed in `ExportResult.leftOut`, which the controller turns into warnings in the Output list.

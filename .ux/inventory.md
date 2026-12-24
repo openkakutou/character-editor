@@ -74,3 +74,5 @@
 - Wrappers in `src/ui/`: `file-picker` (localized button + status, never the browser's), `help-hint`, `list-row` (`wuik-list-row`), `text-field` (`wuik-text-input`).  Numeric cells are the kit's compact `wuik-text-input` (`ui/number-cell.ts`), choices are `wuik-select`, icon buttons are `wuik-button icon`.
 - Content: shortcut labels and key caps localized, plurals via `tCount` (0 and 1 singular in French), one vocabulary (State, State controller, Hit box / Hurt box), full labels with "?" help on animation and command timing fields.
 - Every section body sits in a `wuik-panel`; one primary button per view; `showDirectoryPicker` used when available.
+
+- Code field (`ui/code-editor.ts`): a textarea over a coloured layer with line numbers, for `.zss` blocks; colours are kit tokens only.

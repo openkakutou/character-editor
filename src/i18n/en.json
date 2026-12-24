@@ -199,6 +199,7 @@
   "stateEditor": {
     "heading": "State and combat logic",
     "addStateDef": "Add state",
+    "search": "Search states by number or text",
     "noStateDefsYet": "No states yet.",
     "statedefSummary": "State {{number}} (type: {{type}}, move type: {{moveType}}, physics: {{physics}})",
     "addController": "Add state controller",
@@ -402,6 +403,8 @@
     "bufferTimeHelp": "Number of ticks a command stays active once entered, so that a slightly early press still counts. 1 tick = 1/60 s."
   },
   "save": {
+    "scriptProblemAtLine": "line {{line}}: {{message}}",
+    "scriptLeftOut": "{{file}} is not saved, its text does not read ({{message}}). The other files are.",
     "heading": "Export",
     "refreshExport": "Refresh export",
     "preparingExport": "Preparing export…",
@@ -670,6 +673,21 @@
     "consequence": "Saving anyway writes those frames in place of the empty animation.",
     "cancel": "Go back",
     "confirm": "Save anyway"
+  },
+  "codeEditor": {
+    "readOnly": "Read only.",
+    "tabHint": "Tab types a tab. Press Escape, then Tab, to leave the field.",
+    "problemAtLine": "Line {{line}}: {{message}}"
+  },
+  "scripts": {
+    "functionTitle": "Function {{name}}({{params}}){{ret}}",
+    "statedefTitle": "State {{number}} (type: {{type}}, physics: {{physics}})",
+    "name": "Name",
+    "parameters": "Parameters",
+    "returns": "Returns",
+    "inFile": "In {{file}}",
+    "textLabel": "Script of {{title}}",
+    "fileError": "{{file}} could not be read, so its states are not listed: {{error}}"
   },
   "filePicker": {
     "none": "No file chosen"

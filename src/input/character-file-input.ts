@@ -1,3 +1,5 @@
+import { blankSheetBytes } from "../scripts/script-check.ts";
+import { defaultFetchBlankSffBytes } from "../wasm/blank-sheet.ts";
 // Pure, DOM-free logic for a folder-based character load (backlog item
 // 014): given the files gathered from a folder selection/drop (see
 // ./folder-entries.ts), finds the character's `.def` entry point, learns
@@ -185,6 +187,8 @@ export type LoadedFileBytes = Record<RequiredFileKind, Uint8Array> &
   Partial<Record<OptionalFileKind, Uint8Array>> & {
     /** The file name of the `.def` that was loaded, so saving gives it back under the same name. */
     defFileName?: string;
+    /** The `.zss` state scripts the `.def` declares that were found and read, in the library's load order. */
+    scripts?: LoadedScriptFile[];
     /** Raw `.snd` bytes, when the `.def` references one that was found and read. */
     snd?: Uint8Array;
     /**
@@ -202,6 +206,15 @@ export type LoadedFileBytes = Record<RequiredFileKind, Uint8Array> &
      */
     modelIssue?: string;
   };
+
+/** A `.zss` state script of the character as the folder gave it. */
+export interface LoadedScriptFile {
+  /** The `.def` entry it answers (`st`, `stN`, `stcommon` as written), or `<entry>.zss` for the fallback: what the library names it. */
+  key: string;
+  /** The name of the file in the folder, which export writes it under. */
+  fileName: string;
+  bytes: Uint8Array;
+}
 
 /**
  * Outcome of reading the resolved files and passing the 4 required ones to
@@ -319,16 +332,6 @@ export function unsupportedSffVersion(bytes: Uint8Array): string | undefined {
   const major = bytes[15];
   if (major === 1 || major === 2) return undefined;
   return `${major}.${bytes[14]}.${bytes[13]}.${bytes[12]}`;
-}
-
-async function defaultFetchBlankSffBytes(): Promise<Uint8Array> {
-  const response = await fetch("./wizard/blank-character.sff");
-  if (!response.ok) {
-    throw new Error(
-      `failed to fetch the blank sprite sheet: ${response.status}`,
-    );
-  }
-  return new Uint8Array(await response.arrayBuffer());
 }
 
 async function readKindBytes(
@@ -458,6 +461,64 @@ function missingFile(
     detail: `${name}: file not found in the folder`,
     missing: true,
   };
+}
+
+/**
+ * The `.zss` state scripts a `.def` declares, found in the folder as Ikemen GO
+ * finds them: a state file entry that ends in `.zss` is that file; any other
+ * entry is a `.cns` state file, unless the folder has none by that name, when
+ * `<entry>.zss` is tried. The entries are learned from the library's own
+ * `.def` parser by loading the `.def` with nothing else (a blank sprite sheet,
+ * no `.air`, no `.cns`), which is cheap whatever the character's size.
+ */
+async function readScriptFiles(
+  defBytes: Uint8Array,
+  files: readonly GatheredFile[],
+  readFileBytes: (file: File) => Promise<Uint8Array>,
+  options: CharacterFileInputOptions,
+): Promise<LoadedScriptFile[]> {
+  const hasScript = files.some((f) =>
+    f.file.name.toLowerCase().endsWith(".zss"),
+  );
+  if (!hasScript) return [];
+  let probe: Awaited<ReturnType<typeof loadCharacter>>;
+  try {
+    probe = await loadCharacter(
+      defBytes,
+      new Uint8Array(0),
+      await blankSheetBytes(options),
+      new Uint8Array(0),
+      options,
+    );
+  } catch {
+    // Without the probe the scripts are not read; the character still opens.
+    return [];
+  }
+  if (!probe.ok) return [];
+  const declared = probe.character as CharacterData & {
+    stateCommonFile?: string;
+  };
+  const entries = [...declared.stateFiles, declared.stateCommonFile ?? ""];
+  const found: LoadedScriptFile[] = [];
+  for (const entry of entries) {
+    if (entry === "") continue;
+    let key = entry;
+    let resolution = resolveReferencedFile(entry, files);
+    if (!entry.toLowerCase().endsWith(".zss")) {
+      if (resolution.status === "success") continue;
+      key = `${entry}.zss`;
+      resolution = resolveReferencedFile(key, files);
+    }
+    if (resolution.status !== "success") continue;
+    if (found.some((script) => script.key === key)) continue;
+    try {
+      const bytes = await readFileBytes(resolution.entry.file);
+      found.push({ key, fileName: resolution.entry.file.name, bytes });
+    } catch {
+      // The library reports a declared script it was not given.
+    }
+  }
+  return found;
 }
 
 /**
@@ -647,13 +708,23 @@ export async function loadCharacterFromChosenDef(
   if (model.issue) bytesByKind.modelIssue = model.issue;
 
   options.onProgress?.({ step: "engine" });
+  const scriptFiles = await readScriptFiles(
+    defBytes,
+    files,
+    readFileBytes,
+    options,
+  );
+  if (cancelled()) return cancelledResult;
+  if (scriptFiles.length > 0) bytesByKind.scripts = scriptFiles;
+  const stateFiles: Record<string, Uint8Array> = {};
+  for (const script of scriptFiles) stateFiles[script.key] = script.bytes;
   const loadWith = (sndBytes?: Uint8Array) =>
     loadCharacter(
       bytesByKind.def,
       bytesByKind.air,
       bytesByKind.sff,
       bytesByKind.cns,
-      { ...options, sndBytes },
+      { ...options, sndBytes, stateFiles },
     );
 
   let result = await loadWith(sound.bytes);
@@ -670,6 +741,11 @@ export async function loadCharacterFromChosenDef(
     }
   }
   if (!result.ok) return { status: "bridge-error", message: result.error };
+  // Only the scripts the folder gave are the character's to show: the others
+  // (the engine's own common states) are not in it, and cannot be edited.
+  result.character.scripts = (result.character.scripts ?? []).filter(
+    (script) => stateFiles[script.file] !== undefined,
+  );
 
   options.onProgress?.({ step: "open" });
   return {

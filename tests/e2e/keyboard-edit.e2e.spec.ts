@@ -1,3 +1,6 @@
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { type Page, expect, test } from "@playwright/test";
 
 /**
@@ -18,8 +21,15 @@ async function focusName(page: Page): Promise<string> {
     if (node instanceof HTMLInputElement && node.type === "radio") {
       return `radio:${node.value}`;
     }
+    if (node instanceof HTMLTextAreaElement) return "code-field";
     while (node) {
       const element = node as HTMLElement;
+      if (element.dataset?.script && element.localName === "wuik-list-row") {
+        return `script:${element.dataset.script}`;
+      }
+      if (element.dataset?.statedef && element.localName === "wuik-list-row") {
+        return `state:${element.dataset.statedef}`;
+      }
       if (element.dataset?.action) return `action:${element.dataset.action}`;
       if (element.dataset?.field) return `field:${element.dataset.field}`;
       if (element.dataset?.animation) {
@@ -125,13 +135,17 @@ test("makes a character, edits a frame, undoes, redoes and saves with the keyboa
   // Save: the shortcut downloads each file; the animation file carries the new duration.
   const saved = new Map<string, string>();
   page.on("download", async (download) => {
-    const stream = await download.createReadStream();
-    const chunks: Buffer[] = [];
-    for await (const chunk of stream) chunks.push(chunk as Buffer);
-    saved.set(
-      download.suggestedFilename(),
-      Buffer.concat(chunks).toString("utf-8"),
-    );
+    try {
+      const stream = await download.createReadStream();
+      const chunks: Buffer[] = [];
+      for await (const chunk of stream) chunks.push(chunk as Buffer);
+      saved.set(
+        download.suggestedFilename(),
+        Buffer.concat(chunks).toString("utf-8"),
+      );
+    } catch {
+      // The test has what it waited for and ended: a later file's stream is cut.
+    }
   });
   await page.keyboard.press("Control+S");
   await expect
@@ -174,4 +188,81 @@ test("the dialog that asks before leaving puts the focus on Cancel and keeps Tab
       "dialog-close",
     ].sort(),
   );
+});
+
+test("edits the text of a .zss block with the keyboard alone: a tab typed, Escape then Tab to leave, Ctrl+Z and Ctrl+Y on the app's history", async ({
+  page,
+}) => {
+  // A character folder written for the test: the folder chooser cannot be driven by keys.
+  const folder = mkdtempSync(path.join(tmpdir(), "zss-keys-"));
+  test.info().annotations.push({ type: "folder", description: folder });
+  const testdata = path.resolve(
+    import.meta.dirname,
+    "..",
+    "..",
+    "src",
+    "wasm",
+    "testdata",
+  );
+  copyFileSync(path.join(testdata, "sample.air"), path.join(folder, "z.air"));
+  copyFileSync(path.join(testdata, "sample.cns"), path.join(folder, "z.cns"));
+  copyFileSync(path.join(testdata, "v1-basic.sff"), path.join(folder, "z.sff"));
+  writeFileSync(
+    path.join(folder, "z.def"),
+    "[Info]\nname = Z\n[Files]\nst = z.zss\ncns = z.cns\nsprite = z.sff\nanim = z.air\n",
+  );
+  writeFileSync(
+    path.join(folder, "z.zss"),
+    "[Statedef 200; type: S;]\nchangeState{value: 11}\n",
+  );
+  await page.addInitScript(() => {
+    window.localStorage.setItem("character-editor-locale", "en");
+  });
+  await page.goto("/");
+  await page.locator("#character-folder-picker").setInputFiles(folder);
+  await expect(page.locator(".shell")).toBeVisible();
+
+  await page.keyboard.press("Alt+5");
+  await expect(page.locator(".state-editor")).toBeVisible();
+  // The list is one tab stop: Tab reaches it once, the arrow keys go along it.
+  await page.locator(".state-editor__search input").focus();
+  await page.keyboard.press("Tab");
+  for (
+    let press = 0;
+    press < 20 && (await focusName(page)) !== "script:0:0";
+    press++
+  ) {
+    await page.keyboard.press("ArrowDown");
+  }
+  expect(await focusName(page)).toBe("script:0:0");
+  await page.keyboard.press("Enter");
+  await tabTo(page, "code-field");
+
+  // A tab is typed, then Escape and Tab leave the field with the focus moving on.
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("x");
+  await expect(
+    page.locator(".script-block:not([hidden]) textarea"),
+  ).toHaveValue("changeState{value: 11}\n\tx");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Tab");
+  expect(await focusName(page)).not.toBe("code-field");
+
+  // The text was kept when the field was left: the app can undo it from the field too.
+  await expect(page.locator(".app-unsaved-indicator")).not.toHaveText(
+    /No unsaved/,
+  );
+  await tabTo(page, "code-field", 10).catch(() => undefined);
+  await page.locator(".script-block:not([hidden]) textarea").focus();
+  await page.keyboard.press("Control+Z");
+  await expect(
+    page.locator(".script-block:not([hidden]) textarea"),
+  ).toHaveValue("changeState{value: 11}\n");
+  await page.locator(".script-block:not([hidden]) textarea").focus();
+  await page.keyboard.press("Control+Y");
+  await expect(
+    page.locator(".script-block:not([hidden]) textarea"),
+  ).toHaveValue("changeState{value: 11}\n\tx");
+  rmSync(folder, { recursive: true, force: true });
 });

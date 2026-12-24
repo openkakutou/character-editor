@@ -18,10 +18,19 @@ export default defineConfig({
     testDir: "./tests/visual",
     outputDir: "./test-results",
     use: { baseURL: `http://localhost:${DEV_SERVER_PORT}` },
+  }),
+  expect: {
+    // A 3D frame is drawn by software WebGL: on a machine shared with other
+    // builds the canvas took over the default 5 s to show.
+    timeout: 20_000,
     // The preset's 2% lets a panel moved by a few pixels pass: measured at
     // 0.0002 (docs/testing.md).
-    expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.0002 } },
-  }),
+    toHaveScreenshot: { maxDiffPixelRatio: 0.0002 },
+  },
+  // The dev server sends the app module by module, and on a machine shared with
+  // other builds the first page of a test took over 30 s (the default) to
+  // render: seen failing on the first click, passing alone a minute later.
+  timeout: 90_000,
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     // Real-browser behaviour checks (no screenshot baselines), e.g. the 3D preview's WebGL output.
