@@ -38,20 +38,17 @@ jobs:
   build:
     needs: missing
     if: needs.missing.outputs.build == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        # Intel Mac: cross-compiled on the Apple silicon runner.
-        goarch: [arm64, amd64]
+    # One Mac makes both apps (the Intel one is cross-compiled): GitHub often
+    # has none to give, and two at once fail twice as often. A day without a
+    # Mac is not a failure: the next day builds what is missing.
+    continue-on-error: true
     runs-on: macos-latest
     timeout-minutes: 30
     # Needed only to attach the apps to the release.
     permissions:
       contents: write
     env:
-      GOARCH: ${{ matrix.goarch }}
       CGO_ENABLED: '1'
-      ASSET: character-editor-macos-${{ matrix.goarch }}.zip
     defaults:
       run:
         shell: bash
@@ -71,16 +68,16 @@ jobs:
       - name: Test
         run: go test ./...
 
-      - name: Build
+      - name: Build and package
         run: |
           mkdir -p dist
-          go build -ldflags "-s -w" -o dist/character-editor .
-
-      - name: Package
-        run: cd dist && zip "$ASSET" character-editor
+          for arch in arm64 amd64; do
+            GOARCH=$arch go build -ldflags "-s -w" -o dist/character-editor .
+            (cd dist && zip "character-editor-macos-$arch.zip" character-editor && rm character-editor)
+          done
 
       - name: Attach to the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.missing.outputs.tag }}
-        run: gh release upload "$TAG" "dist/$ASSET" --repo "$GITHUB_REPOSITORY" --clobber
+        run: gh release upload "$TAG" dist/character-editor-macos-*.zip --repo "$GITHUB_REPOSITORY" --clobber
