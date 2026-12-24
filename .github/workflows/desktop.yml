@@ -1,13 +1,13 @@
 name: Desktop builds
 
-# Native Fyne app (desktop/), built per OS. Every push and PR checks that it
-# tests and builds on all three systems; a version tag additionally attaches
-# the packaged apps to that tag's GitHub Release. See roadmap decision 022.
+# Native Fyne app (desktop/) for Linux and Windows. Pushes and PRs test and
+# build it; a version tag also attaches the packaged apps to that tag's GitHub
+# Release. The Mac apps are built by desktop-macos.yml, once a day: GitHub often
+# has no Mac to give, and a tag must not fail for it. See roadmap decision 022.
 
 on:
-  # On main, only when the desktop program itself changes: GitHub often has no
-  # Mac to give, and each miss was a failure and a mail for a change that did
-  # not touch it. A tag always builds (path filters do not apply to tags).
+  # On main, only when the desktop program itself changes. A tag always builds
+  # (path filters do not apply to tags).
   push:
     branches: [main]
     paths: ['desktop/**', '.github/workflows/desktop.yml']
@@ -18,6 +18,12 @@ on:
 permissions:
   contents: read
 
+# Own group, so a desktop run never queues behind or cancels the Pages deploy.
+# Tags are never cancelled: a release build must finish and attach its assets.
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
 jobs:
   build:
     strategy:
@@ -25,15 +31,19 @@ jobs:
       matrix:
         include:
           - os: ubuntu-24.04
+            goarch: amd64
             asset: character-editor-linux-amd64.tar.gz
-          - os: macos-latest
-            asset: character-editor-macos-arm64.zip
           - os: windows-latest
+            goarch: amd64
             asset: character-editor-windows-amd64.zip
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     # Needed only to attach assets to the tag's release.
     permissions:
       contents: write
+    env:
+      GOARCH: ${{ matrix.goarch }}
+      CGO_ENABLED: '1'
     defaults:
       run:
         shell: bash
@@ -87,12 +97,15 @@ jobs:
           path: desktop/dist/${{ matrix.asset }}
 
       # Stable per-OS URL: https://github.com/openkakutou/character-editor/releases/latest/download/<asset>
+      # Creating the release is tolerated to fail: the matrix jobs and a
+      # concurrent release tool may all race to create it, and whichever loses
+      # simply attaches its asset to the release the winner made.
       - name: Attach to the GitHub Release
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes "Release $TAG"
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes "Release $TAG" 2>/dev/null \
+            || gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null
           gh release upload "$TAG" "dist/${{ matrix.asset }}" --repo "$GITHUB_REPOSITORY" --clobber

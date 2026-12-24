@@ -1,0 +1,86 @@
+name: Desktop builds (macOS)
+
+# The Mac apps (Apple silicon and Intel) of the latest release, built once a
+# day when that release lacks them. Not on the tag itself: GitHub often has no
+# Mac to give, and each miss was a failed release run. See desktop.yml.
+
+on:
+  schedule:
+    - cron: '37 9 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-macos
+
+jobs:
+  missing:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.look.outputs.tag }}
+      build: ${{ steps.look.outputs.build }}
+    steps:
+      - name: Look for the Mac apps of the latest release
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          count=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].name | select(contains("-macos-"))] | length')
+          build=true
+          if [ "$count" -ge 2 ]; then build=false; fi
+          echo "$tag has $count Mac apps of 2"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: missing
+    if: needs.missing.outputs.build == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        # Intel Mac: cross-compiled on the Apple silicon runner.
+        goarch: [arm64, amd64]
+    runs-on: macos-latest
+    timeout-minutes: 30
+    # Needed only to attach the apps to the release.
+    permissions:
+      contents: write
+    env:
+      GOARCH: ${{ matrix.goarch }}
+      CGO_ENABLED: '1'
+      ASSET: character-editor-macos-${{ matrix.goarch }}.zip
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+    steps:
+      - name: Check out the release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.missing.outputs.tag }}
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: desktop/go.sum
+
+      - name: Test
+        run: go test ./...
+
+      - name: Build
+        run: |
+          mkdir -p dist
+          go build -ldflags "-s -w" -o dist/character-editor .
+
+      - name: Package
+        run: cd dist && zip "$ASSET" character-editor
+
+      - name: Attach to the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.missing.outputs.tag }}
+        run: gh release upload "$TAG" "dist/$ASSET" --repo "$GITHUB_REPOSITORY" --clobber
