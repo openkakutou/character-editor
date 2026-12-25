@@ -4,6 +4,11 @@ import type {
   DocumentChange,
 } from "../document/character-document.ts";
 import type { InlineError } from "../problems/inline-error.ts";
+import type { SoundPlayer } from "../sounds/sound-browser.ts";
+import type {
+  PrepareSoundEditResult,
+  SoundEditRequest,
+} from "../sounds/sound-editing.ts";
 import type { ImageDecodeResult } from "../sprites/image-decode.ts";
 import type { Picture } from "./boxes-from-pixels.ts";
 import type { PictureSource } from "./picture-source.ts";
@@ -33,10 +38,20 @@ export interface FighterContext {
   pictures: PictureSource;
   decodeImage: (file: File) => Promise<ImageDecodeResult>;
   drawPixels: DrawPixels;
+  /** A small drawing of a picture; one whose pixels are not known yet is drawn when they come. */
+  thumbnail(ref: PictureRef): HTMLElement;
+  /** Checks a sound against the character's own file, or against the empty one it is given. */
+  prepareSound(
+    doc: CharacterDocument,
+    request: SoundEditRequest,
+  ): Promise<PrepareSoundEditResult>;
+  player: SoundPlayer;
   /** "Walking 2", "Punch 1", or the name of its file. */
   nameOf(ref: PictureRef): string;
   /** Remembers the name of the file a picture came from, for this session. */
   rememberFile(pixels: Uint8Array, fileName: string): void;
+  /** Pixels made from others keep the name of their file. */
+  keepFileName(from: Uint8Array, to: Uint8Array): void;
   createError(key: string, onDismiss: () => void): InlineError;
   openAnimation(number: number): void;
   openState(number: number): void;
@@ -48,6 +63,8 @@ export interface FighterContext {
 export interface FighterPanel {
   readonly element: HTMLElement;
   render(reading: FighterReading): void;
+  /** Pixels of the opened sheet came: draws again what is measured or cut out of them. Absent, the thumbnails say it all. */
+  picturesCame?(reading: FighterReading): void;
   destroy?(): void;
 }
 
@@ -97,21 +114,60 @@ export function makeSelect(
   return select;
 }
 
-/** A small drawing of a picture; empty until its pixels are known. */
-export function makeThumbnail(
-  picture: Picture | null,
+/**
+ * Tells the choice once it is made. On a closed list each arrow or letter
+ * changes the value on its way to the one wanted: those wait for Enter or
+ * for the focus to leave; a choice in the open list is taken at once.
+ */
+export function onceChosen(
+  select: HTMLElement,
+  choose: (value: string) => void,
+): void {
+  let passing = false;
+  let waitingFor: string | null = null;
+  const settle = () => {
+    if (waitingFor === null) return;
+    const value = waitingFor;
+    waitingFor = null;
+    choose(value);
+  };
+  select.addEventListener("keydown", (event) => {
+    const opens = event.key === " " || event.altKey;
+    passing = !opens;
+    if (event.key !== "Enter" || waitingFor === null) return;
+    event.preventDefault();
+    settle();
+  });
+  select.addEventListener("pointerdown", () => {
+    passing = false;
+  });
+  select.addEventListener("focusout", settle);
+  select.addEventListener("wuik-change", (event) => {
+    waitingFor = (event as CustomEvent<{ value: string }>).detail.value;
+    if (!passing) settle();
+  });
+}
+
+/** Draws a picture in the holder `makeThumbnail` made. */
+export function fillThumbnail(
+  holder: HTMLElement,
+  picture: Omit<Picture, "axisX" | "axisY">,
   drawPixels: DrawPixels,
-): HTMLElement {
+): void {
+  const canvas = holder.querySelector("canvas");
+  if (canvas === null) return;
+  canvas.hidden = false;
+  drawPixels(canvas, picture.pixels, picture.width, picture.height);
+}
+
+/** The place of a small drawing of a picture, empty until it is filled. */
+export function makeThumbnail(): HTMLElement {
   const holder = make("span", "fighter-thumb");
   const canvas = document.createElement("canvas");
   canvas.className = "fighter-thumb__canvas";
   canvas.setAttribute("aria-hidden", "true");
+  canvas.hidden = true;
   holder.append(canvas);
-  if (picture === null) {
-    canvas.hidden = true;
-    return holder;
-  }
-  drawPixels(canvas, picture.pixels, picture.width, picture.height);
   return holder;
 }
 

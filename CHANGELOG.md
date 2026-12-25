@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-25
+
+### Added
+
+- Fighter: every kind of attack in one step, chosen in words (`.vibe/decisions/029`), each played in Ikemen GO against Kung Fu Man.
+  - A crouching attack ends crouching; an attack in the air ends on landing; how each is blocked (standing, crouching, both) is a choice, set by custom.
+  - A throw: near an opponent on the ground, who is held, loses life, falls and gets up with its own animations; it cannot be blocked.
+  - A projectile: the fighter's pictures and what flies, with its own animation, box and end, one on screen at a time.
+  - The button proposed is a free one; keys that already play an attack from the same place are refused, naming it.
+- An attack goes on with another when it hits, or when it hits or is blocked, chosen from a list beside the attacks.
+- A WAV file for the swing of an attack and one for its hit, listened to there; a character with no sound file gets one.
+- Pictures with a plain background: it is cut out of all of them in one click, seen before, with a tolerance and the closed gaps if asked. Pictures that look left are turned at once, with their boxes.
+
+### Changed
+
+- Opening Fighter on a large character is about twice as fast (Dizzy, a sheet of 29 MB: 1.06 s to 0.58 s on a machine that is not busy), and the section is on the screen before its pictures are read (0.19 s).
+- The attacks of a character are a list with the chosen one beside it.
+- File names such as `crouch_kick`, `jump_punch`, `throw`, `cast` and `fireball` say what their picture is.
+- The Sounds section counts the hits that play a sound (`hitsound`, `guardsound`) before it is deleted.
+
 ## [0.27.0] - 2026-12-25
 
 ### Added
@@ -308,7 +328,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fixed the GitHub Pages deployment failing on every push since the character file input landed, by fetching the `character` library's WebAssembly build before running the test suite in CI.
 
-[Unreleased]: https://github.com/openkakutou/character-editor/compare/v0.27.0...HEAD
+[Unreleased]: https://github.com/openkakutou/character-editor/compare/v0.28.0...HEAD
+[0.28.0]: https://github.com/openkakutou/character-editor/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/openkakutou/character-editor/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/openkakutou/character-editor/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/openkakutou/character-editor/compare/v0.24.0...v0.25.0

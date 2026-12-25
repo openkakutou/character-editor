@@ -67,7 +67,12 @@ describe("what a file name says", () => {
     ["Bolt_Walk_02.png", "walk"],
     ["marche-1.png", "walk"],
     ["Coup de poing 2.png", "punch"],
-    ["crouch_punch.png", "punch"],
+    ["crouch_punch.png", "crouching"],
+    ["coup de pied accroupi.png", "crouching"],
+    ["jump-kick2.png", "air"],
+    ["throw1.png", "throw"],
+    ["cast.png", "projectile"],
+    ["fireball_2.png", "flying"],
     ["crouch-hit.png", "crouchHit"],
     ["stand_hit.png", "hit"],
     ["accroupi.png", "crouch"],
@@ -77,10 +82,13 @@ describe("what a file name says", () => {
     expect(placeFromFileName(name)).toBe(place);
   });
 
-  it.each(["IMG_0012.png", "white.png", "sprite-3.png", "brunette.png"])(
-    "reads nothing in %s",
-    (name) => {
-      expect(placeFromFileName(name)).toBeNull();
-    },
-  );
+  it.each([
+    "IMG_0012.png",
+    "white.png",
+    "sprite-3.png",
+    "brunette.png",
+    "tired.png",
+  ])("reads nothing in %s", (name) => {
+    expect(placeFromFileName(name)).toBeNull();
+  });
 });

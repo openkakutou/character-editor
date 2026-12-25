@@ -1,22 +1,38 @@
+// "2. Attacks": a kind, a name, a button, a strength, the pictures; the app
+// makes the animations, the states, the command and what leads from one to the
+// other. Under it, the attacks of the character, with the sounds of the chosen
+// one and what it goes on with (attack-details.ts).
 import { t } from "../i18n/i18n.ts";
-// "2. Attacks": a name, a button, a strength, the pictures; the app makes the
-// animation, the state, the command and what leads from one to the other.
 import { createHelpHint } from "../ui/help-hint.ts";
+import { createListRow } from "../ui/list-row.ts";
 import type { ClsnBox } from "../wasm/types.ts";
+import { createAttackDetails, titleOf } from "./attack-details.ts";
 import {
+  type AttackPlan,
+  BLOCKS,
   BUTTONS,
+  type Block,
   type Button,
-  type KnownAttack,
   MOTIONS,
   type Motion,
   STRENGTHS,
   type Strength,
+} from "./attack-plan.ts";
+import {
+  type AttackForm,
+  type KnownAttack,
+  attackInput,
+  attackNumberIsFree,
+  attackWithKeys,
+  formOfKind,
+  freeButton,
   knownAttacks,
   nextAttackNumber,
 } from "./attack.ts";
 import { readPictureBoxes } from "./box-assignment.ts";
 import {
   type Picture,
+  drawnBox,
   proposeBlow,
   proposeBodyBox,
   proposeHitBox,
@@ -30,38 +46,66 @@ import {
   makeButton,
   makePanel,
   makeSelect,
-  makeThumbnail,
 } from "./fighter-context.ts";
 import {
+  attackName,
+  blockName,
   buttonName,
-  kindName,
+  formName,
   motionName,
   strengthName,
 } from "./fighter-text.ts";
-import { ATTACK_KINDS, type AttackKind, type PictureRef } from "./places.ts";
+import {
+  ATTACK_KINDS,
+  type AttackKind,
+  type PictureRef,
+  type WaitingUse,
+} from "./places.ts";
 import { refKey } from "./roster.ts";
+
+/** A grab goes at least this far in front of the standing body. */
+const GRAB_REACH = 20;
+
+const MADE_TEXTS: Readonly<Record<AttackForm, string>> = {
+  standing: "{{name}} is made: {{input}} plays it.",
+  crouching: "{{name}} is made: {{input}} plays it while crouching.",
+  air: "{{name}} is made: {{input}} plays it in the air.",
+  throw:
+    "{{name}} is made: {{input}} plays it near an opponent, both on the ground.",
+  projectile: "{{name}} is made: {{input}} plays it, one at a time.",
+};
 
 /** What the maker chose; what is absent follows the pictures. */
 interface Draft {
   kind?: AttackKind;
   name?: string;
   number?: number;
-  button: Button;
-  motion: Motion;
+  button?: Button;
+  motion?: Motion;
   strength: Strength;
-  /** The pictures ticked or unticked by hand. */
+  block?: Block;
+  /** The pictures of the fighter ticked or unticked by hand. */
   ticked: Map<string, boolean>;
+  /** The same for the pictures of what a projectile throws. */
+  flying: Map<string, boolean>;
   /** The picture named as the blow. */
   blow?: string;
 }
 
 function emptyDraft(): Draft {
-  return {
-    button: "x",
-    motion: "none",
-    strength: "light",
-    ticked: new Map(),
-  };
+  return { strength: "light", ticked: new Map(), flying: new Map() };
+}
+
+/** An attack that throws something has a motion as a rule; a blow, its button alone. */
+function usualMotion(kind: AttackKind): Motion {
+  return kind === "projectile" ? "quarterForward" : "none";
+}
+
+/** A blow from the air comes from above, one made crouching is low: the custom of the genre. */
+function usualBlock(kind: AttackKind): Block {
+  if (kind === "air") return "standing";
+  if (kind === "crouching") return "crouching";
+  return "any";
 }
 
 export function createAttacksPanel(context: FighterContext): FighterPanel {
@@ -69,9 +113,15 @@ export function createAttacksPanel(context: FighterContext): FighterPanel {
   const form = make("div", "fighter-attack");
   const status = make("p", "fighter-panel__status");
   status.setAttribute("role", "status");
-  const known = make("ul", "fighter-attacks");
-  panel.body.append(form, status, known);
+  const split = make("div", "fighter-attacks");
+  const known = make("div", "fighter-attacks__list");
+  const details = createAttackDetails(context, (message) => {
+    status.textContent = message;
+  });
+  split.append(known, details.element);
+  panel.body.append(form, status, split);
   let draft = emptyDraft();
+  let selected: number | null = null;
 
   function kindOf(waiting: readonly PictureRef[]): AttackKind {
     if (draft.kind !== undefined) return draft.kind;
@@ -83,18 +133,26 @@ export function createAttacksPanel(context: FighterContext): FighterPanel {
 
   function chosen(
     waiting: readonly PictureRef[],
-    kind: AttackKind,
+    use: WaitingUse,
   ): PictureRef[] {
+    const ticked = use === "flying" ? draft.flying : draft.ticked;
     return waiting.filter(
-      (ref) => draft.ticked.get(refKey(ref)) ?? waitingUse(ref) === kind,
+      (ref) => ticked.get(refKey(ref)) ?? waitingUse(ref) === use,
     );
   }
 
-  /** The place of the blow among the chosen pictures: the maker's, else the one that reaches the furthest. */
-  function blowAmong(pictures: readonly PictureRef[]): number {
+  /** The place of the blow among the chosen pictures: the maker's, else the one that reaches the furthest; a throw ends on another picture than the one that grabs. */
+  function blowAmong(
+    pictures: readonly PictureRef[],
+    kind: AttackKind,
+  ): number {
     const named = pictures.findIndex((ref) => refKey(ref) === draft.blow);
     if (named !== -1) return named;
-    const drawn = pictures.map((ref) => context.pictures.get(ref));
+    const canGrab =
+      kind === "throw" && pictures.length > 1
+        ? pictures.slice(0, -1)
+        : pictures;
+    const drawn = canGrab.map((ref) => context.pictures.get(ref));
     if (drawn.some((picture) => picture === null)) return 0;
     return proposeBlow(drawn as Picture[]);
   }
@@ -109,7 +167,8 @@ export function createAttacksPanel(context: FighterContext): FighterPanel {
     field.dataset.field = "fighter-attack-name";
     field.dataset.focus = "attack-name";
     field.setAttribute("label", t("fighter.attacks.name", "Name"));
-    field.setAttribute("value", draft.name ?? kindName(kind));
+    const name = draft.name ?? attackName(kind);
+    field.setAttribute("value", name);
     field.addEventListener("wuik-input", (event) => {
       draft.name = (event as CustomEvent<{ value: string }>).detail.value;
     });
@@ -139,47 +198,191 @@ export function createAttacksPanel(context: FighterContext): FighterPanel {
     return field;
   }
 
+  /** The waiting pictures, those of the attack ticked: the fighter's, or those of what flies. */
   function pictureChoice(
     waiting: readonly PictureRef[],
     pictures: readonly PictureRef[],
-    blow: number,
+    part: "fighter" | "flying",
+    blow = -1,
   ): HTMLElement {
     const group = make("div", "fighter-attack__pictures");
     group.setAttribute("role", "group");
-    const caption = make(
-      "p",
-      "fighter-attack__caption",
-      t("fighter.attacks.pictures", "Its pictures, in order"),
-    );
-    caption.id = "fighter-attack-pictures";
+    const text =
+      part === "flying"
+        ? t("fighter.attacks.flying", "What flies, in order")
+        : t("fighter.attacks.pictures", "Its pictures, in order");
+    const caption = make("p", "fighter-attack__caption", text);
+    caption.id = `fighter-attack-${part}`;
+    const ticked = part === "flying" ? draft.flying : draft.ticked;
     group.setAttribute("aria-labelledby", caption.id);
     const list = make("ul", "fighter-pictures");
     for (const ref of waiting) {
       const key = refKey(ref);
       const index = pictures.findIndex((other) => refKey(other) === key);
       const item = make("li", "fighter-picture");
-      item.classList.toggle("fighter-picture--blow", index === blow);
+      const strikes = index !== -1 && index === blow;
+      item.classList.toggle("fighter-picture--blow", strikes);
       const tick = document.createElement("wuik-checkbox");
-      tick.dataset.focus = `tick:${key}`;
+      tick.dataset.focus = `tick:${part}:${key}`;
       tick.dataset.picture = key;
+      tick.dataset.part = part;
       tick.toggleAttribute("checked", index !== -1);
       tick.setAttribute("label", context.nameOf(ref));
       tick.addEventListener("wuik-change", (event) => {
         const { checked } = (event as CustomEvent<{ checked: boolean }>).detail;
-        draft.ticked.set(key, checked);
+        ticked.set(key, checked);
         rerender();
       });
-      item.append(
-        makeThumbnail(context.pictures.get(ref), context.drawPixels),
-        tick,
-      );
+      item.append(context.thumbnail(ref), tick);
       list.append(item);
     }
     group.append(caption, list);
     return group;
   }
 
-  function renderForm(reading: FighterReading): void {
+  /** A list of the form: choosing draws the form again, since what is proposed follows it. */
+  function choiceField<T extends string>(
+    name: string,
+    label: string,
+    options: readonly (readonly [T, string])[],
+    value: T,
+    take: (value: T) => void,
+  ): HTMLElement {
+    const select = makeSelect(
+      `fighter-attack-${name}`,
+      label,
+      options,
+      value,
+      (chosenValue) => {
+        take(chosenValue as T);
+        rerender();
+      },
+    );
+    select.dataset.focus = `attack-${name}`;
+    return select;
+  }
+
+  /** What is chosen, or proposed, in the form. */
+  interface Choice {
+    kind: AttackKind;
+    pictures: PictureRef[];
+    flying: PictureRef[];
+    blow: number;
+    motion: Motion;
+    button: Button;
+    block: Block;
+    number: number;
+  }
+
+  function readChoice(
+    { doc }: FighterReading,
+    waiting: readonly PictureRef[],
+    attacks: readonly KnownAttack[],
+  ): Choice {
+    const kind = kindOf(waiting);
+    const pictures = chosen(waiting, kind);
+    const motion = draft.motion ?? usualMotion(kind);
+    const { animations, stateDefs } = doc.character;
+    return {
+      kind,
+      pictures,
+      flying: kind === "projectile" ? chosen(waiting, "flying") : [],
+      blow: blowAmong(pictures, kind),
+      motion,
+      button: draft.button ?? freeButton(attacks, kind, motion),
+      block: draft.block ?? usualBlock(kind),
+      number: draft.number ?? nextAttackNumber(kind, animations, stateDefs),
+    };
+  }
+
+  function blowLabel(kind: AttackKind): string {
+    switch (kind) {
+      case "throw":
+        return t("fighter.attacks.grab", "The picture that grabs");
+      case "projectile":
+        return t("fighter.attacks.letsGo", "The picture that lets it go");
+      default:
+        return t("fighter.attacks.blow", "The picture that hits");
+    }
+  }
+
+  function fieldsOf(choice: Choice): HTMLElement {
+    const { kind, pictures, blow } = choice;
+    const fields = make("div", "fighter-attack__fields");
+    fields.append(
+      choiceField(
+        "kind",
+        t("fighter.attacks.kind", "Kind"),
+        ATTACK_KINDS.map((id) => [id, attackName(id)]),
+        kind,
+        (value) => {
+          // What was proposed for the other kind goes; the name typed stays.
+          draft = { ...emptyDraft(), name: draft.name, kind: value };
+        },
+      ),
+      nameField(kind),
+      choiceField(
+        "button",
+        t("fighter.attacks.button", "Button"),
+        BUTTONS.map((id) => [id, buttonName(id)]),
+        choice.button,
+        (value) => {
+          draft.button = value;
+        },
+      ),
+      choiceField(
+        "motion",
+        t("fighter.attacks.motion", "Motion before the button"),
+        MOTIONS.map((id) => [id, motionName(id)]),
+        choice.motion,
+        (value) => {
+          draft.motion = value;
+        },
+      ),
+      choiceField(
+        "strength",
+        t("fighter.attacks.strength", "Strength"),
+        STRENGTHS.map((id) => [id, strengthName(id)]),
+        draft.strength,
+        (value) => {
+          draft.strength = value;
+        },
+      ),
+    );
+    if (kind !== "throw") {
+      fields.append(
+        choiceField(
+          "block",
+          t("fighter.attacks.block", "Blocked"),
+          BLOCKS.map((id) => [id, blockName(id)]),
+          choice.block,
+          (value) => {
+            draft.block = value;
+          },
+        ),
+      );
+    }
+    if (pictures.length > 0) {
+      fields.append(
+        choiceField(
+          "blow",
+          blowLabel(kind),
+          pictures.map((ref) => [refKey(ref), context.nameOf(ref)]),
+          refKey(pictures[blow]),
+          (value) => {
+            draft.blow = value;
+          },
+        ),
+      );
+    }
+    fields.append(numberField(choice.number));
+    return fields;
+  }
+
+  function renderForm(
+    reading: FighterReading,
+    attacks: readonly KnownAttack[],
+  ): void {
     form.replaceChildren();
     const waiting = waitingPictures(reading.doc);
     if (waiting.length === 0) {
@@ -189,104 +392,38 @@ export function createAttacksPanel(context: FighterContext): FighterPanel {
           "fighter-panel__empty",
           t(
             "fighter.attacks.noPicture",
-            "To make an attack, add its pictures in part 1 and say they are a punch, a kick or a special move.",
+            "To make an attack, add its pictures in part 1 and say what they are: a punch, a kick, a crouching attack, a throw, a projectile…",
           ),
         ),
       );
       return;
     }
-    const kind = kindOf(waiting);
-    const pictures = chosen(waiting, kind);
-    const blow = blowAmong(pictures);
-    const { animations, stateDefs } = reading.doc.character;
-    const number =
-      draft.number ?? nextAttackNumber(kind, animations, stateDefs);
-
-    const fields = make("div", "fighter-attack__fields");
-    const kindSelect = makeSelect(
-      "fighter-attack-kind",
-      t("fighter.attacks.kind", "Kind"),
-      ATTACK_KINDS.map((id) => [id, kindName(id)]),
-      kind,
-      (value) => {
-        draft.kind = value as AttackKind;
-        draft.number = undefined;
-        draft.ticked.clear();
-        rerender();
-      },
-    );
-    kindSelect.dataset.focus = "attack-kind";
-    const buttonSelect = makeSelect(
-      "fighter-attack-button",
-      t("fighter.attacks.button", "Button"),
-      BUTTONS.map((id) => [id, buttonName(id)]),
-      draft.button,
-      (value) => {
-        draft.button = value as Button;
-      },
-    );
-    const motionSelect = makeSelect(
-      "fighter-attack-motion",
-      t("fighter.attacks.motion", "Motion before the button"),
-      MOTIONS.map((id) => [id, motionName(id)]),
-      draft.motion,
-      (value) => {
-        draft.motion = value as Motion;
-      },
-    );
-    const strengthSelect = makeSelect(
-      "fighter-attack-strength",
-      t("fighter.attacks.strength", "Strength"),
-      STRENGTHS.map((id) => [id, strengthName(id)]),
-      draft.strength,
-      (value) => {
-        draft.strength = value as Strength;
-      },
-    );
-    fields.append(
-      kindSelect,
-      nameField(kind),
-      buttonSelect,
-      motionSelect,
-      strengthSelect,
-    );
-    if (pictures.length > 0) {
-      const blowSelect = makeSelect(
-        "fighter-attack-blow",
-        t("fighter.attacks.blow", "The picture that hits"),
-        pictures.map((ref) => [refKey(ref), context.nameOf(ref)]),
-        refKey(pictures[blow]),
-        (value) => {
-          draft.blow = value;
-          rerender();
-        },
-      );
-      blowSelect.dataset.focus = "attack-blow";
-      fields.append(blowSelect);
-    }
-    fields.append(numberField(number));
-
-    const make_ = makeButton(
+    const choice = readChoice(reading, waiting, attacks);
+    const button = makeButton(
       "fighter-make-attack",
       "secondary",
       t("fighter.attacks.make", "Make the attack"),
     );
-    make_.dataset.focus = "make-attack";
-    make_.addEventListener("click", () =>
-      createAttack(kind, pictures, blow, number),
-    );
+    button.dataset.focus = "make-attack";
+    button.addEventListener("click", () => createAttack(choice));
     const actions = make("div", "fighter-attack__actions");
     actions.append(
-      make_,
+      button,
       createHelpHint(
         t("fighter.attacks.helpLabel", "Help: what is made"),
         t(
           "fighter.attacks.help",
-          "The animation with its boxes, the state that plays it, hits and comes back to standing, the command, and the line that leads from the command to the state. Each can be changed in its own section.",
+          "The animation with its boxes, the states that play it, the command, and the line that leads from the command to the state. An attack ends as it began: standing, crouching, or by landing. A throw also has the state of the one thrown, who falls and gets up by its own means; a projectile, its flight and its end. Each can be changed in its own section.",
         ),
       ),
     );
-    form.append(pictureChoice(waiting, pictures, blow), fields, actions);
+    form.append(
+      pictureChoice(waiting, choice.pictures, "fighter", choice.blow),
+    );
+    if (choice.kind === "projectile") {
+      form.append(pictureChoice(waiting, choice.flying, "flying"));
+    }
+    form.append(fieldsOf(choice), actions);
   }
 
   function refuse(message: string): void {
@@ -310,116 +447,199 @@ export function createAttacksPanel(context: FighterContext): FighterPanel {
     };
   }
 
-  function createAttack(
-    kind: AttackKind,
-    pictures: readonly PictureRef[],
-    blow: number,
-    number: number,
-  ): void {
-    const reading = context.read();
-    if (reading === null) return;
-    if (pictures.length === 0) {
-      refuse(t("fighter.attacks.choose", "Tick at least one picture first."));
-      return;
+  /** Why the attack cannot be made as it is chosen, or `null`. */
+  function problemOf(
+    { doc }: FighterReading,
+    choice: Choice,
+    known: readonly KnownAttack[],
+  ): string | null {
+    const { kind, number } = choice;
+    if (choice.pictures.length === 0) {
+      return t("fighter.attacks.choose", "Tick at least one picture first.");
     }
-    const { animations, stateDefs } = reading.doc.character;
-    const taken =
-      animations.some((a) => a.number === number) ||
-      stateDefs.some((s) => s.number === number);
-    if (taken) {
-      refuse(
-        t(
-          "fighter.attacks.numberTaken",
-          "Number {{number}} is already a state or an animation: choose another.",
-          { number: String(number) },
-        ),
+    if (kind === "projectile" && choice.flying.length === 0) {
+      return t(
+        "fighter.attacks.chooseFlying",
+        "Tick the picture that flies first.",
       );
-      return;
     }
+    const { animations, stateDefs } = doc.character;
+    if (!attackNumberIsFree(kind, number, animations, stateDefs)) {
+      return t(
+        "fighter.attacks.numberTaken",
+        "Number {{number}} is already a state or an animation, or one of those after it this attack needs: choose another.",
+        { number: String(number) },
+      );
+    }
+    const input = attackInput(choice.motion, choice.button);
+    const same = attackWithKeys(known, formOfKind(kind), input);
+    if (same === undefined) return null;
+    return t(
+      "fighter.attacks.keysTaken",
+      "{{input}} already plays {{name}} from the same place: choose another button or another motion.",
+      { input, name: titleOf(same) },
+    );
+  }
+
+  /** Where the blow reaches out, or `null` when nothing is drawn on it. A grab reaches a little further than a body, or no one would be near enough. */
+  function hitBoxOf(reading: FighterReading, { kind, pictures, blow }: Choice) {
     const picture = context.pictures.get(pictures[blow]);
     const [stand] = reading.roster.get("stand")?.own ?? [];
     const standing = stand === undefined ? null : context.pictures.get(stand);
     const hit = picture === null ? null : proposeHitBox(picture, standing);
-    if (hit === null) {
+    if (hit === null || kind !== "throw") return hit;
+    const right = Math.max(hit.box.right, hit.box.left + GRAB_REACH);
+    return { ...hit, box: { ...hit.box, right } };
+  }
+
+  /** What flies, each picture hitting where it is drawn; `null` when one is empty. */
+  function flightOf(
+    flying: readonly PictureRef[],
+  ): AttackPlan["flight"] | null {
+    const boxes = new Map<string, ClsnBox>();
+    for (const ref of flying) {
+      const picture = context.pictures.get(ref);
+      const box = picture === null ? null : drawnBox(picture);
+      if (box === null) return null;
+      boxes.set(refKey(ref), box);
+    }
+    return {
+      pictures: flying,
+      drawnBox: (ref) => {
+        const box = boxes.get(refKey(ref));
+        if (box === undefined) throw new Error(`no box for ${refKey(ref)}`);
+        return box;
+      },
+    };
+  }
+
+  function madeText(form: AttackForm, name: string, input: string): string {
+    return t(`fighter.made.${form}`, MADE_TEXTS[form], { name, input });
+  }
+
+  function createAttack(choice: Choice): void {
+    const reading = context.read();
+    if (reading === null) return;
+    const { doc } = reading;
+    const known = knownAttacks(doc.character.stateDefs, doc.commandFile);
+    const problem = problemOf(reading, choice, known);
+    if (problem !== null) {
+      refuse(problem);
+      return;
+    }
+    const { kind, number } = choice;
+    const hit = hitBoxOf(reading, choice);
+    const flight = kind === "projectile" ? flightOf(choice.flying) : undefined;
+    if (hit === null || flight === null) {
       refuse(
         t(
           "fighter.attacks.nothingDrawn",
-          "Nothing is drawn on the picture that hits: choose another.",
+          "Nothing is drawn on one of the pictures: choose another.",
         ),
       );
       return;
     }
-    const name = (draft.name ?? kindName(kind)).trim() || kindName(kind);
-    const { change, attack } = makeAttack(reading.doc, {
+    const name = (draft.name ?? "").trim() || attackName(kind);
+    const { change, attack } = makeAttack(doc, {
+      kind,
       name,
       number,
-      pictures,
-      blow,
+      pictures: choice.pictures,
+      blow: choice.blow,
       hitBox: hit.box,
       bodyBox: bodyBoxes(reading),
-      motion: draft.motion,
-      button: draft.button,
+      motion: choice.motion,
+      button: choice.button,
       strength: draft.strength,
+      block: choice.block,
+      flight,
     });
     draft = emptyDraft();
+    selected = number;
     context.focusNext(`open-state:${number}`);
     context.apply(
       change,
       t("history.fighterAttack", "attack {{name}}", { name }),
     );
-    const made = t(
-      "fighter.attacks.made",
-      "{{name}} is made: {{input}} plays it.",
-      { name, input: attack.command.input },
-    );
-    const where = hit.reachesOut
-      ? t(
-          "fighter.attacks.boxFound",
-          "Its hit box is where the picture reaches out: see it in part 3.",
-        )
-      : t(
-          "fighter.attacks.boxGuessed",
-          "The picture does not reach out more than standing: its hit box was put in front of the body, move it in part 3.",
-        );
-    status.textContent = `${made} ${where}`;
+    const form = formOfKind(kind);
+    const { input } = attack.command;
+    const said = [madeText(form, name, input)];
+    const far =
+      form === "throw" ? attackWithKeys(known, "standing", input) : undefined;
+    if (far !== undefined) {
+      said.push(
+        t(
+          "fighter.attacks.farAway",
+          "Further away, the same keys play {{name}}.",
+          { name: titleOf(far) },
+        ),
+      );
+    }
+    said.push(boxText(kind, hit.reachesOut));
+    status.textContent = said.join(" ");
   }
 
-  function attackRow({ state, commands }: KnownAttack): HTMLElement {
-    const number = String(state.number);
-    const row = make("li", "fighter-attacks__row");
-    row.dataset.attack = number;
-    const keys = commands.map((command) => command.input).join(" · ");
-    const names = [...new Set(commands.map((command) => command.name))];
-    const title = names.length > 0 ? names.join(", ") : `${number}`;
-    row.append(
-      make("strong", "fighter-attacks__name", title),
-      make(
-        "span",
-        "fighter-attacks__keys",
-        commands.length > 0
-          ? keys
-          : t("fighter.attacks.noCommand", "no command leads to it"),
-      ),
+  function boxText(kind: AttackKind, reachesOut: boolean): string {
+    if (kind === "projectile") {
+      return t(
+        "fighter.attacks.boxFlies",
+        "What flies hits where it is drawn: see its box in part 3.",
+      );
+    }
+    if (reachesOut) {
+      return t(
+        "fighter.attacks.boxFound",
+        "Its hit box is where the picture reaches out: see it in part 3.",
+      );
+    }
+    return t(
+      "fighter.attacks.boxGuessed",
+      "The picture does not reach out more than standing: its hit box was put in front of the body, move it in part 3.",
     );
-    const openState = makeButton(
-      "fighter-open-state",
-      "secondary",
-      t("fighter.attacks.openState", "Open its state {{number}}", { number }),
-    );
-    openState.dataset.focus = `open-state:${number}`;
-    openState.addEventListener("click", () => context.openState(state.number));
-    const openAnimation = makeButton(
-      "fighter-open-animation",
-      "ghost",
-      t("fighter.attacks.openAnimation", "Open its animation {{number}}", {
-        number: String(state.anim),
-      }),
-    );
-    openAnimation.addEventListener("click", () =>
-      context.openAnimation(state.anim),
-    );
-    row.append(openState, openAnimation);
+  }
+
+  /** The attack shown beside the list: the one chosen, else the last. */
+  function shownAmong(attacks: readonly KnownAttack[]): KnownAttack {
+    const chosenOne = attacks.find((a) => a.state.number === selected);
+    return chosenOne ?? attacks[attacks.length - 1];
+  }
+
+  function attackRow(attack: KnownAttack, shown: KnownAttack): HTMLElement {
+    const { state, form, commands } = attack;
+    const row = createListRow({
+      className: "fighter-attacks__row",
+      text: titleOf(attack),
+      selected: attack === shown,
+    });
+    row.dataset.attack = String(state.number);
+    row.dataset.focus = `attack-row:${state.number}`;
+    const keys =
+      commands.length > 0
+        ? commands.map((command) => command.input).join(" · ")
+        : t("fighter.attacks.noCommand", "no command leads to it");
+    const what = make("span", "", `${formName(form)} · ${keys}`);
+    what.slot = "secondary";
+    row.append(what);
+    row.addEventListener("click", () => {
+      selected = state.number;
+      rerender();
+      known
+        .querySelector<HTMLElement>(`[data-attack="${state.number}"]`)
+        ?.focus();
+    });
     return row;
+  }
+
+  function renderKnown(attacks: readonly KnownAttack[]): void {
+    split.hidden = attacks.length === 0;
+    if (attacks.length === 0) {
+      known.replaceChildren();
+      return;
+    }
+    const shown = shownAmong(attacks);
+    known.replaceChildren(...attacks.map((attack) => attackRow(attack, shown)));
+    const reading = context.read();
+    if (reading !== null) details.render(reading, shown, attacks);
   }
 
   function render(reading: FighterReading): void {
@@ -431,21 +651,28 @@ export function createAttacksPanel(context: FighterContext): FighterPanel {
       t("fighter.attacks.title", "2. Attacks"),
       t(
         "fighter.attacks.hint",
-        "Name the attack, choose its button and its strength: the app makes the rest.",
+        "Say what kind of attack it is, name it, choose its button and its strength: the app makes the rest.",
       ),
     );
-    renderForm(reading);
     const attacks = knownAttacks(
       reading.doc.character.stateDefs,
       reading.doc.commandFile,
     );
-    known.replaceChildren(...attacks.map(attackRow));
-    known.hidden = attacks.length === 0;
+    renderForm(reading, attacks);
+    renderKnown(attacks);
     if (!hadFocus || focused === undefined) return;
     panel.element
       .querySelector<HTMLElement>(`[data-focus="${focused}"]`)
       ?.focus();
   }
 
-  return { element: panel.element, render };
+  return {
+    element: panel.element,
+    render,
+    // Only a picture waiting in the sheet for its attack is measured here.
+    picturesCame(reading) {
+      if (waitingPictures(reading.doc).length > 0) render(reading);
+    },
+    destroy: () => details.destroy(),
+  };
 }

@@ -3,6 +3,7 @@
 // and moved once. A frame whose box was changed on its own in the Animations
 // screen keeps it.
 import type { Animation, ClsnBox, Frame, StateDef } from "../wasm/types.ts";
+import { flyingAnimations } from "./attack.ts";
 import type { PictureRef } from "./places.ts";
 import { RECIPES } from "./places.ts";
 import { refKey, sameRef } from "./roster.ts";
@@ -14,9 +15,10 @@ export function boxedAnimations(
   animations: readonly Animation[],
   states: readonly StateDef[],
 ): Animation[] {
-  const attacks = new Set(
-    states.filter((s) => s.moveType === "A").map((s) => s.anim),
-  );
+  const attacks = new Set([
+    ...states.filter((s) => s.moveType === "A").map((s) => s.anim),
+    ...flyingAnimations(states),
+  ]);
   return animations.filter(
     (a) => ROSTER_NUMBERS.has(a.number) || attacks.has(a.number),
   );

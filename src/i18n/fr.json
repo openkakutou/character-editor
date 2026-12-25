@@ -543,7 +543,11 @@
     "fighterNumbers": "numéros de l'image",
     "fighterAnimations": "animations faites",
     "fighterOrder": "ordre des images",
-    "fighterPortrait": "portrait"
+    "fighterPortrait": "portrait",
+    "fighterSound": "son de {{name}}",
+    "fighterChain": "suite de {{name}}",
+    "fighterBackground": "fonds retirés",
+    "fighterTurn": "images retournées"
   },
   "sections": {
     "helpLabel": "Aide : {{section}}",
@@ -829,7 +833,7 @@
       "name": "Nom",
       "number": "Numéro de son état et de son animation",
       "pictures": "Ses images, dans l'ordre",
-      "noPicture": "Pour faire une attaque, ajoutez ses images dans la partie 1 et dites que c'est un coup de poing, un coup de pied ou un coup spécial.",
+      "noPicture": "Pour faire une attaque, ajoutez ses images dans la partie 1 et dites ce qu'elles sont : un coup de poing, un coup de pied, une attaque accroupie, une projection, un projectile…",
       "kind": "Genre",
       "button": "Bouton",
       "motion": "Mouvement avant le bouton",
@@ -837,10 +841,10 @@
       "blow": "L'image qui touche",
       "make": "Faire l'attaque",
       "helpLabel": "Aide : ce qui est fait",
-      "help": "L'animation avec ses zones, l'état qui la joue, touche et revient debout, la commande, et la ligne qui mène de la commande à l'état. Chacun se modifie dans sa propre section.",
+      "help": "L'animation avec ses zones, les états qui la jouent, la commande, et la ligne qui mène de la commande à l'état. Une attaque finit comme elle commence : debout, accroupie, ou en retombant. Une projection a aussi l'état de celui qui est projeté, qui tombe et se relève par ses propres moyens ; un projectile, son vol et sa fin. Chacun se modifie dans sa propre section.",
       "choose": "Cochez d'abord au moins une image.",
-      "numberTaken": "Le numéro {{number}} est déjà celui d'un état ou d'une animation : choisissez-en un autre.",
-      "nothingDrawn": "Rien n'est dessiné sur l'image qui touche : choisissez-en une autre.",
+      "numberTaken": "Le numéro {{number}} est déjà celui d'un état ou d'une animation, ou l'un des suivants, qu'il faut à cette attaque, l'est : choisissez-en un autre.",
+      "nothingDrawn": "Rien n'est dessiné sur l'une des images : choisissez-en une autre.",
       "made": "{{name}} : attaque faite, {{input}} la joue.",
       "boxFound": "Sa zone d'attaque est là où l'image s'avance : voyez-la dans la partie 3.",
       "boxGuessed": "L'image ne s'avance pas plus que debout : sa zone d'attaque a été mise devant le corps, déplacez-la dans la partie 3.",
@@ -848,7 +852,15 @@
       "openState": "Ouvrir son état {{number}}",
       "openAnimation": "Ouvrir son animation {{number}}",
       "title": "2. Attaques",
-      "hint": "Nommez l'attaque, choisissez son bouton et sa force : l'application fait le reste."
+      "hint": "Dites le genre de l'attaque, nommez-la, choisissez son bouton et sa force : l'application fait le reste.",
+      "flying": "Ce qui vole, dans l'ordre",
+      "chooseFlying": "Cochez d'abord l'image qui vole.",
+      "grab": "L'image qui saisit",
+      "letsGo": "L'image qui le lance",
+      "block": "Se pare",
+      "keysTaken": "{{input}} joue déjà {{name}} depuis la même position : choisissez un autre bouton ou un autre mouvement.",
+      "farAway": "De plus loin, les mêmes touches jouent {{name}}.",
+      "boxFlies": "Ce qui vole touche là où il est dessiné : voyez sa zone dans la partie 3."
     },
     "boxes": {
       "accepted": "Chaque image a sa zone vulnérable. Déplacez-en une ci-dessous si elle ne convient pas.",
@@ -884,7 +896,12 @@
     "kind": {
       "punch": "Coup de poing",
       "kick": "Coup de pied",
-      "special": "Coup spécial"
+      "special": "Coup spécial",
+      "crouching": "Attaque accroupie",
+      "air": "Attaque en l'air",
+      "throw": "Projection",
+      "projectile": "Projectile : le combattant",
+      "flying": "Projectile : ce qui vole"
     },
     "motion": {
       "none": "Aucun : le bouton seul",
@@ -916,8 +933,8 @@
       "added_other": "{{count}} images ajoutées.",
       "named_one": "{{count}} a été placée d'après le nom de son fichier : vérifiez-la.",
       "named_other": "{{count}} ont été placées d'après le nom de leur fichier : vérifiez-les.",
-      "background_one": "{{count}} n'a aucune partie transparente : le jeu dessinera son fond autour du combattant.",
-      "background_other": "{{count}} n'ont aucune partie transparente : le jeu dessinera leur fond autour du combattant.",
+      "background_one": "{{count}} n'a aucune partie transparente : le jeu dessinerait son fond autour du combattant.",
+      "background_other": "{{count}} n'ont aucune partie transparente : le jeu dessinerait leur fond autour du combattant.",
       "movedAnnounce": "{{name}} : {{place}}",
       "toPlace": "à placer",
       "useLabel": "Ce qu'est {{name}} : avec les flèches, Entrée la place",
@@ -946,8 +963,12 @@
       "byHand": "Modifiées à la main, laissées telles quelles : {{numbers}}.",
       "remake": "Les refaire à partir des images",
       "title": "1. Images",
-      "hint": "Choisissez toutes les images de votre combattant d'un coup : tournées vers la droite, sur fond transparent. Dites ce qu'est chacune ; l'application les numérote et fait les animations que le jeu demande.",
-      "drop": "Déposez vos images ici, ou cliquez pour les choisir"
+      "hint": "Choisissez toutes les images de votre combattant d'un coup, transparentes autour de lui ou sur un fond uni. Dites ce qu'est chacune ; l'application les numérote et fait les animations que le jeu demande.",
+      "drop": "Déposez vos images ici, ou cliquez pour les choisir",
+      "turn_one": "Elle regarde à gauche : retourner {{count}} image",
+      "turn_other": "Elles regardent à gauche : retourner les {{count}} images",
+      "turned_one": "{{count}} image regarde de l'autre côté, ses zones avec elle.",
+      "turned_other": "{{count}} images regardent de l'autre côté, leurs zones avec elles."
     },
     "portraits": {
       "given": "Dans le personnage : {{names}}.",
@@ -963,6 +984,63 @@
       "source": "Les découper dans",
       "stage": "Image où les portraits sont découpés",
       "giveBoth": "Prendre les deux portraits"
+    },
+    "made": {
+      "standing": "{{name}} : attaque faite, {{input}} la joue.",
+      "crouching": "{{name}} : attaque faite, {{input}} la joue accroupi.",
+      "air": "{{name}} : attaque faite, {{input}} la joue en l'air.",
+      "throw": "{{name}} : projection faite, {{input}} la joue près d'un adversaire, tous deux au sol.",
+      "projectile": "{{name}} : projectile fait, {{input}} le lance, un seul à la fois."
+    },
+    "projectile": "Projectile",
+    "form": {
+      "standing": "debout",
+      "crouching": "accroupi",
+      "air": "en l'air",
+      "throw": "projection",
+      "projectile": "projectile"
+    },
+    "block": {
+      "any": "Debout ou accroupi",
+      "standing": "Seulement debout : elle vient d'en haut",
+      "crouching": "Seulement accroupi : elle est basse"
+    },
+    "sound": {
+      "swing": "Son élan",
+      "hit": "Quand elle touche"
+    },
+    "moment": {
+      "hit": "quand elle touche",
+      "contact": "quand elle touche ou est parée"
+    },
+    "sounds": {
+      "title": "Sons",
+      "choose": "Choisir un fichier WAV",
+      "change": "Le changer",
+      "listen": "Écouter",
+      "stop": "Arrêter",
+      "given": "{{name}}, {{role}} : {{file}}.",
+      "unreadable": "Le fichier de sons de ce personnage n'a pas pu être lu : voyez la section Sons."
+    },
+    "chains": {
+      "title": "S'enchaîne avec",
+      "add": "Une autre attaque…",
+      "addLabel": "Une autre attaque avec laquelle {{name}} s'enchaîne",
+      "when": "Quand elle peut s'enchaîner avec {{name}}",
+      "remove": "Retirer",
+      "none": "Faites une autre attaque depuis la même position, au sol ou en l'air : celle-ci pourra s'enchaîner avec elle quand elle touche.",
+      "added": "Quand {{name}} touche, {{keys}} enchaîne avec {{next}}."
+    },
+    "background": {
+      "title_one": "{{count}} image a un fond uni",
+      "title_other": "{{count}} images ont un fond uni",
+      "hint": "La couleur des coins est retirée depuis les bords vers l'intérieur. Ce que cela donne, avant et après :",
+      "tolerance": "Prendre aussi les couleurs proches de celle des coins",
+      "cut_one": "Le retirer de {{count}} image",
+      "cut_other": "Le retirer des {{count}} images",
+      "done_one": "Le fond de {{count}} image est retiré. Annuler le remet.",
+      "done_other": "Le fond de {{count}} images est retiré. Annuler le remet.",
+      "holes": "Dans les trous fermés aussi, comme entre les jambes"
     }
   }
 }

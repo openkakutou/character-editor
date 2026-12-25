@@ -1,12 +1,13 @@
 import { type Page, expect, test } from "@playwright/test";
 import { drawPoses } from "../support/own-poses.ts";
+import { ownWav } from "../support/own-sound.ts";
 
 /**
  * A fighter made from its pictures in the Fighter section (backlog item 037),
  * in a real browser: the pictures are read, their pixels propose the boxes, and
  * the stage is zoomed, none of which jsdom does.
  */
-async function newFighter(page: Page): Promise<void> {
+async function newFighter(page: Page, paper?: string): Promise<void> {
   await page.addInitScript(() => {
     window.localStorage.setItem("character-editor-locale", "en");
   });
@@ -18,7 +19,7 @@ async function newFighter(page: Page): Promise<void> {
   await page.locator('[data-action="create-character"]').click();
   await page
     .locator('[data-field="fighter-files"] input[type="file"]')
-    .setInputFiles(await drawPoses(page));
+    .setInputFiles(await drawPoses(page, paper));
   await expect(page.locator(".fighter-waiting .fighter-picture")).toHaveCount(
     3,
   );
@@ -145,4 +146,46 @@ test("places pictures, makes an attack and moves its box from the keyboard", asy
   await page.keyboard.press("ArrowRight");
   await expect(box).toBeFocused();
   await expect(box).toHaveAttribute("aria-label", /left 12,/);
+});
+
+test("cuts out and turns pictures on paper that look left, then makes a throw that is heard", async ({
+  page,
+}) => {
+  await newFighter(page, "#d9e8d0");
+  await expect(page.locator(".fighter-background")).toContainText(
+    "3 pictures have a plain background",
+  );
+  await page.locator('[data-action="fighter-cut-background"]').click();
+  await expect(page.locator(".fighter-background")).toBeEmpty();
+  await page.locator('[data-action="fighter-turn-pictures"]').click();
+  await page.locator(NEXT).selectOption("stand");
+  await page.locator(NEXT).selectOption("crouch");
+  await page.locator(NEXT).selectOption("throw");
+  await page.locator('[data-action="fighter-make-attack"]').click();
+  await expect(page.locator('[data-attack="800"]')).toContainText("throw");
+  // The arm reaches out to the right of the standing body, as when it is drawn so.
+  await page.locator('.fighter-boxes [data-picture="800,0"]').click();
+  await expect(page.locator('[data-box="clsn1:0"]')).toHaveAttribute(
+    "aria-label",
+    /left 10, top -4\d, width 24/,
+  );
+
+  const thud = Array.from({ length: 2000 }, (_, i) =>
+    Math.round(9000 * Math.sin(i / 20)),
+  );
+  await page
+    .locator('[data-focus="sound:hit"] input[type="file"]')
+    .setInputFiles({
+      name: "thud.wav",
+      mimeType: "audio/wav",
+      buffer: Buffer.from(ownWav(thud)),
+    });
+  await expect(
+    page.locator('[data-sound="hit"] [data-action="fighter-listen"]'),
+  ).toBeVisible();
+  // It is one of the character's sounds, and the way back is one step.
+  await page.locator('wuik-nav-item[value="sounds"]').click();
+  await expect(page.locator(".sound-browser")).toContainText("Group 800 (1)");
+  await page.locator('[data-action="undo"]').click();
+  await expect(page.locator(".sound-browser")).not.toContainText("Group 800");
 });

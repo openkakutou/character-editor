@@ -61,12 +61,22 @@ describe("boxes given to pictures", () => {
 });
 
 describe("boxedAnimations", () => {
-  it("holds the places' animations and those of the attacking states", () => {
-    const attack = { number: 7777, moveType: "A", anim: 7777 };
+  it("holds the places' animations, those of the attacking states and those of what they throw", () => {
+    const attack = {
+      number: 7777,
+      moveType: "A",
+      anim: 7777,
+      controllers: [] as object[],
+    };
     const idle = { ...attack, moveType: "I" };
+    const thrower = {
+      ...idle,
+      controllers: [{ type: "Projectile", parameters: { projanim: "7777" } }],
+    };
     const numbers = (state: object) =>
       boxedAnimations(animations, [state] as never).map((a) => a.number);
     expect(numbers(attack)).toEqual([0, 20, 7777]);
     expect(numbers(idle)).toEqual([0, 20]);
+    expect(numbers(thrower)).toEqual([0, 20, 7777]);
   });
 });

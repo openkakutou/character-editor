@@ -382,7 +382,7 @@ npm run test:visual
 
 ## 3D preview: a real-browser end-to-end check (backlog item 027)
 
-`tests/e2e/fighter.e2e.spec.ts` makes a fighter in the Fighter section from three pictures the test draws: placing them, the attack, the boxes proposed from real pixels, the portraits, the files saved, a box dragged on a zoomed stage and the same work from the keyboard. `src/fighter/made-from-pictures.test.ts` saves such a fighter and reads it again through the real WASM module.
+`tests/e2e/fighter.e2e.spec.ts` makes a fighter in the Fighter section from three pictures the test draws: placing them, the attack, the boxes proposed from real pixels, the portraits, the files saved, a box dragged on a zoomed stage, the same work from the keyboard, and pictures on a plain paper that look left, cut out and turned, made into a throw with a sound. `src/fighter/made-from-pictures.test.ts` saves such a fighter, and one with every kind of attack, a follow-up and two sounds, and reads them again through the real WASM modules.
 
 The 3D model is drawn with three.js and WebGL, which jsdom does not have, so the Vitest suite tests the preview math and the editor wiring with a fake renderer. `tests/e2e/model-preview.e2e.spec.ts` (Playwright project `e2e`, run with `npx playwright test --project=e2e`, also run by `npm run test:visual` in CI) loads the vendored mannequin fixture (`src/model3d/testdata/mannequin/`) through the folder input and checks the real drawing: palette 1 is orange and palette 2 blue, facing left matches the mirrored silhouette of facing right, two ticks of a clip give different poses, and a tick past the clip's end holds its last pose.
 

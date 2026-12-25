@@ -746,6 +746,44 @@ describe("applyDocumentChange", () => {
     expect(getAppHistory().canUndo).toBe(false);
   });
 
+  it("gives a character its first sound file with a sound in it, and takes both back", () => {
+    setCharacterDocument({ character: minimalCharacter(), files });
+    const sound: SoundEdit = {
+      kind: "add",
+      group: 200,
+      sample: 0,
+      wav: bytes("wav"),
+      sound: {
+        group: 200,
+        sample: 0,
+        sampleRate: 8000,
+        channels: 1,
+        bitsPerSample: 16,
+        pcm: [1],
+      },
+    };
+    applyDocumentChange(
+      {
+        soundEdits: [sound],
+        snd: bytes("snd"),
+        character: { soundFile: "bolt.snd" },
+      },
+      meta,
+    );
+    const changed = getCharacterDocument();
+    expect(changed?.soundEdits).toEqual([sound]);
+    expect(changed?.files).toEqual({ ...files, snd: bytes("snd") });
+    expect(changed?.character.soundFile).toBe("bolt.snd");
+
+    getAppHistory().undo();
+    const back = getCharacterDocument();
+    expect(back?.soundEdits).toEqual([]);
+    expect(back?.files).toEqual(files);
+    expect(back?.character.soundFile).toBe("");
+    getAppHistory().redo();
+    expect(getCharacterDocument()?.files.snd).toEqual(bytes("snd"));
+  });
+
   it("keeps its undo and redo whole when an editor then changes the character in place", () => {
     setCharacterDocument({ character: minimalCharacter(), files });
     applyDocumentChange({ character: { animations: [animation] } }, meta);

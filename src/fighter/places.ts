@@ -31,17 +31,35 @@ export const PLACE_IDS = [
 
 export type PlaceId = (typeof PLACE_IDS)[number];
 
-/** Pictures of an attack wait in a group of their own until the attack is made. */
-export const ATTACK_KINDS = ["punch", "kick", "special"] as const;
+/** The kinds of attacks; the first three are made standing. */
+export const ATTACK_KINDS = [
+  "punch",
+  "kick",
+  "special",
+  "crouching",
+  "air",
+  "throw",
+  "projectile",
+] as const;
 
 export type AttackKind = (typeof ATTACK_KINDS)[number];
 
+/** What a picture can wait for: an attack of the fighter, or to be what a projectile throws. */
+export const WAITING_USES = [...ATTACK_KINDS, "flying"] as const;
+
+export type WaitingUse = (typeof WAITING_USES)[number];
+
 /** Where a picture waits: to be placed, or for its attack to be made. */
 export const TO_PLACE_GROUP = 9900;
-export const WAITING_GROUPS: Readonly<Record<AttackKind, number>> = {
+export const WAITING_GROUPS: Readonly<Record<WaitingUse, number>> = {
   punch: 9901,
   kick: 9902,
   special: 9903,
+  crouching: 9904,
+  air: 9905,
+  throw: 9906,
+  projectile: 9907,
+  flying: 9908,
 };
 
 export function isWaitingGroup(group: number): boolean {
@@ -257,8 +275,11 @@ export function plainLetters(text: string): string {
 
 // Words a maker puts in a file name, in English and French, for each place; each
 // starts a word ("white" is not a hit). Asked in this order: "stand_hit" is a
-// hit, "crouch_punch" a punch.
-const NAME_WORDS: readonly (readonly [PlaceId | AttackKind, RegExp])[] = [
+// hit.
+const NAME_WORDS: readonly (readonly [PlaceId | WaitingUse, RegExp])[] = [
+  ["flying", /(?<![a-z])(fire.?ball|ball|projectile|boule)/],
+  ["projectile", /(?<![a-z])(cast|shoot|tir(?![a-z]))/],
+  ["throw", /(?<![a-z])(throw(?!n)|grab|projection|prise)/],
   ["getUp", /(?<![a-z])(get.?up|wake.?up|releve)/],
   ["lying", /(?<![a-z])(lying|couche|allonge)/],
   ["fall", /(?<![a-z])(fall|tomb|chute)/],
@@ -275,12 +296,19 @@ const NAME_WORDS: readonly (readonly [PlaceId | AttackKind, RegExp])[] = [
 ];
 
 const CROUCH_WORDS = /(?<![a-z])(crouch|duck|accroupi)/;
+const JUMP_WORDS = /(?<![a-z])(jump|air|saut)/;
+const BLOWS: readonly (PlaceId | WaitingUse)[] = ["punch", "kick"];
 
 /** What a file name says its picture is ("walk_2.png"), or `null` when it says nothing. */
-export function placeFromFileName(name: string): PlaceId | AttackKind | null {
+export function placeFromFileName(name: string): PlaceId | WaitingUse | null {
   const plain = plainLetters(name).replace(/\.[a-z0-9]+$/, "");
   const found = NAME_WORDS.find(([, words]) => words.test(plain));
   if (found === undefined) return null;
-  if (found[0] === "hit" && CROUCH_WORDS.test(plain)) return "crouchHit";
-  return found[0];
+  const [use] = found;
+  if (use === "hit" && CROUCH_WORDS.test(plain)) return "crouchHit";
+  if (!BLOWS.includes(use)) return use;
+  // A blow is made from where its name says: "crouch_kick", "jump_punch".
+  if (CROUCH_WORDS.test(plain)) return "crouching";
+  if (JUMP_WORDS.test(plain)) return "air";
+  return use;
 }

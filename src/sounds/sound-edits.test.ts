@@ -169,6 +169,27 @@ describe("countSoundReferences", () => {
     });
   });
 
+  it("counts a hit that names the character's own sound, landing or blocked, not the game's common one", () => {
+    const hit = (type: string, parameters: Record<string, string>) => ({
+      type,
+      triggers: ["1"],
+      parameters,
+    });
+    const states = [
+      stateWith(
+        hit("HitDef", { hitsound: "S5, 1" }),
+        hit("Projectile", { guardsound: "s5,1" }),
+        // Without a letter a hit sound is the common file's.
+        hit("HitDef", { hitsound: "5, 1" }),
+        hit("HitDef", {}),
+      ),
+    ];
+    expect(countSoundReferences(states, 5, 1)).toEqual({
+      exact: 2,
+      unresolved: 0,
+    });
+  });
+
   it("matches the controller type case-insensitively", () => {
     expect(
       countSoundReferences([stateWith(playSnd("1, 1", "playsnd"))], 1, 1).exact,

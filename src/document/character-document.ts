@@ -269,6 +269,9 @@ export function seedCommandFile(commandFile: CommandFile): void {
 /** What one action changes, across the parts of the document: absent, a part is left as it is. */
 export interface DocumentChange {
   spriteEdits?: SpriteEdit[];
+  soundEdits?: SoundEdit[];
+  /** The `.snd` the sound edits are made on, for a character that had none. */
+  snd?: Uint8Array;
   character?: Partial<CharacterData>;
   commandFile?: CommandFile;
 }
@@ -289,16 +292,23 @@ export function applyDocumentChange(
   const fields = Object.keys(change.character ?? {}) as (keyof CharacterData)[];
   const before = {
     spriteEdits: current.spriteEdits,
+    soundEdits: current.soundEdits,
+    files: current.files,
     commandFile: current.commandFile,
     character: Object.fromEntries(fields.map((field) => [field, held[field]])),
   };
+  const { snd } = change;
   const after = {
     spriteEdits: change.spriteEdits ?? before.spriteEdits,
+    soundEdits: change.soundEdits ?? before.soundEdits,
+    files: snd === undefined ? before.files : { ...before.files, snd },
     commandFile: change.commandFile ?? before.commandFile,
     character: structuredClone({ ...change.character }),
   };
   const install = (part: {
     spriteEdits: SpriteEdit[];
+    soundEdits: SoundEdit[];
+    files: LoadedFileBytes;
     commandFile: CommandFile;
     character: Partial<CharacterData>;
   }): void => {
@@ -307,6 +317,8 @@ export function applyDocumentChange(
     current = {
       ...current,
       spriteEdits: part.spriteEdits,
+      soundEdits: part.soundEdits,
+      files: part.files,
       commandFile: part.commandFile,
       character: {
         ...current.character,

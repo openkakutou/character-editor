@@ -301,6 +301,7 @@ export function createPortraitsPanel(context: FighterContext): FighterPanel {
   return {
     element: panel.element,
     render,
+    picturesCame: render,
     destroy() {
       stage.destroy();
       failure.destroy();

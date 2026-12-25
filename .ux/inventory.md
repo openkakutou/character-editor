@@ -80,8 +80,8 @@
 
 - Code field: the kit's `<wuik-code-field>`, for `.zss` blocks (editable, coloured by `scripts/zss-highlight.ts`) and for a `.cns` state's text (read only).
 
-## Fighter section (item 037, implemented 2026-12-25)
+## Fighter section (items 037 and 038, implemented 2026-12-25)
 
 - Ninth section, second in the sidebar, where a new character opens: four parts on one page (pictures, attacks, boxes, portraits). Screen: `.ux/screens/fighter.md`.
-- Kit components: `wuik-file-drop-zone`, `wuik-file-button`, `wuik-select` (with groups), `wuik-switch`, `wuik-checkbox`, `wuik-field-pair`, `wuik-tag interactive`, `wuik-list-row`, `wuik-viewport`, `wuik-help-hint`.
-- New parts in `src/fighter/`: a picture card (thumbnail, name, numbers, what it is), a place card (drop target, stand-in sentence, animation numbers), `picture-stage` (a picture and frames to drag, move with the arrows, `R` to resize).
+- Kit components: `wuik-file-drop-zone`, `wuik-file-button`, `wuik-select` (with groups), `wuik-switch`, `wuik-checkbox`, `wuik-slider`, `wuik-field-pair`, `wuik-tag interactive`, `wuik-list-row`, `wuik-viewport`, `wuik-help-hint`.
+- New parts in `src/fighter/`: a picture card (thumbnail, name, numbers, what it is), a place card (drop target, stand-in sentence, animation numbers), `picture-stage` (a picture and frames to drag, move with the arrows, `R` to resize), a before and after pair of thumbnails on squares (a background being cut out), and the list of attacks with the chosen one beside it (its sounds, what it goes on with), laid out as the boxes part.

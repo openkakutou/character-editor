@@ -44,6 +44,7 @@ flowchart LR
     fighter -.->|picture edits, image decoding| sprites
     fighter -.->|box geometry| animations
     fighter -.->|the line that leads to a state| commands
+    fighter -.->|sounds checked by the snd library| sounds["sounds\n(src/sounds/)"]
     save --> document
     save --> wasm
     save --> history
@@ -450,12 +451,44 @@ flowchart LR
 3. A box belongs to a picture: it is written on every frame that shows it, in
    the animations of the places and of the attacks, except where the frame was
    given another one.
-4. An attack is an animation, a state, a command and a line of state -1, in one
-   `DocumentChange`. One with a motion is put before the other lines: the game
-   takes the first that holds, and its button alone is another attack.
+4. An attack is its animations, its states, a command and a line of state -1, in
+   one `DocumentChange`. Its kind decides which states (`attack-build.ts`, see
+   below). The game takes the first line that holds, so the lines are put in this
+   order: with a motion, crouching and throw, then a button alone.
 5. `app` applies the change (`applyDocumentChange`) and brings the other
    sections in line as after an Undo; the section then draws itself again and
    gives the focus back by key.
+
+The states of each kind of attack, and who is in them. The states of the game's
+own (grey) are the opponent's: that is why a throw works on any of them.
+
+```mermaid
+flowchart LR
+    minus1["state -1\n(the .cmd)"] -->|keys, and where\nthe fighter is| blow["200, 230, 400, 1000\nHitDef"]
+    minus1 --> air["600\nHitDef"]
+    minus1 --> cast["1000\nProjectile"]
+    minus1 -->|near, on the ground| reach["800\nHitDef"]
+    blow -->|end of the animation| rest["0 standing\n11 crouching"]
+    blow -->|movehit, and the keys\nof another attack| next["that attack's state"]
+    air -->|the landing, by the game| land["52"]
+    cast -->|end of the animation| rest
+    cast -.->|flies with 1001,\nfades with 1002| flight["the projectile"]
+    reach -->|missed| rest
+    reach -->|p1stateno| throws["801\nTargetBind, TargetLifeAdd,\nTargetState"]
+    reach -->|p2stateno: the opponent| held["802 held"]
+    throws -->|end of the animation| rest
+    throws -->|TargetState| thrown["803 thrown"]
+    thrown -->|SelfState| ground["5100 to 5120:\nfalls, lies, gets up"]
+    held -->|SelfState,\nif no longer held| fall["5050"]
+    style land fill:#8883
+    style ground fill:#8883
+    style fall fill:#8883
+```
+
+What an attack goes on with (`chain.ts`) and its sounds (`attack-sounds.ts`) are
+read from these states and from state -1, and written there. A sound goes
+through the `snd` library first; a character with no `.snd` gets an empty one
+(`sounds/empty-snd.ts`) in the same undo step.
 
 ## Data flow: editing commands
 

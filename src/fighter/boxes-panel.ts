@@ -260,13 +260,26 @@ export function createBoxesPanel(context: FighterContext): FighterPanel {
     if (status.textContent !== "" && bar.childElementCount > 0) {
       status.textContent = "";
     }
+    shownKey = refKey(shownAmong(entries).ref);
+    renderRows(entries);
+    showBoxes(reading);
+  }
+
+  /** The picture on the stage: the one chosen, else the last that hits, else the first. */
+  function shownAmong(entries: readonly PictureBoxes[]): PictureBoxes {
     const striking = entries.filter((entry) => entry.clsn1.length > 0).at(-1);
-    const shown =
+    return (
       entries.find((entry) => refKey(entry.ref) === selected) ??
       striking ??
-      entries[0];
-    shownKey = refKey(shown.ref);
-    renderRows(entries);
+      entries[0]
+    );
+  }
+
+  /** The stage and the numbers of its boxes: what depends on the pixels. */
+  function showBoxes(reading: FighterReading): void {
+    const entries = entriesOf(reading);
+    if (entries.length === 0) return;
+    const shown = shownAmong(entries);
     const boxes = stageBoxes(shown);
     const name = context.nameOf(shown.ref);
     stage.show(context.pictures.get(shown.ref), name, boxes);
@@ -287,6 +300,7 @@ export function createBoxesPanel(context: FighterContext): FighterPanel {
   return {
     element: panel.element,
     render,
+    picturesCame: showBoxes,
     destroy: () => stage.destroy(),
   };
 }

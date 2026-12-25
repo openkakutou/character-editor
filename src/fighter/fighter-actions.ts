@@ -4,6 +4,8 @@ import type {
   CharacterDocument,
   DocumentChange,
 } from "../document/character-document.ts";
+import { EMPTY_SND } from "../sounds/empty-snd.ts";
+import type { AddOrReplaceSoundEdit, SoundRef } from "../sounds/sound-edits.ts";
 import type { DecodedImage } from "../sprites/image-decode.ts";
 import {
   type AddOrReplaceSpriteEdit,
@@ -12,18 +14,17 @@ import {
   mergeSpriteGroups,
 } from "../sprites/sprite-edits.ts";
 import type { Animation, ClsnBox, StateDef } from "../wasm/types.ts";
-import {
-  type Attack,
-  type AttackPlan,
-  addAttackCommand,
-  buildAttack,
-} from "./attack.ts";
+import type { AttackPlan } from "./attack-plan.ts";
+import { type SoundRole, setAttackSound } from "./attack-sounds.ts";
+import { type Attack, addAttackCommand, buildAttack } from "./attack.ts";
+import { isOpaque } from "./background.ts";
 import {
   type BoxKind,
   boxedAnimations,
   fillBodyBoxes,
   setPictureBoxes,
 } from "./box-assignment.ts";
+import { turnPictures } from "./facing.ts";
 import {
   canRenumber,
   freeImage,
@@ -31,12 +32,12 @@ import {
   spriteExists,
 } from "./picture-numbers.ts";
 import {
-  ATTACK_KINDS,
-  type AttackKind,
   type PictureRef,
   type PlaceId,
   TO_PLACE_GROUP,
   WAITING_GROUPS,
+  WAITING_USES,
+  type WaitingUse,
   isWaitingGroup,
   placeOf,
 } from "./places.ts";
@@ -56,11 +57,11 @@ export type FighterDocument = Pick<
   "character" | "spriteEdits" | "commandFile"
 >;
 
-/** What a maker says a picture is: a place, an attack to make, or nothing yet. */
-export type PictureUse = PlaceId | AttackKind | null;
+/** What a maker says a picture is: a place, what it waits for, or nothing yet. */
+export type PictureUse = PlaceId | WaitingUse | null;
 
-export function isAttackKind(use: string | null): use is AttackKind {
-  return ATTACK_KINDS.includes(use as AttackKind);
+export function isWaitingUse(use: string | null): use is WaitingUse {
+  return WAITING_USES.includes(use as WaitingUse);
 }
 
 function existsIn(doc: FighterDocument): (ref: PictureRef) => boolean {
@@ -73,14 +74,14 @@ export function rosterOf(doc: FighterDocument): Roster {
 
 function groupFor(use: PictureUse): number {
   if (use === null) return TO_PLACE_GROUP;
-  if (isAttackKind(use)) return WAITING_GROUPS[use];
+  if (isWaitingUse(use)) return WAITING_GROUPS[use];
   return placeOf(use).group;
 }
 
 /** What a waiting picture waits for, by its group. */
-export function waitingUse(ref: PictureRef): AttackKind | null {
-  const kind = ATTACK_KINDS.find((k) => WAITING_GROUPS[k] === ref.group);
-  return kind ?? null;
+export function waitingUse(ref: PictureRef): WaitingUse | null {
+  const use = WAITING_USES.find((u) => WAITING_GROUPS[u] === ref.group);
+  return use ?? null;
 }
 
 /** The pictures no animation shows yet: those in a waiting group, and those brought in this session. */
@@ -130,7 +131,7 @@ export function addPictures(
   for (const { image, use } of pictures) {
     const ref = freeImage(doc.character.sprites, spriteEdits, groupFor(use));
     spriteEdits = applySpriteEdit(spriteEdits, addEdit(ref, image));
-    if (use === null || isAttackKind(use)) continue;
+    if (use === null || isWaitingUse(use)) continue;
     const own = placed.get(use) ?? [...(roster.get(use)?.own ?? [])];
     placed.set(use, [...own, ref]);
   }
@@ -179,7 +180,7 @@ export function movePicture(
     animations = renumbered.animations;
     spriteEdits = renumbered.spriteEdits;
   }
-  if (to !== null && !isAttackKind(to)) {
+  if (to !== null && !isWaitingUse(to)) {
     const exists = spriteExists(sheet, spriteEdits);
     const own = readRoster(animations, exists).get(to)?.own ?? [];
     animations = changePlaces(animations, exists, {
@@ -287,7 +288,7 @@ export function makeAttack(
   let spriteEdits = doc.spriteEdits;
   let animations: Animation[] = doc.character.animations;
   const formerRef = new Map<string, PictureRef>();
-  const pictures = plan.pictures.map((ref) => {
+  const settle = (ref: PictureRef): PictureRef => {
     if (!isWaitingGroup(ref.group)) return ref;
     if (!canRenumber(sheet, spriteEdits, ref)) return ref;
     const next = freeImage(sheet, spriteEdits, plan.number);
@@ -296,25 +297,99 @@ export function makeAttack(
     animations = renumbered.animations;
     formerRef.set(refKey(next), ref);
     return next;
-  });
-  const attack = buildAttack(
-    {
-      ...plan,
-      pictures,
-      bodyBox: (ref) => plan.bodyBox(formerRef.get(refKey(ref)) ?? ref),
-    },
-    doc.commandFile.commands,
-  );
+  };
+  /** What the plan says of a picture, by the numbers it had. */
+  const asBefore = (ref: PictureRef) => formerRef.get(refKey(ref)) ?? ref;
+  const { flight } = plan;
+  const settled: AttackPlan = {
+    ...plan,
+    pictures: plan.pictures.map(settle),
+    bodyBox: (ref) => plan.bodyBox(asBefore(ref)),
+  };
+  if (flight !== undefined) {
+    settled.flight = {
+      pictures: flight.pictures.map(settle),
+      drawnBox: (ref) => flight.drawnBox(asBefore(ref)),
+    };
+  }
+  const attack = buildAttack(settled, doc.commandFile.commands);
   const next = new Map(animations.map((a) => [a.number, a]));
-  next.set(attack.animation.number, attack.animation);
-  const stateDefs: StateDef[] = [...doc.character.stateDefs, attack.state];
+  for (const made of attack.animations) next.set(made.number, made);
+  const stateDefs: StateDef[] = [...doc.character.stateDefs, ...attack.states];
   return {
     attack,
     change: {
       spriteEdits,
       character: { animations: inFileOrder(animations, next), stateDefs },
-      commandFile: addAttackCommand(doc.commandFile, attack, plan.motion),
+      commandFile: addAttackCommand(doc.commandFile, attack, settled),
     },
+  };
+}
+
+/** The pictures brought in this session whose pixels can be changed. */
+function pictureEdits(doc: FighterDocument): AddOrReplaceSpriteEdit[] {
+  return doc.spriteEdits.filter((edit) => {
+    if (edit.kind !== "add" && edit.kind !== "replace") return false;
+    return edit.group !== PORTRAITS.small.group;
+  }) as AddOrReplaceSpriteEdit[];
+}
+
+/** The pictures the game would draw as a rectangle; a portrait is one by nature. */
+export function opaquePictures(doc: FighterDocument): AddOrReplaceSpriteEdit[] {
+  return pictureEdits(doc).filter(isOpaque);
+}
+
+/** Puts other pixels in pictures of the session, by the pixels they had. */
+export function replacePixels(
+  doc: FighterDocument,
+  pixels: ReadonlyMap<Uint8Array, Uint8Array>,
+): DocumentChange {
+  const spriteEdits = doc.spriteEdits.map((edit) => {
+    if (edit.kind !== "add" && edit.kind !== "replace") return edit;
+    const next = pixels.get(edit.pixels);
+    return next === undefined ? edit : { ...edit, pixels: next };
+  });
+  return { spriteEdits };
+}
+
+/** How many pictures `turnAll` turns. */
+export function turnable(doc: FighterDocument): number {
+  return pictureEdits(doc).length;
+}
+
+/** Turns every picture of the session to face the other way, with its boxes. */
+export function turnAll(doc: FighterDocument): DocumentChange {
+  const { spriteEdits, animations } = turnPictures(
+    doc.spriteEdits,
+    doc.character.animations,
+  );
+  return { spriteEdits, character: { animations } };
+}
+
+/** The name of the `.snd` of a character that has none: that of its `.def`. */
+function soundFileName(doc: CharacterDocument): string {
+  const base = (doc.files.defFileName ?? "").replace(/\.def$/i, "");
+  return base === "" ? "character.snd" : `${base}.snd`;
+}
+
+/** Gives an attack one of its sounds: the sound goes in the character's file, made if it had none, and the attack plays it. */
+export function giveSound(
+  doc: CharacterDocument,
+  number: number,
+  role: SoundRole,
+  edit: AddOrReplaceSoundEdit,
+): DocumentChange {
+  const ref: SoundRef = { group: edit.group, sample: edit.sample };
+  const stateDefs = setAttackSound(doc.character.stateDefs, number, role, ref);
+  const change: DocumentChange = {
+    soundEdits: [...doc.soundEdits, edit],
+    character: { stateDefs },
+  };
+  if (doc.files.snd !== undefined) return change;
+  return {
+    ...change,
+    snd: EMPTY_SND,
+    character: { stateDefs, soundFile: soundFileName(doc) },
   };
 }
 

@@ -103,11 +103,55 @@
   image-rendering: pixelated;
 }
 
+/* A picture whose background is cut: what is transparent shows as squares. */
+.fighter-thumb--cut {
+  background: repeating-conic-gradient(
+      var(--wuik-color-border) 0 25%,
+      var(--wuik-color-bg) 0 50%
+    )
+    0 0 / var(--wuik-space-4) var(--wuik-space-4);
+}
+
+.fighter-background__previews,
+.fighter-background__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--wuik-space-3) var(--wuik-space-4);
+}
+
+.fighter-background__row {
+  align-items: center;
+}
+
+.fighter-background__range {
+  flex: 0 1 22rem;
+  min-width: 0;
+}
+
+.fighter-background__preview {
+  display: grid;
+  grid-template-columns: repeat(2, 4.5rem);
+  gap: var(--wuik-space-1);
+  margin: 0;
+}
+
+.fighter-background__preview figcaption {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  font-size: var(--wuik-font-size-xs);
+  color: var(--wuik-color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fighter-background:empty,
 .fighter-waiting:empty,
 .fighter-tools:empty {
   display: none;
 }
 
+.fighter-background,
 .fighter-waiting {
   display: flex;
   flex-direction: column;
@@ -224,7 +268,7 @@
 }
 
 .fighter-attack__actions,
-.fighter-attacks__row,
+.fighter-attacks__line,
 .fighter-portraits__source {
   display: flex;
   flex-wrap: wrap;
@@ -236,17 +280,38 @@
   align-items: flex-end;
 }
 
-.fighter-attacks__row {
-  padding: var(--wuik-space-2) 0;
-  border-top: var(--wuik-border-width) solid var(--wuik-color-border);
+/* The attacks of the character: the list, then the chosen one. */
+.fighter-attacks__details,
+.fighter-attacks__block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-2);
+  min-width: 0;
 }
 
-.fighter-attacks__keys {
-  flex: 1;
-  min-width: 6rem;
-  font-family: var(--wuik-font-family-mono);
+.fighter-attacks__details {
+  gap: var(--wuik-space-4);
+}
+
+.fighter-attacks__name,
+.fighter-attacks__heading {
+  margin: 0;
+  font-size: var(--wuik-font-size-base);
+  font-weight: var(--wuik-font-weight-medium);
+}
+
+.fighter-attacks__heading {
   font-size: var(--wuik-font-size-sm);
   color: var(--wuik-color-text-muted);
+}
+
+.fighter-attacks__label {
+  min-width: 7rem;
+  font-size: var(--wuik-font-size-sm);
+}
+
+.fighter-attacks__block > wuik-select {
+  max-width: 22rem;
 }
 
 /* The stage: a picture and the frames over it. */
@@ -303,6 +368,7 @@
 }
 
 /* Boxes. */
+.fighter-attacks,
 .fighter-boxes,
 .fighter-portraits {
   display: grid;
@@ -310,11 +376,13 @@
   gap: var(--wuik-space-4);
 }
 
+.fighter-attacks[hidden],
 .fighter-boxes[hidden],
 .fighter-portraits[hidden] {
   display: none;
 }
 
+.fighter-attacks__list,
 .fighter-boxes__list {
   max-height: 32rem;
   overflow-y: auto;
@@ -415,11 +483,13 @@
 }
 
 @media (max-width: 47.99rem) {
+  .fighter-attacks,
   .fighter-boxes,
   .fighter-portraits {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .fighter-attacks__list,
   .fighter-boxes__list {
     max-height: 14rem;
   }

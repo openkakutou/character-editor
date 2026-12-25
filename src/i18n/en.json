@@ -543,7 +543,11 @@
     "fighterNumbers": "picture numbers",
     "fighterAnimations": "animations made",
     "fighterOrder": "order of the pictures",
-    "fighterPortrait": "portrait"
+    "fighterPortrait": "portrait",
+    "fighterSound": "sound of {{name}}",
+    "fighterChain": "what follows {{name}}",
+    "fighterBackground": "backgrounds cut out",
+    "fighterTurn": "pictures turned"
   },
   "sections": {
     "helpLabel": "Help: {{section}}",
@@ -829,7 +833,7 @@
       "name": "Name",
       "number": "Number of its state and animation",
       "pictures": "Its pictures, in order",
-      "noPicture": "To make an attack, add its pictures in part 1 and say they are a punch, a kick or a special move.",
+      "noPicture": "To make an attack, add its pictures in part 1 and say what they are: a punch, a kick, a crouching attack, a throw, a projectile…",
       "kind": "Kind",
       "button": "Button",
       "motion": "Motion before the button",
@@ -837,10 +841,10 @@
       "blow": "The picture that hits",
       "make": "Make the attack",
       "helpLabel": "Help: what is made",
-      "help": "The animation with its boxes, the state that plays it, hits and comes back to standing, the command, and the line that leads from the command to the state. Each can be changed in its own section.",
+      "help": "The animation with its boxes, the states that play it, the command, and the line that leads from the command to the state. An attack ends as it began: standing, crouching, or by landing. A throw also has the state of the one thrown, who falls and gets up by its own means; a projectile, its flight and its end. Each can be changed in its own section.",
       "choose": "Tick at least one picture first.",
-      "numberTaken": "Number {{number}} is already a state or an animation: choose another.",
-      "nothingDrawn": "Nothing is drawn on the picture that hits: choose another.",
+      "numberTaken": "Number {{number}} is already a state or an animation, or one of those after it this attack needs: choose another.",
+      "nothingDrawn": "Nothing is drawn on one of the pictures: choose another.",
       "made": "{{name}} is made: {{input}} plays it.",
       "boxFound": "Its hit box is where the picture reaches out: see it in part 3.",
       "boxGuessed": "The picture does not reach out more than standing: its hit box was put in front of the body, move it in part 3.",
@@ -848,7 +852,15 @@
       "openState": "Open its state {{number}}",
       "openAnimation": "Open its animation {{number}}",
       "title": "2. Attacks",
-      "hint": "Name the attack, choose its button and its strength: the app makes the rest."
+      "hint": "Say what kind of attack it is, name it, choose its button and its strength: the app makes the rest.",
+      "flying": "What flies, in order",
+      "chooseFlying": "Tick the picture that flies first.",
+      "grab": "The picture that grabs",
+      "letsGo": "The picture that lets it go",
+      "block": "Blocked",
+      "keysTaken": "{{input}} already plays {{name}} from the same place: choose another button or another motion.",
+      "farAway": "Further away, the same keys play {{name}}.",
+      "boxFlies": "What flies hits where it is drawn: see its box in part 3."
     },
     "boxes": {
       "accepted": "Every picture has its hurt box. Move one below if it does not fit.",
@@ -884,7 +896,12 @@
     "kind": {
       "punch": "Punch",
       "kick": "Kick",
-      "special": "Special move"
+      "special": "Special move",
+      "crouching": "Crouching attack",
+      "air": "Attack in the air",
+      "throw": "Throw",
+      "projectile": "Projectile: the fighter",
+      "flying": "Projectile: what flies"
     },
     "motion": {
       "none": "No motion: the button alone",
@@ -916,8 +933,8 @@
       "added_other": "{{count}} pictures added.",
       "named_one": "{{count}} was placed from the name of its file: check it.",
       "named_other": "{{count}} were placed from the names of their files: check them.",
-      "background_one": "{{count}} has no transparent part: the game will draw its background around the fighter.",
-      "background_other": "{{count}} have no transparent part: the game will draw their background around the fighter.",
+      "background_one": "{{count}} has no transparent part: the game would draw its background around the fighter.",
+      "background_other": "{{count}} have no transparent part: the game would draw their background around the fighter.",
       "movedAnnounce": "{{name}}: {{place}}",
       "toPlace": "to place",
       "useLabel": "What {{name}} is: with the arrows, Enter places it",
@@ -946,8 +963,12 @@
       "byHand": "Changed by hand, left as they are: {{numbers}}.",
       "remake": "Make them again from the pictures",
       "title": "1. Pictures",
-      "hint": "Choose all the pictures of your fighter at once: facing right, on a transparent background. Say what each one is; the app numbers them and makes the animations the game asks for.",
-      "drop": "Drop your pictures here, or click to choose them"
+      "hint": "Choose all the pictures of your fighter at once, transparent around it or on a plain background. Say what each one is; the app numbers them and makes the animations the game asks for.",
+      "drop": "Drop your pictures here, or click to choose them",
+      "turn_one": "It faces left: turn {{count}} picture",
+      "turn_other": "They face left: turn the {{count}} pictures",
+      "turned_one": "{{count}} picture looks the other way, its boxes with it.",
+      "turned_other": "{{count}} pictures look the other way, their boxes with them."
     },
     "portraits": {
       "given": "In the character: {{names}}.",
@@ -963,6 +984,63 @@
       "source": "Cut them out of",
       "stage": "Picture the portraits are cut out of",
       "giveBoth": "Use both portraits"
+    },
+    "made": {
+      "standing": "{{name}} is made: {{input}} plays it.",
+      "crouching": "{{name}} is made: {{input}} plays it while crouching.",
+      "air": "{{name}} is made: {{input}} plays it in the air.",
+      "throw": "{{name}} is made: {{input}} plays it near an opponent, both on the ground.",
+      "projectile": "{{name}} is made: {{input}} plays it, one at a time."
+    },
+    "projectile": "Projectile",
+    "form": {
+      "standing": "standing",
+      "crouching": "crouching",
+      "air": "in the air",
+      "throw": "throw",
+      "projectile": "projectile"
+    },
+    "block": {
+      "any": "Standing or crouching",
+      "standing": "Only standing: it comes from above",
+      "crouching": "Only crouching: it is low"
+    },
+    "sound": {
+      "swing": "Its swing",
+      "hit": "When it hits"
+    },
+    "moment": {
+      "hit": "when it hits",
+      "contact": "when it hits or is blocked"
+    },
+    "sounds": {
+      "title": "Sounds",
+      "choose": "Choose a WAV file",
+      "change": "Change it",
+      "listen": "Listen",
+      "stop": "Stop",
+      "given": "{{name}}, {{role}}: {{file}}.",
+      "unreadable": "The sound file of this character could not be read: see the Sounds section."
+    },
+    "chains": {
+      "title": "Goes on with",
+      "add": "Another attack…",
+      "addLabel": "Another attack {{name}} goes on with",
+      "when": "When it can go on with {{name}}",
+      "remove": "Remove",
+      "none": "Make another attack from the same place, on the ground or in the air: this one can go on with it when it hits.",
+      "added": "When {{name}} hits, {{keys}} goes on with {{next}}."
+    },
+    "background": {
+      "title_one": "{{count}} picture has a plain background",
+      "title_other": "{{count}} pictures have a plain background",
+      "hint": "The colour of the corners is cut out from the edges inwards. What it gives, before and after:",
+      "tolerance": "Take colours near that of the corners too",
+      "cut_one": "Cut it out of {{count}} picture",
+      "cut_other": "Cut it out of the {{count}} pictures",
+      "done_one": "The background of {{count}} picture is cut out. Undo puts it back.",
+      "done_other": "The background of {{count}} pictures is cut out. Undo puts it back.",
+      "holes": "In closed gaps too, as between the legs"
     }
   }
 }

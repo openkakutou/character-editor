@@ -168,19 +168,26 @@ export interface LinkedChangePlace {
   conditions?: string;
   /** Checked before the other lines instead of after them. */
   first?: boolean;
+  /** Checked before the first `ChangeState` this says yes to, when there is one. */
+  before?: (change: Controller) => boolean;
 }
 
 /**
  * Adds a `ChangeState` to `targetState` triggered by `command = "<name>"`, last
  * in the always-run state -1 (the one a `.cmd` holds), which a new `.cmd`
  * does not have yet: it is made then. The game checks it after the others,
- * unless `first` puts it before them. Never mutates `states`.
+ * unless `first` puts it before them, or `before` before one of them. Never
+ * mutates `states`.
  */
 export function addLinkedChange(
   states: readonly StateDef[],
   commandName: string,
   targetState: number,
-  { conditions = "ctrl", first: checkedFirst = false }: LinkedChangePlace = {},
+  {
+    conditions = "ctrl",
+    first: checkedFirst = false,
+    before,
+  }: LinkedChangePlace = {},
 ): StateDef[] {
   // A command only acts while the player has control: without `ctrl` the line
   // would fire in a hit, in a throw, in the middle of another move, every tick
@@ -212,9 +219,13 @@ export function addLinkedChange(
     ];
   }
   const [first, ...rest] = states;
-  const controllers = checkedFirst
-    ? [controller, ...first.controllers]
-    : [...first.controllers, controller];
+  const controllers = [...first.controllers];
+  const found = controllers.findIndex(
+    (c) => c.type === CHANGE_STATE_TYPE && before?.(c) === true,
+  );
+  let place = found === -1 ? controllers.length : found;
+  if (checkedFirst) place = 0;
+  controllers.splice(place, 0, controller);
   return [{ ...first, controllers }, ...rest];
 }
 

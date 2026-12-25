@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
+import { ownWav } from "../../tests/support/own-sound.ts";
 import {
   type CharacterDocument,
   type DocumentChange,
@@ -14,24 +15,34 @@ import {
 } from "../document/character-document.ts";
 import { getAppHistory } from "../history/app-history.ts";
 import { exportCharacterFiles } from "../save/character-export.ts";
+import { EMPTY_SND } from "../sounds/empty-snd.ts";
+import { prepareSoundEdit } from "../sounds/sound-editing.ts";
 import {
   type WasmBridgeOptions,
   loadCharacter,
   loadCmd,
   resetWasmBridgeForTests,
 } from "../wasm/bridge.ts";
+import type { SndBridgeOptions } from "../wasm/snd-bridge.ts";
+import type { StateDef } from "../wasm/types.ts";
 import { createCharacterFromWizard } from "../wizard/new-character-wizard.ts";
+import type { Button } from "./attack-plan.ts";
+import { readAttackSounds } from "./attack-sounds.ts";
 import { knownAttacks } from "./attack.ts";
 import { proposeBodyBox, proposeHitBox } from "./boxes-from-pixels.ts";
+import { addChain, readChains } from "./chain.ts";
 import {
   acceptBodyBoxes,
   addPictures,
+  giveSound,
   makeAttack,
   movePicture,
   rosterOf,
   setPortraits,
   waitingPictures,
+  waitingUse,
 } from "./fighter-actions.ts";
+import type { AttackKind } from "./places.ts";
 import { cutPortrait, proposeCrop } from "./portrait.ts";
 import { missingAnimations } from "./roster.ts";
 import { PUNCHING, STANDING, drawn } from "./test-pictures.ts";
@@ -42,6 +53,12 @@ const bridgeOptions: WasmBridgeOptions = {
     readFileSync(path.join(wasm, "wasm_exec.js"), "utf-8"),
   fetchWasmBytes: async () =>
     new Uint8Array(readFileSync(path.join(wasm, "character.wasm"))),
+};
+const sndBridgeOptions: SndBridgeOptions = {
+  fetchWasmExecSource: async () =>
+    readFileSync(path.join(wasm, "snd", "wasm_exec.js"), "utf-8"),
+  fetchWasmBytes: async () =>
+    new Uint8Array(readFileSync(path.join(wasm, "snd", "snd.wasm"))),
 };
 const META = { section: "fighter" as const, label: "test" };
 
@@ -78,6 +95,8 @@ function makePunch(): void {
   const hit = proposeHitBox(PUNCHING, STANDING);
   if (hit === null) throw new Error("no hit box");
   const { change } = makeAttack(doc(), {
+    kind: "punch",
+    block: "any",
     name: "Punch",
     number: 200,
     pictures,
@@ -174,6 +193,122 @@ describe("a fighter made from its pictures", () => {
     const lacking = named.filter((name) => !names.includes(name));
     // The common states come with the game.
     expect(lacking).toEqual(["common1.cns"]);
+  });
+
+  it("keeps every kind of attack, what it goes on with and its sounds once saved and read again", async () => {
+    const body = proposeBodyBox(STANDING);
+    const hit = proposeHitBox(PUNCHING, STANDING);
+    if (body === null || hit === null) throw new Error("no box");
+    const kinds: [AttackKind, number, Button][] = [
+      ["punch", 200, "x"],
+      ["crouching", 400, "a"],
+      ["air", 600, "a"],
+      ["throw", 800, "y"],
+      ["projectile", 1000, "z"],
+    ];
+    apply(
+      addPictures(doc(), [
+        { image: STANDING, use: "stand" },
+        { image: STANDING, use: "flying" },
+        ...kinds.map(([kind]) => ({ image: PUNCHING, use: kind })),
+      ]),
+    );
+    for (const [kind, number, button] of kinds) {
+      const waiting = waitingPictures(doc());
+      const flight = {
+        pictures: waiting.filter((ref) => waitingUse(ref) === "flying"),
+        drawnBox: () => body,
+      };
+      const { change } = makeAttack(doc(), {
+        kind,
+        number,
+        button,
+        name: kind,
+        block: "any",
+        pictures: waiting.filter((ref) => waitingUse(ref) === kind),
+        blow: 0,
+        hitBox: hit.box,
+        bodyBox: () => [body],
+        motion: "none",
+        strength: "light",
+        flight: kind === "projectile" ? flight : undefined,
+      });
+      apply(change);
+    }
+    const attacks = knownAttacks(doc().character.stateDefs, doc().commandFile);
+    apply({
+      commandFile: addChain(doc().commandFile, attacks[0], attacks[1], "hit"),
+    });
+    for (const [role, sample] of [
+      ["swing", 0],
+      ["hit", 1],
+    ] as const) {
+      const prepared = await prepareSoundEdit(
+        doc().files.snd ?? EMPTY_SND,
+        doc().soundEdits,
+        { kind: "add", group: 200, sample, wav: ownWav([sample + 1]) },
+        sndBridgeOptions,
+      );
+      if (!prepared.ok) throw new Error(prepared.error);
+      if (prepared.edit.kind === "delete") throw new Error("not a sound");
+      apply(giveSound(doc(), 200, role, prepared.edit));
+    }
+
+    const made = doc();
+    const saved = await exportCharacterFiles(made, {
+      bridgeOptions,
+      sndBridgeOptions,
+    });
+    if (!saved.ok) throw new Error(saved.reason.message);
+    const file = (name: string): Uint8Array => {
+      const found = saved.files.find((f) => f.fileName === name);
+      if (found === undefined) throw new Error(`no ${name}`);
+      return found.bytes;
+    };
+    const again = await loadCharacter(
+      file("bolt.def"),
+      file("bolt.air"),
+      file("bolt.sff"),
+      file("bolt.cns"),
+      { ...bridgeOptions, sndBytes: file("bolt.snd") },
+    );
+    if (!again.ok) throw new Error(again.error);
+    const commands = await loadCmd(file("bolt.cmd"), bridgeOptions);
+    if (!commands.ok) throw new Error(commands.error);
+    const { character } = again;
+
+    const lines = (states: readonly StateDef[]) =>
+      states.map(({ number, type, physics, controllers }) => ({
+        number,
+        type,
+        physics,
+        controllers: controllers.map((c) => [c.type, c.triggers, c.parameters]),
+      }));
+    expect(lines(character.stateDefs)).toEqual(lines(made.character.stateDefs));
+    // The library keeps the speeds the throw starts from, in the header.
+    const thrown = character.stateDefs.find((state) => state.number === 803);
+    expect(thrown?.written?.velset).toBe("-3, -6.5");
+    expect(character.animations).toEqual(made.character.animations);
+    const read = knownAttacks(character.stateDefs, commands.commandFile);
+    expect(read.map((a) => [a.state.number, a.form])).toEqual([
+      [200, "standing"],
+      [400, "crouching"],
+      [600, "air"],
+      [800, "throw"],
+      [1000, "projectile"],
+    ]);
+    expect(readChains(commands.commandFile, 200)).toMatchObject([
+      { to: 400, on: "hit" },
+    ]);
+    expect(character.soundFile).toBe("bolt.snd");
+    expect(readAttackSounds(character.stateDefs, 200)).toEqual({
+      swing: { group: 200, sample: 0 },
+      hit: { group: 200, sample: 1 },
+    });
+    expect(character.sounds?.[0].sounds.map((sound) => sound.pcm)).toEqual([
+      [1],
+      [2],
+    ]);
   });
 
   it("takes one undo step an action, an attack too", () => {

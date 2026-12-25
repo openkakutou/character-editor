@@ -77,8 +77,9 @@ export function createPictureSource(
   }
 
   async function decodeAsked(): Promise<void> {
-    // The refs asked while one screen is drawn go in one call.
-    await Promise.resolve();
+    // The refs asked while one screen is drawn go in one call, and the screen
+    // is shown first: a sheet of 30 MB takes half a second to be read.
+    await new Promise((resolve) => setTimeout(resolve));
     const refs = asked;
     const from = sheet;
     asked = [];

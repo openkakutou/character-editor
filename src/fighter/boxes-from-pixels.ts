@@ -88,6 +88,12 @@ export function proposeBodyBox(picture: Picture): ClsnBox | null {
   return rect === null ? null : fromAxis(picture, rect);
 }
 
+/** The box around everything drawn, for what is all of it a blow: a projectile. */
+export function drawnBox(picture: Picture): ClsnBox | null {
+  const rect = drawnRect(picture, 0, picture.width);
+  return rect === null ? null : fromAxis(picture, rect);
+}
+
 /** How far to the front (the right) the picture is drawn, from its axis. */
 export function reach(picture: Picture): number {
   const last = columnCounts(picture)
@@ -155,12 +161,4 @@ function inFrontOf(body: ClsnBox): ClsnBox {
     right: body.right + Math.round(width / 3),
     bottom: body.top + Math.round(height * 0.5),
   };
-}
-
-/** Whether the picture has a background: no transparent pixel, so the game would draw a rectangle. */
-export function hasBackground(picture: Picture): boolean {
-  for (let i = 3; i < picture.pixels.length; i += 4) {
-    if (picture.pixels[i] < OPAQUE) return false;
-  }
-  return picture.pixels.length > 0;
 }

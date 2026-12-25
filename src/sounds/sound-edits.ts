@@ -28,7 +28,7 @@ export interface DeleteSoundEdit {
 
 export type SoundEdit = AddOrReplaceSoundEdit | DeleteSoundEdit;
 
-interface SoundRef {
+export interface SoundRef {
   group: number;
   sample: number;
 }
@@ -87,42 +87,63 @@ export function nextFreeSample(
 
 /** How many controllers use a sound, and how many might (their value is an expression). */
 export interface SoundReferences {
-  /** Controllers whose `value` names exactly this sound. */
+  /** Controllers whose `value`, `hitsound` or `guardsound` names exactly this sound. */
   exact: number;
-  /** `PlaySnd` controllers whose `value` is not two plain numbers: the sound they play cannot be read statically. */
+  /** Controllers whose sound is not two plain numbers: the one they play cannot be read statically. */
   unresolved: number;
 }
 
-const PLAIN_SOUND_VALUE = /^(s?)\s*(-?\d+)\s*,\s*(-?\d+)\s*$/i;
+const PLAIN_SOUND_VALUE = /^([sf]?)\s*(-?\d+)\s*(?:,\s*(-?\d+)\s*)?$/i;
 
 /**
- * Reads a `PlaySnd` `value` parameter. `"5, 1"` and `"S5, 1"` address the
- * character's own `.snd`; `"F5, 1"` addresses the common sound file and is
- * not this character's; anything else (a variable, an expression) cannot be
- * resolved without running the state.
+ * Reads a sound parameter. `"S5, 1"` addresses the character's own `.snd`,
+ * `"F5, 1"` the common sound file; without a letter it is its own for a
+ * `PlaySnd` and the common one for a `HitDef` (Ikemen GO `compiler_functions.go`
+ * 1863 @ 54d4148a, `ffxDefault`), what `bare` says. Anything else (a variable,
+ * an expression) cannot be resolved without running the state.
  */
-function readPlaySndValue(
+export function readSoundValue(
   value: string | undefined,
-):
-  | { kind: "own"; group: number; sample: number }
-  | { kind: "common" }
-  | { kind: "unresolved" } {
+  bare: "own" | "common",
+): { kind: "own"; ref: SoundRef } | { kind: "common" | "none" | "unresolved" } {
   const text = (value ?? "").trim();
+  if (text === "") return { kind: "none" };
   if (/^f\s*\d/i.test(text)) return { kind: "common" };
   const match = PLAIN_SOUND_VALUE.exec(text);
   if (!match) return { kind: "unresolved" };
+  if (match[1] === "" && bare === "common") return { kind: "common" };
+  // One number alone is a group, of its first sound.
+  const sample = match[3] ?? "0";
   return {
     kind: "own",
-    group: Number.parseInt(match[2], 10),
-    sample: Number.parseInt(match[3], 10),
+    ref: {
+      group: Number.parseInt(match[2], 10),
+      sample: Number.parseInt(sample, 10),
+    },
   };
 }
 
-function isPlaySnd(controller: Controller): boolean {
-  return controller.type.trim().toLowerCase() === "playsnd";
+/** The sounds a controller names: a `PlaySnd` by its value, a hit by the sounds it makes when it lands and when it is blocked. */
+function soundValuesOf({ type, parameters }: Controller) {
+  switch (type.trim().toLowerCase()) {
+    case "playsnd": {
+      const value = readSoundValue(parameters.value, "own");
+      // A `PlaySnd` with no value says nothing of what it plays.
+      if (value.kind === "none") return [{ kind: "unresolved" as const }];
+      return [value];
+    }
+    case "hitdef":
+    case "projectile":
+    case "reversaldef":
+      return [parameters.hitsound, parameters.guardsound].map((value) =>
+        readSoundValue(value, "common"),
+      );
+    default:
+      return [];
+  }
 }
 
-/** Counts the `PlaySnd` controllers of `stateDefs` that use the sound `(group, sample)`, and those that might. */
+/** Counts the controllers of `stateDefs` that use the sound `(group, sample)`, and those that might. */
 export function countSoundReferences(
   stateDefs: readonly StateDef[],
   group: number,
@@ -130,19 +151,16 @@ export function countSoundReferences(
 ): SoundReferences {
   let exact = 0;
   let unresolved = 0;
-  for (const stateDef of stateDefs) {
-    for (const controller of stateDef.controllers) {
-      if (!isPlaySnd(controller)) continue;
-      const value = readPlaySndValue(controller.parameters.value);
-      if (value.kind === "unresolved") unresolved++;
-      else if (
+  for (const controller of stateDefs.flatMap((def) => def.controllers)) {
+    const values = soundValuesOf(controller);
+    const names = values.some(
+      (value) =>
         value.kind === "own" &&
-        value.group === group &&
-        value.sample === sample
-      ) {
-        exact++;
-      }
-    }
+        value.ref.group === group &&
+        value.ref.sample === sample,
+    );
+    if (names) exact++;
+    else if (values.some((value) => value.kind === "unresolved")) unresolved++;
   }
   return { exact, unresolved };
 }

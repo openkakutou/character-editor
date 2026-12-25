@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  hasBackground,
+  drawnBox,
   proposeBlow,
   proposeBodyBox,
   proposeHitBox,
@@ -88,9 +88,14 @@ describe("the blow proposed among pictures", () => {
   });
 });
 
-describe("hasBackground", () => {
-  it("is true only for a picture with no transparent pixel", () => {
-    expect(hasBackground(drawn(["##", "##"]))).toBe(true);
-    expect(hasBackground(STANDING)).toBe(false);
+describe("the box of what flies", () => {
+  it("holds everything drawn, thin parts too", () => {
+    expect(drawnBox(PUNCHING)).toEqual({
+      left: -2,
+      top: -10,
+      right: 6,
+      bottom: 0,
+    });
+    expect(drawnBox(drawn(["..."]))).toBeNull();
   });
 });
