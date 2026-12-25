@@ -38,7 +38,15 @@ const options = {
     new Uint8Array(readFileSync(path.join(pub, "wasm", "character.wasm"))),
   fetchBlankSffBytes: async () =>
     new Uint8Array(
-      readFileSync(path.join(pub, "wizard", "blank-character.sff")),
+      readFileSync(
+        path.resolve(
+          import.meta.dirname,
+          "..",
+          "wasm",
+          "testdata",
+          "v1-basic.sff",
+        ),
+      ),
     ),
 };
 

@@ -35,7 +35,13 @@ const testOptions: WasmBridgeOptions & CharacterFileInputOptions = {
   fetchBlankSffBytes: async () =>
     new Uint8Array(
       readFileSync(
-        path.join(publicWasmDir, "..", "wizard", "blank-character.sff"),
+        path.resolve(
+          import.meta.dirname,
+          "..",
+          "wasm",
+          "testdata",
+          "v1-basic.sff",
+        ),
       ),
     ),
 };

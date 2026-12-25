@@ -12,3 +12,4 @@ The Clsn editor and playback previews use the shared request token and failure p
 Empty animations (item 030, decision 023): `emptyAnimationsReplaced` names each empty animation that a later one with frames would replace once the file is read again, and `fillEmptyAnimations` gives it those frames for the save; the animation says so as soon as it is empty (`animation-editor__empty-replaced`), the validation lists a warning, and `shell/empty-animation-dialog.ts` asks at Save.
 
 Layout: the list of animations goes above the detail when the screen is narrower than 62rem, so the frames stay beside the stage at 1024 px; the cells are `ui/number-cell.ts`.
+- The number of an animation is a field of its panel; an animation draws its frames when opened.

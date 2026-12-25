@@ -240,7 +240,51 @@ describe("renderSpriteBrowser", () => {
       pixels: decodedImage.pixels,
       width: 6,
       height: 6,
+      // The sprite stands on its bottom middle, where a fighter's feet are.
+      axisX: 3,
+      axisY: 6,
     });
+  });
+
+  it("keeps the group of an import for the next one, so that the pictures of a character go to one group", async () => {
+    const onSpriteEdit = vi.fn();
+    const decodedImage: DecodedImage = {
+      width: 6,
+      height: 6,
+      pixels: new Uint8Array(6 * 6 * 4),
+    };
+    const decodeImageFile = vi.fn().mockResolvedValue({
+      ok: true,
+      image: decodedImage,
+    } satisfies ImageDecodeResult);
+    const root = document.createElement("div");
+    renderSpriteBrowser(root, characterWithSprites(), sffBytes, [], {
+      onSpriteEdit,
+      decodeImageFile,
+    });
+    const groupInput = root.querySelector<HTMLInputElement>(
+      ".sprite-browser__import-group",
+    );
+    const fileInput = root.querySelector<HTMLInputElement>(
+      ".sprite-browser__import-file",
+    );
+    const submit = root.querySelector<HTMLButtonElement>(
+      ".sprite-browser__import-submit",
+    );
+    Object.defineProperty(fileInput, "files", { value: [fakeFile()] });
+    for (const expectedImage of [0, 1]) {
+      fileInput?.dispatchEvent(new Event("change"));
+      submit?.click();
+      await vi.waitFor(() =>
+        expect(onSpriteEdit).toHaveBeenCalledTimes(expectedImage + 1),
+      );
+      expect(onSpriteEdit.mock.calls[expectedImage][0]).toMatchObject({
+        kind: "add",
+        group: 1,
+        image: expectedImage,
+      });
+    }
+    expect(groupInput?.value).toBe("1");
   });
 
   it("shows an Importing… busy state with aria-disabled while decoding, keeps focus, ignores a second click, then restores", async () => {

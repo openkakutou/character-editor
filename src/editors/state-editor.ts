@@ -21,6 +21,7 @@ import {
   type ScriptBlockRow,
   renderScriptBlockRow,
 } from "./script-blocks.ts";
+import { describeState, stateRowTitle } from "./state-naming.ts";
 
 /** The pause after an edit before the text of the open state is read again. */
 export const STATE_TEXT_REFRESH_MS = 250;
@@ -33,6 +34,8 @@ export interface StateEditorOptions {
   /** Ctrl+Z and Ctrl+Y typed in a script field act on the app's history. */
   onUndo?: () => void;
   onRedo?: () => void;
+  /** The comment above each `.cns` state of the file as it was opened, by state number; the list names a state with it. */
+  stateTitles?: () => Promise<Map<number, string>>;
   /** The text of a `.cns` state as its file will have it (item 034); without it the state shows no text. */
   stateText?: (index: number) => Promise<string | null>;
 }
@@ -127,6 +130,15 @@ export function renderStateEditor(
     expandedByRoot.set(root, expandedState);
   }
   const expanded = expandedState;
+
+  /** The comment above each state in its file, by state number: how the list names a state. */
+  const titles = new Map<number, string>();
+  if (options.stateTitles !== undefined) {
+    void options.stateTitles().then((found) => {
+      for (const [number, title] of found) titles.set(number, title);
+      for (const def of stateDefs) refreshRow(def);
+    });
+  }
 
   /** Redraws the text of the states opened, from the states as they now are: one at a time is open, and a run of edits is one redraw. */
   const textRefreshers = new Set<() => void>();
@@ -292,18 +304,14 @@ export function renderStateEditor(
       className: "state-editor__statedef-toggle",
       expandable: true,
       expanded: false,
-      text: t(
-        "stateEditor.statedefSummary",
-        "State {{number}} (type: {{type}}, move type: {{moveType}}, physics: {{physics}})",
-        {
-          number: String(def.number),
-          type: def.type || "?",
-          moveType: def.moveType || "?",
-          physics: def.physics || "?",
-        },
-      ),
+      text: stateRowTitle(def, titles.get(def.number) ?? null),
     });
     toggle.dataset.statedef = String(def.number);
+    const what = document.createElement("span");
+    what.slot = "secondary";
+    what.textContent = describeState(def);
+    what.hidden = what.textContent === "";
+    toggle.append(what);
 
     const body = document.createElement("div");
     body.className = "state-editor__statedef-body";
@@ -430,12 +438,172 @@ export function renderStateEditor(
 
     renderControllers();
     body.replaceChildren(
+      stateHeaderSection(def),
       ...stateTextSection(def),
       controllersList,
       addControllerButton,
       removeStateDefButton,
       removeConfirmArea,
     );
+  }
+
+  /** The fields of the state's header: what it is (type, move type, physics), the animation it starts and whether the player keeps control. */
+  function stateHeaderSection(def: StateDef): HTMLElement {
+    const section = document.createElement("div");
+    section.className = "state-editor__header";
+
+    function choice(
+      name: string,
+      label: string,
+      options: [string, string][],
+      current: string,
+      apply: (value: string) => void,
+    ): HTMLElement {
+      const select = document.createElement("wuik-select");
+      select.dataset.field = name;
+      select.setAttribute("label", label);
+      // A header the file does not write is not set: say so rather than show a blank.
+      const choices: [string, string][] =
+        current === ""
+          ? [["", t("stateEditor.notSet", "Not set")], ...options]
+          : options;
+      for (const [value, text] of choices) {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = text;
+        select.append(option);
+      }
+      select.setAttribute("value", current);
+      select.addEventListener("wuik-change", (event) => {
+        apply((event as CustomEvent<{ value: string }>).detail.value);
+        commit();
+        refreshRow(def);
+      });
+      return select;
+    }
+
+    // The number is what the game and the commands call the state by (0 stand,
+    // 200 a punch...): the author chooses it, and no two states share one.
+    const number = document.createElement("wuik-text-input");
+    number.dataset.field = "state-number";
+    number.setAttribute("type", "number");
+    number.setAttribute("step", "1");
+    number.setAttribute("label", t("stateEditor.number", "State number"));
+    number.setAttribute("value", String(def.number));
+    number.addEventListener("wuik-change", (event) => {
+      const text = (event as CustomEvent<{ value: string }>).detail.value;
+      const parsed = Number(text);
+      const taken = stateDefs.some(
+        (other) => other !== def && other.number === parsed,
+      );
+      if (text.trim() === "" || !Number.isInteger(parsed) || taken) {
+        number.setAttribute("value", String(def.number));
+        return;
+      }
+      if (parsed === def.number) return;
+      if (expanded.delete(`state:${def.number}`))
+        expanded.add(`state:${parsed}`);
+      def.number = parsed;
+      commit();
+      renderList();
+    });
+
+    const stateType = choice(
+      "state-type",
+      t("stateEditor.type", "Type"),
+      [
+        ["S", t("stateEditor.typeS", "Standing")],
+        ["C", t("stateEditor.typeC", "Crouching")],
+        ["A", t("stateEditor.typeA", "In the air")],
+        ["L", t("stateEditor.typeL", "Lying down")],
+      ],
+      def.type,
+      (value) => {
+        def.type = value as StateDef["type"];
+      },
+    );
+    const moveType = choice(
+      "state-movetype",
+      t("stateEditor.moveType", "Move type"),
+      [
+        ["I", t("stateEditor.moveTypeI", "Idle")],
+        ["A", t("stateEditor.moveTypeA", "Attacking")],
+        ["H", t("stateEditor.moveTypeH", "Being hit")],
+      ],
+      def.moveType,
+      (value) => {
+        def.moveType = value as StateDef["moveType"];
+      },
+    );
+    const physics = choice(
+      "state-physics",
+      t("stateEditor.physics", "Physics"),
+      [
+        ["S", t("stateEditor.physicsS", "Standing (friction)")],
+        ["C", t("stateEditor.physicsC", "Crouching (friction)")],
+        ["A", t("stateEditor.physicsA", "In the air (gravity)")],
+        ["N", t("stateEditor.physicsN", "None")],
+      ],
+      def.physics,
+      (value) => {
+        def.physics = value as StateDef["physics"];
+      },
+    );
+    const control = choice(
+      "state-ctrl",
+      t("stateEditor.control", "Player control"),
+      [
+        ["1", t("stateEditor.controlYes", "Kept")],
+        ["0", t("stateEditor.controlNo", "Taken away")],
+      ],
+      def.ctrl ? "1" : "0",
+      (value) => {
+        def.ctrl = value === "1";
+        // The header writes `ctrl = 0` only when it names it; a state set to 0 here does.
+        def.written = { ...(def.written ?? {}), ctrl: value };
+      },
+    );
+
+    const anim = document.createElement("wuik-text-input");
+    anim.dataset.field = "state-anim";
+    anim.setAttribute("type", "number");
+    anim.setAttribute("min", "0");
+    anim.setAttribute("step", "1");
+    anim.setAttribute("label", t("stateEditor.anim", "Animation it starts"));
+    anim.setAttribute("value", String(def.anim));
+    anim.addEventListener("wuik-change", (event) => {
+      const parsed = Number(
+        (event as CustomEvent<{ value: string }>).detail.value,
+      );
+      if (!Number.isInteger(parsed) || parsed < 0) {
+        anim.setAttribute("value", String(def.anim));
+        return;
+      }
+      def.anim = parsed;
+      def.written = { ...(def.written ?? {}), anim: String(parsed) };
+      commit();
+    });
+
+    section.append(number, stateType, moveType, physics, anim, control);
+    return section;
+  }
+
+  /** The list row of a state says what it is, after its header changed. */
+  function refreshRow(def: StateDef): void {
+    const row = list.querySelector<HTMLElement>(
+      `.state-editor__statedef-toggle[data-statedef="${def.number}"]`,
+    );
+    if (row === null) return;
+    row.firstChild?.replaceWith(
+      document.createTextNode(
+        stateRowTitle(def, titles.get(def.number) ?? null),
+      ),
+    );
+    const what = row.querySelector<HTMLElement>('[slot="secondary"]');
+    if (what !== null) {
+      what.textContent = describeState(def);
+      what.hidden = what.textContent === "";
+    }
   }
 
   /** The state as the text of its file, read only, drawn when the state is opened. */

@@ -1,5 +1,5 @@
-import { emptyCommandFile } from "../commands/command-logic.ts";
 import { t } from "../i18n/i18n.ts";
+import type { CharacterInputResult } from "../input/character-file-input.ts";
 // The new-character wizard's DOM-free logic (backlog item 010): builds a
 // minimal character from scratch -- either a blank template or the "basic"
 // preset (one animation, one state) -- and produces the exact same
@@ -9,11 +9,11 @@ import { t } from "../i18n/i18n.ts";
 // .vibe/decisions/013-new-character-wizard-round-trips-through-wasm.md for
 // why this round-trips through the real `character` WASM save/load calls
 // rather than hand-writing `.def`/`.air`/`.cns`/`.cmd` text.
-import type { CharacterInputResult } from "../input/character-file-input.ts";
+import { defaultFetchBlankSffBytes } from "../wasm/blank-sheet.ts";
 import {
   loadCharacter,
+  loadCmd,
   saveAir,
-  saveCmd,
   saveCns,
   saveDef,
 } from "../wasm/bridge.ts";
@@ -23,21 +23,11 @@ import type {
   CharacterInfoFields,
   StateDef,
 } from "../wasm/types.ts";
+import { COMMAND_TEXT } from "./command-template.ts";
+import { CONSTANTS_TEXT } from "./constants-template.ts";
 
 /** "blank" starts with no animations/states at all; "basic" seeds one of each so the editors show real content immediately. */
 export type WizardTemplate = "blank" | "basic";
-
-const DEFAULT_BLANK_SFF_URL = "./wizard/blank-character.sff";
-
-async function defaultFetchBlankSffBytes(): Promise<Uint8Array> {
-  const response = await fetch(DEFAULT_BLANK_SFF_URL);
-  if (!response.ok) {
-    throw new Error(
-      `failed to fetch ${DEFAULT_BLANK_SFF_URL}: ${response.status} ${response.statusText}`,
-    );
-  }
-  return new Uint8Array(await response.arrayBuffer());
-}
 
 export interface CreateCharacterOptions extends WasmBridgeOptions {
   /**
@@ -71,7 +61,10 @@ export function buildCharacterInfo(name: string): CharacterInfoFields {
     model: "",
     commandFile: `${slug}.cmd`,
     constantsFile: `${slug}.cns`,
-    stateFiles: [],
+    // Without `stcommon` the common states are found, but the walk and the jump do not run (seen in the game).
+    stateCommonFile: "common1.cns",
+    // Ikemen GO reads the states of a `.cns` only when the `.def` also lists it as `st`: the constants file is the states file.
+    stateFiles: [`${slug}.cns`],
     palettes: [],
   };
 }
@@ -100,27 +93,14 @@ export function buildAnimations(template: WizardTemplate): Animation[] {
   ];
 }
 
-/** The starting StateDefs for `template` -- none for "blank", one minimal standing state for "basic". */
-export function buildStateDefs(template: WizardTemplate): StateDef[] {
-  if (template === "blank") return [];
-  return [
-    {
-      number: 0,
-      type: "S",
-      moveType: "I",
-      physics: "S",
-      anim: 0,
-      ctrl: true,
-      powerAdd: 0,
-      juggle: 0,
-      faceP2: false,
-      hitDefPersist: false,
-      moveHitPersist: false,
-      hitCountPersist: false,
-      sprPriority: 0,
-      controllers: [],
-    },
-  ];
+/**
+ * The starting StateDefs: none, for both templates. The common states (stand,
+ * walk, jump, crouch...) come from the game; a `[Statedef 0]` of the character
+ * replaces the common one whole, and an empty one makes the character stand
+ * without ever changing its animation.
+ */
+export function buildStateDefs(_template: WizardTemplate): StateDef[] {
+  return [];
 }
 
 /**
@@ -150,7 +130,7 @@ export async function createCharacterFromWizard(
   }
 
   const fetchBlankSffBytes =
-    options.fetchBlankSffBytes ?? defaultFetchBlankSffBytes;
+    options.fetchBlankSffBytes ?? (() => defaultFetchBlankSffBytes(options));
   const empty = new Uint8Array(0);
 
   try {
@@ -170,12 +150,18 @@ export async function createCharacterFromWizard(
       return { status: "bridge-error", message: airResult.error };
     }
 
-    const cnsResult = await saveCns(empty, buildStateDefs(template), options);
+    const cnsResult = await saveCns(
+      new Uint8Array(new TextEncoder().encode(CONSTANTS_TEXT)),
+      buildStateDefs(template),
+      options,
+    );
     if (!cnsResult.ok) {
       return { status: "bridge-error", message: cnsResult.error };
     }
 
-    const cmdResult = await saveCmd(empty, emptyCommandFile(), options);
+    // The starter `.cmd` is text written for this app: read by the library at once, so that a mistake in it shows here and not in the game.
+    const cmdBytes = new Uint8Array(new TextEncoder().encode(COMMAND_TEXT));
+    const cmdResult = await loadCmd(cmdBytes, options);
     if (!cmdResult.ok) {
       return { status: "bridge-error", message: cmdResult.error };
     }
@@ -199,7 +185,9 @@ export async function createCharacterFromWizard(
         air: airResult.bytes,
         sff: sffBytes,
         cns: cnsResult.bytes,
-        cmd: cmdResult.bytes,
+        cmd: cmdBytes,
+        defFileName: `${slugify(trimmedName)}.def`,
+        sffIsNew: true,
       },
     };
   } catch (err) {

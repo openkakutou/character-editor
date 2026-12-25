@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-25
+
+### Added
+
+- States: a state's number, type, move type, physics, the animation it starts and whether the player keeps control are fields of its panel (a new state could only be 1, 2, 3... and nothing else about its header could be set).
+- Animations: the number of an animation is a field (a new one could only be the next number: there was no way to make animation 20, the walk, or 5000, a hit).
+- The state list names a state by its number and, after it, the comment above it in its file, else the name of the common state ("Stand", "Walk", "Lose by Time Over"), in English and French; what it is (crouching, in the air, attacking...) only when that says something.
+
+### Changed
+
+- A new character walks, jumps, crouches, punches, is hit, falls and gets up in the game once its animations and its punch are made (played against Kung Fu Man in Ikemen GO, decision 027): its `.def` names the common states (`stcommon`) and lists its `.cns` as `st`, its `.cmd` starts with the commands the common states ask for (hold forward, back, up, down, the six buttons, double taps) and an empty state -1 with comments, and it has no `[Statedef 0]` of its own.
+- The palette preview of a sprite imported in the session says that it shows once the character is saved and opened again.
+- A new character starts on the library's empty sprite sheet (no picture of anyone's ships with the app), with its `.def` named after it (`bolt.def`), its sheet written on the first save even with no sprite imported, and the constants a fighter needs to move (walk and jump speeds, gravity, size) in its `.cns`.
+- The pictures imported one after the other go to the same group, and a picture stands on its bottom middle (it was drawn from its top left corner, below the floor).
+- A command's "Leads to" line can be added to a state added a moment ago in the States section, and a new line acts only while the player has control (`command = "x" && ctrl`): without it the move fired in a hit, in the middle of another move.
+- The errors are listed before the warnings in the Save section.
+- Pins: character v0.42.0, web-ui-kit 0.29.4 (`emptySff`, `stateSpans`).
+
 ## [0.25.0] - 2026-12-24
 
 ### Added
@@ -267,7 +285,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fixed the GitHub Pages deployment failing on every push since the character file input landed, by fetching the `character` library's WebAssembly build before running the test suite in CI.
 
-[Unreleased]: https://github.com/openkakutou/character-editor/compare/v0.25.0...HEAD
+[Unreleased]: https://github.com/openkakutou/character-editor/compare/v0.26.0...HEAD
+[0.26.0]: https://github.com/openkakutou/character-editor/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/openkakutou/character-editor/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/openkakutou/character-editor/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/openkakutou/character-editor/compare/v0.22.0...v0.23.0

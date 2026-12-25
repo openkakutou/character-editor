@@ -58,6 +58,8 @@ export interface CommandEditorOptions {
    * recording the initial seed as an undoable history entry) can.
    */
   onChange: (commandFile: CommandFile, isInitialLoad?: boolean) => void;
+  /** The numbers of the states the character has now: a state added in the States section since this screen was drawn can be led to. Defaults to the states the character had when it was drawn. */
+  stateNumbers?: () => number[];
   /** Parses raw `.cmd` bytes. Defaults to the real WASM bridge; injectable for testing. */
   loadCmd?: (
     cmdBytes: Uint8Array,
@@ -225,7 +227,7 @@ export function renderCommandEditor(
   let detailEmptyEl: HTMLElement = document.createElement("p");
 
   function availableStateNumbers(): number[] {
-    return character.stateDefs.map((s) => s.number);
+    return options.stateNumbers?.() ?? character.stateDefs.map((s) => s.number);
   }
 
   /** Ikemen GO's refusal of the input, or `null`: shown for any command, blocking only the ones whose input was edited. */

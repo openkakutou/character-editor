@@ -158,6 +158,24 @@ describe("exportCharacterFiles", () => {
       expect(saveSheet).not.toHaveBeenCalled();
     });
 
+    it("writes the sheet of a character made here even when no sprite was added, so that its folder holds the file its .def names", async () => {
+      const saveSheet = vi.fn(async (_run: SffSaveRun) => ({
+        ok: true as const,
+        bytes: textBytes("EMPTY-SHEET"),
+      }));
+      const doc = withSheet();
+      doc.spriteEdits = [];
+      doc.files.sffIsNew = true;
+      const result = await exportCharacterFiles(doc, {
+        ...others(),
+        saveSheet,
+      });
+      if (!result.ok) throw new Error("expected ok");
+      const sheet = result.files.find((f) => f.kind === "sff");
+      expect(sheet?.fileName).toBe("x.sff");
+      expect(saveSheet).toHaveBeenCalledTimes(1);
+    });
+
     it("blocks the save with the library's refusal worded for a creator", async () => {
       const result = await exportCharacterFiles(withSheet(), {
         ...others(),
@@ -862,7 +880,13 @@ describe("exportCharacterFiles: the .zss state scripts (real WASM)", () => {
     fetchBlankSffBytes: async () =>
       new Uint8Array(
         readFileSync(
-          path.join(publicWasmDir, "..", "wizard", "blank-character.sff"),
+          path.resolve(
+            import.meta.dirname,
+            "..",
+            "wasm",
+            "testdata",
+            "v1-basic.sff",
+          ),
         ),
       ),
   };

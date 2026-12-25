@@ -98,6 +98,7 @@ interface OpenKakutouCharacterGlobal {
     editedStateDefsJSON: string,
   ): RawSaveResult;
   stateSpans(bytes: Uint8Array): RawStateSpansResult;
+  emptySff(version: number): { sheet: Uint8Array | null; error: string | null };
   saveSff(
     originalSffBytes: Uint8Array,
     editsJSON: string,
@@ -505,4 +506,26 @@ export async function stateSpans(
     };
   }
   return { ok: true, spans: raw.spans };
+}
+
+/**
+ * A sprite sheet of the given version (1 or 2) that holds no sprite: where a
+ * new character starts, and what stands in for a sheet the folder lacks. The
+ * first sprite added gives the sheet its palette.
+ */
+export async function emptySff(
+  version: 1 | 2,
+  options: WasmBridgeOptions = {},
+): Promise<{ ok: true; bytes: Uint8Array } | { ok: false; error: string }> {
+  await ensureGoRuntimeReady(options);
+  const raw = getOpenKakutouCharacter().emptySff(version);
+  if (raw.error !== null) return { ok: false, error: raw.error };
+  if (raw.sheet === null) {
+    return {
+      ok: false,
+      error:
+        "OpenKakutouCharacter.emptySff returned neither a sheet nor an error",
+    };
+  }
+  return { ok: true, bytes: raw.sheet };
 }

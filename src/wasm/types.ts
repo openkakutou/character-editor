@@ -143,6 +143,8 @@ export interface CharacterData {
   model: string;
   commandFile: string;
   constantsFile: string;
+  /** The `.def` `stcommon`: the common states the character uses (`common1.cns`); empty when the `.def` names none. */
+  stateCommonFile?: string;
   stateFiles: string[];
   palettes: string[];
   animations: Animation[];
@@ -170,6 +172,7 @@ export type CharacterInfoFields = Pick<
   | "model"
   | "commandFile"
   | "constantsFile"
+  | "stateCommonFile"
   | "stateFiles"
   | "palettes"
 >;

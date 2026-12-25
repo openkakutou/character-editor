@@ -81,8 +81,15 @@ function click(el: Element | null): void {
   el.dispatchEvent(new MouseEvent("click", { bubbles: true }));
 }
 
+function need<T>(el: T | null, what: string): T {
+  if (!el) throw new Error(`${what} not found`);
+  return el;
+}
+
 describe("renderStateEditor", () => {
-  it("lists every StateDef with its number and read-only header info", () => {
+  it("lists every StateDef by its number, its common name, and what it is only when that says something", async () => {
+    await initAppI18n();
+    await getI18n()?.changeLanguage("en");
     const root = document.createElement("div");
     renderStateEditor(
       root,
@@ -95,9 +102,15 @@ describe("renderStateEditor", () => {
       { onChange: vi.fn() },
     );
 
-    expect(toggle(root, 0).textContent).toContain("0");
-    expect(toggle(root, 0).textContent).toMatch(/S.*I.*S/);
-    expect(toggle(root, 200).textContent).toContain("200");
+    // 0 is the common state "Stand"; a plain standing idle state says no more.
+    expect(toggle(root, 0).textContent).toBe("State 0 — Stand");
+    // A state of no common name is its number, and what it is.
+    expect(toggle(root, 200).textContent).toBe(
+      "State 200in the air, attacking",
+    );
+    expect(
+      toggle(root, 200).querySelector('[slot="secondary"]')?.textContent,
+    ).toBe("in the air, attacking");
   });
 
   it("shows a StateDef's controllers, in order, once expanded", () => {
@@ -644,7 +657,7 @@ describe("renderStateEditor", () => {
       window.localStorage.clear();
     });
 
-    it("renders in French, with the StateDef's raw domain values untranslated, once initialized under an active French locale", async () => {
+    it("renders in French once initialized under an active French locale", async () => {
       await initAppI18n();
       await getI18n()?.changeLanguage("fr");
 
@@ -661,10 +674,9 @@ describe("renderStateEditor", () => {
       const toggle = root.querySelector(
         '.state-editor__statedef-toggle[data-statedef="5"]',
       );
-      // "type: A" (the raw domain value) survives untranslated inside the
-      // otherwise-French summary.
+      // The name of the state is French, and so is what it is.
       expect(toggle?.textContent).toContain("État 5");
-      expect(toggle?.textContent).toContain("type : A");
+      expect(toggle?.textContent).toContain("en l'air");
     });
 
     it("keeps an already-expanded StateDef expanded across a re-render of the same root triggered by a locale change", async () => {
@@ -801,5 +813,127 @@ describe("renderStateEditor list keyboard (item 031)", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("renumbers a state from its field, keeping it open, and refuses a number another state has or one that is not a whole number", () => {
+    const onChange = vi.fn();
+    const root = document.createElement("div");
+    renderStateEditor(
+      root,
+      fixtureCharacter({
+        stateDefs: [stateDef({ number: 5 }), stateDef({ number: 6 })],
+      }),
+      { onChange },
+    );
+    click(
+      root.querySelector('.state-editor__statedef-toggle[data-statedef="5"]'),
+    );
+    const numberField = () =>
+      need(
+        root.querySelector(
+          '.state-editor__statedef-body:not([hidden]) [data-field="state-number"]',
+        ),
+        "number field",
+      );
+    numberField().dispatchEvent(
+      new CustomEvent("wuik-change", {
+        detail: { value: "200" },
+        bubbles: true,
+      }),
+    );
+    const patched = onChange.mock.calls.at(-1)?.[0] as Partial<CharacterData>;
+    expect(patched.stateDefs?.map((s) => s.number)).toEqual([200, 6]);
+    expect(
+      root
+        .querySelector('.state-editor__statedef-body[data-statedef="200"]')
+        ?.hasAttribute("hidden"),
+    ).toBe(false);
+
+    onChange.mockClear();
+    for (const refused of ["6", "x", "1.5", ""]) {
+      numberField().dispatchEvent(
+        new CustomEvent("wuik-change", {
+          detail: { value: refused },
+          bubbles: true,
+        }),
+      );
+    }
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("edits the header of a state (type, move type, physics, animation, control) from its fields", () => {
+    const onChange = vi.fn();
+    const root = document.createElement("div");
+    renderStateEditor(
+      root,
+      fixtureCharacter({ stateDefs: [stateDef({ number: 200 })] }),
+      { onChange },
+    );
+    click(
+      root.querySelector('.state-editor__statedef-toggle[data-statedef="200"]'),
+    );
+    const body = need(
+      root.querySelector<HTMLElement>(
+        '.state-editor__statedef-body[data-statedef="200"]',
+      ),
+      "body",
+    );
+    const change = (name: string, value: string) =>
+      need(body.querySelector(`[data-field="${name}"]`), name).dispatchEvent(
+        new CustomEvent("wuik-change", { detail: { value }, bubbles: true }),
+      );
+
+    change("state-type", "A");
+    change("state-movetype", "A");
+    change("state-physics", "N");
+    change("state-anim", "200");
+    change("state-ctrl", "0");
+
+    const patched = onChange.mock.calls.at(-1)?.[0] as Partial<CharacterData>;
+    expect(patched.stateDefs?.[0]).toMatchObject({
+      number: 200,
+      type: "A",
+      moveType: "A",
+      physics: "N",
+      anim: 200,
+      ctrl: false,
+    });
+    // The row of the list says what the state now is.
+    expect(
+      root.querySelector('.state-editor__statedef-toggle[data-statedef="200"]')
+        ?.textContent,
+    ).toContain("200");
+
+    onChange.mockClear();
+    change("state-anim", "-4");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("shows a header the file does not write as not set, not as a blank choice", () => {
+    const root = document.createElement("div");
+    renderStateEditor(
+      root,
+      fixtureCharacter({
+        stateDefs: [
+          stateDef({
+            number: 170,
+            moveType: "" as never,
+            physics: "" as never,
+          }),
+        ],
+      }),
+      { onChange: vi.fn() },
+    );
+    click(
+      root.querySelector('.state-editor__statedef-toggle[data-statedef="170"]'),
+    );
+    const options = [
+      ...root.querySelectorAll('[data-field="state-movetype"] option'),
+    ].map((option) => option.textContent);
+    expect(options[0]).toBe("Not set");
+    const typeOptions = [
+      ...root.querySelectorAll('[data-field="state-type"] option'),
+    ].map((option) => option.textContent);
+    expect(typeOptions).not.toContain("Not set");
   });
 });

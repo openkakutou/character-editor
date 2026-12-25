@@ -16,10 +16,9 @@ import { MIN_SUPPORTED_WEB_UI_KIT_VERSION } from "./web-ui-kit-version.ts";
 const publicWasmDir = path.resolve(import.meta.dirname, "..", "public", "wasm");
 const blankSffPath = path.resolve(
   import.meta.dirname,
-  "..",
-  "public",
-  "wizard",
-  "blank-character.sff",
+  "wasm",
+  "testdata",
+  "v1-basic.sff",
 );
 const bridgeOptions: WasmBridgeOptions & {
   fetchBlankSffBytes: () => Promise<Uint8Array>;
@@ -473,7 +472,7 @@ describe("renderApp", () => {
         );
       });
       expect(getCharacterDocument()?.character.animations).toHaveLength(1);
-      expect(getCharacterDocument()?.character.stateDefs).toHaveLength(1);
+      expect(getCharacterDocument()?.character.stateDefs).toEqual([]);
     });
   });
 

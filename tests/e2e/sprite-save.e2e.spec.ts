@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { importOwnSprite } from "../support/own-sprite.ts";
 
 /**
  * A moved axis is saved (backlog item 032) in a real browser: a character made
@@ -20,7 +21,7 @@ test("saves a sprite sheet with a moved axis, without a refusal", async ({
     .locator('wuik-text-input[data-field="wizard-name"] input')
     .fill("Sheet Test");
   await page.locator('[data-action="create-character"]').click();
-  await page.locator('wuik-nav-item[value="sprites"]').click();
+  await importOwnSprite(page);
   await page.locator(".sprite-browser__group-toggle").first().click();
   await page.locator(".sprite-browser__sprite").first().click();
 

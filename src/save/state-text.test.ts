@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { loadCharacter, resetWasmBridgeForTests } from "../wasm/bridge.ts";
-import { readStateText } from "./state-text.ts";
+import { readStateText, readStateTitles } from "./state-text.ts";
 
 const pub = path.resolve(import.meta.dirname, "..", "..", "public");
 const options = {
@@ -84,5 +84,24 @@ describe("readStateText", () => {
     expect(
       await readStateText(text(cns), character.stateDefs, 9, options),
     ).toBeNull();
+  });
+});
+
+describe("readStateTitles", () => {
+  it("gives the comment above each state that says something, by state number", async () => {
+    const withRule = text(
+      [
+        ";----------------------------------------",
+        "; Stand",
+        "[Statedef 0]",
+        "type = S",
+        "",
+        "[Statedef 200]",
+        "type = A",
+        "",
+      ].join("\n"),
+    );
+    const titles = await readStateTitles(withRule, options);
+    expect([...titles]).toEqual([[0, "Stand"]]);
   });
 });

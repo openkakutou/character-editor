@@ -449,9 +449,19 @@ describe("addLinkedChange", () => {
     ).toEqual([
       ["ChangeState", "200", 'command = "x"'],
       ["VarSet", "1", "1"],
-      ["ChangeState", "400", 'command = "x"'],
+      ["ChangeState", "400", 'command = "x" && ctrl'],
     ]);
     expect(states[0].controllers).toHaveLength(2);
+  });
+
+  it("makes the line a command leads by act only while the player has control, so that it does not fire in a hit or in the middle of another move", () => {
+    const after = addLinkedChange([], "x", 100);
+    expect(after[0].controllers[0].triggers).toEqual(['command = "x" && ctrl']);
+    // Still the line of that command, with its condition read apart.
+    expect(linkedChanges(after, "x")[0].conditions).toEqual(["ctrl"]);
+    expect(
+      renameLinkedCommand(after, "x", "y")[0].controllers[0].triggers,
+    ).toEqual(['command = "y" && ctrl']);
   });
 
   it("makes state -1 when the file has none", () => {
@@ -461,7 +471,7 @@ describe("addLinkedChange", () => {
     expect(after[0].controllers).toEqual([
       {
         type: "ChangeState",
-        triggers: ['command = "x"'],
+        triggers: ['command = "x" && ctrl'],
         parameters: { value: "100" },
       },
     ]);

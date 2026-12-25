@@ -1570,3 +1570,11 @@ wuik-button[hidden] {
 .sprite-browser__axis wuik-text-input {
   width: 7rem;
 }
+
+/* The header fields of a state side by side, as many as fit. */
+.state-editor__header {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--wuik-space-2);
+  flex-basis: 100%;
+}

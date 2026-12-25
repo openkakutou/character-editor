@@ -91,10 +91,23 @@ function commandTrigger(commandName: string): string {
   return `command = "${commandName}"`;
 }
 
+const AND = " && ";
+
+/** Whether `text` is the command's own trigger, alone or followed by conditions joined with `&&`. */
+function mentionsCommand(text: string, trigger: string): boolean {
+  return text === trigger || text.startsWith(trigger + AND);
+}
+
+/** What `text` asks besides the command: the conditions after `&&`, or nothing. */
+function conditionsOf(text: string, trigger: string): string[] {
+  if (text === trigger) return [];
+  return [text.slice(trigger.length + AND.length)];
+}
+
 function isLinkedController(controller: Controller, trigger: string): boolean {
   return (
     controller.type === CHANGE_STATE_TYPE &&
-    controller.triggers.includes(trigger)
+    controller.triggers.some((text) => mentionsCommand(text, trigger))
   );
 }
 
@@ -140,7 +153,9 @@ export function renameLinkedCommand(
         ? {
             ...controller,
             triggers: controller.triggers.map((trigger) =>
-              trigger === fromTrigger ? toTrigger : trigger,
+              mentionsCommand(trigger, fromTrigger)
+                ? toTrigger + trigger.slice(fromTrigger.length)
+                : trigger,
             ),
           }
         : controller,
@@ -159,9 +174,13 @@ export function addLinkedChange(
   commandName: string,
   targetState: number,
 ): StateDef[] {
+  // A command only acts while the player has control: without `ctrl` the line
+  // would fire in a hit, in a throw, in the middle of another move, every tick
+  // the button is held. Joined with `&&` in one trigger: a second trigger line
+  // would be another numbered group, which the game ORs.
   const controller: Controller = {
     type: CHANGE_STATE_TYPE,
-    triggers: [commandTrigger(commandName)],
+    triggers: [`${commandTrigger(commandName)}${AND}ctrl`],
     parameters: { value: String(targetState) },
   };
   if (states.length === 0) {
@@ -307,12 +326,18 @@ export function linkedChanges(
       .filter((index) => index >= 0);
     changeIndexes.forEach((controllerIndex, place) => {
       const controller = def.controllers[controllerIndex];
-      if (!controller.triggers.includes(trigger)) return;
+      const own = controller.triggers.find((text) =>
+        mentionsCommand(text, trigger),
+      );
+      if (own === undefined) return;
       found.push({
         defIndex,
         controllerIndex,
         target: controller.parameters.value ?? "",
-        conditions: controller.triggers.filter((text) => text !== trigger),
+        conditions: [
+          ...controller.triggers.filter((text) => text !== own),
+          ...conditionsOf(own, trigger),
+        ],
         position: place + 1,
         total: changeIndexes.length,
       });

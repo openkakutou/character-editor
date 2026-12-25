@@ -190,6 +190,7 @@ function toCharacterInfoFields(character: CharacterData): CharacterInfoFields {
     model: character.model,
     commandFile: character.commandFile,
     constantsFile: character.constantsFile,
+    stateCommonFile: character.stateCommonFile,
     stateFiles: character.stateFiles,
     palettes: character.palettes,
   };
@@ -397,7 +398,10 @@ export async function exportCharacterFiles(
       file.kind === "sff" &&
       (!file.missing || doc.character.spriteFile.trim() === ""),
   );
-  if (doc.spriteEdits.length > 0 && !sheetUnreadable) {
+  if (
+    (doc.spriteEdits.length > 0 || doc.files.sffIsNew === true) &&
+    !sheetUnreadable
+  ) {
     const sffFileName = fileNameFor("sff", doc.character.spriteFile);
     const sheet = await writeSheet(doc, options);
     if (!sheet.ok) {

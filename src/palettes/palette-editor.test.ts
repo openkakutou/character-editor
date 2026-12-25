@@ -352,7 +352,7 @@ describe("renderPaletteEditor", () => {
     expect(() => newBlankButton(root).click()).not.toThrow();
     expect(
       root.querySelector(".palette-editor__preview-status")?.textContent,
-    ).toMatch(/no sprites/i);
+    ).toMatch(/saved sprite file.*opened again/i);
   });
 
   it("saving downloads the current palette serialized as .act bytes", () => {

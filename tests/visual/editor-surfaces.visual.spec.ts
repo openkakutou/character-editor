@@ -1,5 +1,9 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { waitForVisualReady } from "@openkakutou/web-ui-kit/testing/visual-preset";
 import { expect, test } from "@playwright/test";
+import { importOwnSprite } from "../support/own-sprite.ts";
 
 /**
  * Visual-regression baselines for this app's three real rendered surfaces
@@ -9,8 +13,8 @@ import { expect, test } from "@playwright/test";
  * Character Wizard ("basic" template), not a hand-authored folder fixture:
  * the wizard round-trips a real character through the actual `character`
  * WASM save/load path (.vibe/decisions/013), ending up indistinguishable
- * from an imported one, with one real decoded sprite (group 0, image 0)
- * and one real animation frame referencing it. See
+ * from an imported one, with one sprite drawn by the suite itself (group 0, image 0, never someone's
+ * picture) and one real animation frame referencing it. See
  * .vibe/decisions/017-visual-regression-fixture-via-wizard-not-folder-upload.md
  * for why this suite doesn't need a real folder-based fixture the way
  * lifebar-editor's/stage-editor's own equivalents do.
@@ -44,6 +48,8 @@ async function createBasicCharacter(
     .locator('wuik-text-input[data-field="wizard-name"] input')
     .fill("Visual Test");
   await page.locator('[data-action="create-character"]').click();
+  // The sheet of a new character holds no sprite: draw one of our own.
+  await importOwnSprite(page);
   await page.locator(`wuik-nav-item[value="${section}"]`).click();
   await expect(page.locator(readySelector)).toBeVisible();
 }
@@ -68,11 +74,44 @@ test.describe("sprite browser", () => {
   });
 });
 
+/**
+ * The palette editor draws its preview from the sprite sheet as it is in the
+ * file: a sprite imported a moment ago has no palette index to recolour. So
+ * this baseline opens a folder (the unit tests' own fixture files) instead of a
+ * new character.
+ */
+async function openFixtureFolder(
+  page: import("@playwright/test").Page,
+  section: string,
+  readySelector: string,
+): Promise<void> {
+  const data = path.resolve("src/wasm/testdata");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fixture-"));
+  fs.writeFileSync(
+    path.join(dir, "fixture.def"),
+    "[Info]\nname = Fixture\n[Files]\nsprite = fixture.sff\nanim = fixture.air\ncns = fixture.cns\n",
+  );
+  fs.copyFileSync(path.join(data, "sample.air"), path.join(dir, "fixture.air"));
+  fs.copyFileSync(
+    path.join(data, "v1-basic.sff"),
+    path.join(dir, "fixture.sff"),
+  );
+  fs.copyFileSync(path.join(data, "sample.cns"), path.join(dir, "fixture.cns"));
+  await page.addInitScript(() => {
+    window.localStorage.setItem("character-editor-theme-choice", "dark");
+  });
+  await page.goto("/");
+  await page.setInputFiles('input[type="file"]', dir);
+  await page.waitForSelector(".shell:not([hidden])");
+  await page.locator(`wuik-nav-item[value="${section}"]`).click();
+  await expect(page.locator(readySelector)).toBeVisible();
+}
+
 test.describe("palette editor", () => {
   test("matches its baseline after recoloring a swatch, live in the preview", async ({
     page,
   }) => {
-    await createBasicCharacter(page, "palettes", ".palette-editor");
+    await openFixtureFolder(page, "palettes", ".palette-editor");
 
     const panel = page.locator(".palette-editor");
     await panel.locator(".palette-editor__new-blank").click();

@@ -43,10 +43,10 @@ describe("buildCharacterInfo", () => {
     expect(info.commandFile).toBe("my-new-fighter.cmd");
   });
 
-  it("starts with no author, state files, or palettes", () => {
+  it("starts with no author or palettes, and its own .cns as its state file (the game reads the states of a .cns only when the .def lists it as st)", () => {
     const info = buildCharacterInfo("Anyone");
     expect(info.author).toBe("");
-    expect(info.stateFiles).toEqual([]);
+    expect(info.stateFiles).toEqual(["anyone.cns"]);
     expect(info.palettes).toEqual([]);
   });
 
@@ -75,7 +75,7 @@ describe("createCharacterFromWizard", () => {
     expect(result.files.cmd).toBeInstanceOf(Uint8Array);
   });
 
-  it("creates a valid, loadable basic-template character with one animation and one state", async () => {
+  it("creates a valid, loadable basic-template character with one animation and no state of its own", async () => {
     const result = await createCharacterFromWizard("Basic Fighter", "basic", {
       ...bridgeOptions,
       fetchBlankSffBytes,
@@ -85,8 +85,7 @@ describe("createCharacterFromWizard", () => {
     if (result.status !== "success") throw new Error("expected success");
     expect(result.character.name).toBe("Basic Fighter");
     expect(result.character.animations).toHaveLength(1);
-    expect(result.character.stateDefs).toHaveLength(1);
-    expect(result.character.sprites.length).toBeGreaterThan(0);
+    expect(result.character.stateDefs).toEqual([]);
   });
 
   it("returns a bridge-error instead of creating a character when the name is blank", async () => {
@@ -120,5 +119,71 @@ describe("createCharacterFromWizard", () => {
     });
 
     expect(result.status).toBe("bridge-error");
+  });
+});
+
+describe("createCharacterFromWizard: a character that can be played", () => {
+  it("names its .def after the character, writes its own sprite sheet even if no sprite is added, and starts on the library's empty sheet", async () => {
+    const result = await createCharacterFromWizard("Bolt", "basic", {
+      ...bridgeOptions,
+    });
+    if (result.status !== "success") throw new Error(JSON.stringify(result));
+    expect(result.files.defFileName).toBe("bolt.def");
+    expect(result.files.sffIsNew).toBe(true);
+    expect(result.character.sprites).toEqual([]);
+  });
+
+  it("gives the .cns the constants a fighter needs to move (walk and jump speeds, gravity, size), and no state of its own", async () => {
+    const result = await createCharacterFromWizard("Bolt", "basic", {
+      ...bridgeOptions,
+    });
+    if (result.status !== "success") throw new Error(result.status);
+    const cns = new TextDecoder().decode(result.files.cns);
+    for (const section of ["[Data]", "[Size]", "[Velocity]", "[Movement]"]) {
+      expect(cns).toContain(section);
+    }
+    expect(cns).toMatch(/walk\.fwd\s*=\s*[1-9]/);
+    expect(cns).toMatch(/yaccel\s*=\s*\.?\d/);
+    // No [Statedef 0]: it would replace the common Stand whole.
+    expect(cns).not.toContain("[Statedef");
+    expect(result.character.stateDefs).toEqual([]);
+  });
+
+  it("starts with a .cmd that defines the commands the common states ask for, and a state -1 that does nothing yet", async () => {
+    const result = await createCharacterFromWizard("Bolt", "basic", {
+      ...bridgeOptions,
+    });
+    if (result.status !== "success") throw new Error(result.status);
+    const cmd = result.files.cmd;
+    if (cmd === undefined) throw new Error("no .cmd");
+    const { loadCmd } = await import("../wasm/bridge.ts");
+    const loaded = await loadCmd(cmd, bridgeOptions);
+    if (!loaded.ok) throw new Error(loaded.error);
+    const byName = new Map(loaded.commandFile.commands.map((c) => [c.name, c]));
+    expect(byName.get("holdfwd")?.input).toBe("/$F");
+    expect(byName.get("holdback")?.input).toBe("/$B");
+    expect(byName.get("holdup")?.input).toBe("/$U");
+    expect(byName.get("holddown")?.input).toBe("/$D");
+    expect(byName.get("holdfwd")?.time).toBe(1);
+    for (const name of ["x", "y", "z", "a", "b", "c", "start", "FF", "BB"]) {
+      expect(byName.has(name)).toBe(true);
+    }
+    expect(loaded.commandFile.states.flatMap((s) => s.controllers)).toEqual([]);
+  });
+});
+
+describe("createCharacterFromWizard: the .def", () => {
+  it("names the common states, without which the walk and the jump do not run in the game", async () => {
+    const result = await createCharacterFromWizard("Bolt", "basic", {
+      ...bridgeOptions,
+    });
+    if (result.status !== "success") throw new Error(result.status);
+    expect(new TextDecoder().decode(result.files.def)).toMatch(
+      /^stcommon\s*=\s*common1\.cns$/m,
+    );
+    expect(result.character.stateCommonFile).toBe("common1.cns");
+    expect(new TextDecoder().decode(result.files.def)).toMatch(
+      /^st\s*=\s*bolt\.cns$/m,
+    );
   });
 });

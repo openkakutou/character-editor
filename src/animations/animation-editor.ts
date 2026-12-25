@@ -492,6 +492,38 @@ export function renderAnimationEditor(
       commitFrames();
     });
 
+    // The number is what the game and the states call the animation by
+    // (0 stand, 20 walk, 5000 hit...): the author chooses it.
+    const numberInput = document.createElement("wuik-text-input");
+    numberInput.className = "animation-editor__number";
+    numberInput.dataset.field = "animation-number";
+    numberInput.setAttribute("type", "number");
+    numberInput.setAttribute("min", "0");
+    numberInput.setAttribute("step", "1");
+    numberInput.setAttribute(
+      "label",
+      t("animations.number", "Animation number"),
+    );
+    numberInput.setAttribute("value", String(anim.number));
+    numberInput.addEventListener("wuik-change", (event) => {
+      const value = (event as CustomEvent<{ value: string }>).detail.value;
+      const parsed = Number(value);
+      if (!Number.isInteger(parsed) || parsed < 0 || parsed === anim.number) {
+        numberInput.setAttribute("value", String(anim.number));
+        return;
+      }
+      const old = anim.number;
+      anim.number = parsed;
+      if (expanded.delete(old)) expanded.add(parsed);
+      const openFrame = openClsnFrameByAnimation.get(old);
+      if (openFrame !== undefined) {
+        openClsnFrameByAnimation.delete(old);
+        openClsnFrameByAnimation.set(parsed, openFrame);
+      }
+      commit();
+      renderList();
+    });
+
     const addFrameButton = document.createElement("wuik-button");
     addFrameButton.setAttribute("variant", "secondary");
     addFrameButton.dataset.action = "add-frame";
@@ -669,6 +701,7 @@ export function renderAnimationEditor(
     const fields = document.createElement("div");
     fields.className = "animation-editor__fields";
     fields.append(
+      numberInput,
       loopStartInput,
       framesList,
       addFrameButton,

@@ -200,6 +200,66 @@ describe("renderAnimationEditor — animation/frame CRUD and reorder", () => {
     expect(root.querySelectorAll('[data-action="add-frame"]')).toHaveLength(2);
   });
 
+  it("changes the number of an animation from its field, keeping it open, and says nothing for a number that is not a whole number from 0", () => {
+    const root = document.createElement("div");
+    const onChange = vi.fn();
+    renderAnimationEditor(
+      root,
+      fixtureCharacter({
+        animations: [
+          { number: 1, frames: [frame()], loopStart: 0 },
+          { number: 2, frames: [], loopStart: 0 },
+        ],
+      }),
+      null,
+      [],
+      { onChange },
+    );
+    toggleAnimation(root, 1);
+    const numberField = field(
+      need(
+        root.querySelector(
+          '[data-animation="1"].animation-editor__animation-body',
+        ),
+        "body",
+      ),
+      "animation-number",
+    );
+    numberField.dispatchEvent(
+      new CustomEvent("wuik-change", {
+        detail: { value: "5000" },
+        bubbles: true,
+      }),
+    );
+
+    expect(onChange).toHaveBeenLastCalledWith({
+      animations: [
+        { number: 5000, frames: [expect.anything()], loopStart: 0 },
+        { number: 2, frames: [], loopStart: 0 },
+      ],
+    });
+    const body = root.querySelector<HTMLElement>(
+      '[data-animation="5000"].animation-editor__animation-body',
+    );
+    expect(body?.hidden).toBe(false);
+    expect(
+      root.querySelector(
+        '.animation-editor__animation-toggle[data-animation="1"]',
+      ),
+    ).toBeNull();
+
+    // A value that is not a whole number from 0 is put back, nothing is committed.
+    onChange.mockClear();
+    const again = field(need(body, "body"), "animation-number");
+    again.dispatchEvent(
+      new CustomEvent("wuik-change", {
+        detail: { value: "-3" },
+        bubbles: true,
+      }),
+    );
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("numbers a second added animation one past the highest existing number", () => {
     const root = document.createElement("div");
     const onChange = vi.fn();

@@ -70,7 +70,7 @@ import {
   pickReplacementFile,
 } from "./problems/replace-file.ts";
 import { createExportController } from "./save/export-controller.ts";
-import { readStateText } from "./save/state-text.ts";
+import { readStateText, readStateTitles } from "./save/state-text.ts";
 import { checkBlockBody } from "./scripts/script-check.ts";
 import { createAppShell } from "./shell/app-shell.ts";
 import { createEmptyAnimationDialog } from "./shell/empty-animation-dialog.ts";
@@ -725,6 +725,11 @@ export function renderApp(
       onChange: onStatesPatch,
       checkScriptBody: (body) => checkBlockBody(body, options.bridgeOptions),
       stateText: stateTextReader(),
+      stateTitles: async () => {
+        const doc = getCharacterDocument();
+        if (doc === null || !doc.files.cns) return new Map();
+        return readStateTitles(doc.files.cns, options.bridgeOptions);
+      },
       onUndo: () => stepHistory("undo"),
       onRedo: () => stepHistory("redo"),
     };
@@ -939,6 +944,10 @@ export function renderApp(
       files.cmd ?? null,
       {
         resume,
+        stateNumbers: () =>
+          (getCharacterDocument()?.character.stateDefs ?? []).map(
+            (state) => state.number,
+          ),
         onChange: (commandFile, isInitialLoad) => {
           if (isInitialLoad) {
             // The one-time mount seed is not a user edit -- never recorded as

@@ -1037,13 +1037,11 @@ describe("adding a state to a command that leads nowhere", () => {
     expect(last.states[0].controllers).toEqual([
       {
         type: "ChangeState",
-        triggers: ['command = "Jab"'],
+        triggers: ['command = "Jab" && ctrl'],
         parameters: { value: "1000" },
       },
     ]);
-    expect(leadLines(rows(root)[0])).toEqual([
-      "Checked 1 of 1 | 1000 | always",
-    ]);
+    expect(leadLines(rows(root)[0])).toEqual(["Checked 1 of 1 | 1000 | ctrl"]);
     expect(
       rows(root)[0].querySelector(
         ".command-editor__toggle, [data-command-toggle]",
@@ -1061,6 +1059,32 @@ describe("adding a state to a command that leads nowhere", () => {
       "0",
     ]);
     expect(leadLines(rows(root)[0])).toHaveLength(2);
+    root.remove();
+  });
+
+  it("knows the states the character has now, not those it had when the screen was drawn: a state added since can be led to", async () => {
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    const states = [0];
+    const onChange = vi.fn();
+    renderCommandEditor(root, fixtureCharacter(), new Uint8Array([1]), {
+      onChange,
+      loadCmd: stubLoadCmd({ ok: true, commandFile: nowhere() }),
+      stateNumbers: () => states,
+    });
+    await vi.waitFor(() => expect(rows(root)).toHaveLength(1));
+    const row = rows(root)[0];
+    const field = row.querySelector<HTMLElement>('[data-field="addState"]');
+
+    addState(row, "200");
+    expect(field?.getAttribute("error")).toBe("No state 200 exists.");
+
+    states.push(200);
+    addState(row, "200");
+    const last = onChange.mock.calls.at(-1)?.[0] as CommandFile;
+    expect(last.states[0].controllers.map((c) => c.parameters.value)).toEqual([
+      "200",
+    ]);
     root.remove();
   });
 

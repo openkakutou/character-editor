@@ -457,9 +457,18 @@ export function renderSpriteBrowser(
       pixels: result.image.pixels,
       width: result.image.width,
       height: result.image.height,
+      // A fighter's picture stands on its bottom middle: with no axis the
+      // game draws it from its top left corner, below the floor.
+      axisX: Math.floor(result.image.width / 2),
+      axisY: result.image.height,
     });
     importFileInput.value = "";
     importPicker.refresh();
+    // The next picture goes to the same group, as the next image of it: the
+    // frames of a fighter are one group; typing the group again for each is the
+    // creator's loss of time.
+    importGroupInput.dataset.touched = "true";
+    importGroupInput.value = String(groupNumber);
     rerenderList({ group: groupNumber, image });
   }
 

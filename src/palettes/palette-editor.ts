@@ -547,7 +547,7 @@ export function renderPaletteEditor(
         canvas.hidden = true;
         previewStatus.textContent = t(
           "palettes.noPreviewSprites",
-          "No sprites available to preview.",
+          "No sprite in the saved sprite file to preview. A sprite imported in this session shows here once the character is saved and opened again.",
         );
         return;
       }

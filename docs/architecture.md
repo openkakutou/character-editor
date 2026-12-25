@@ -47,7 +47,7 @@ flowchart LR
     document --> history
     shortcuts -.->|button.click() on the matching data-action| app
     wasm -.->|fetch + WebAssembly.instantiate| module["character.wasm\n(public/wasm/, gitignored)"]
-    wizard -.->|fetch| blanksff["blank-character.sff\n(public/wizard/, committed)"]
+    wizard -.->|emptySff| module
     scripts["scripts\n(scripts/download-wasm.mjs)"] -.->|fetches at dev-setup time| module
 
     style module stroke-dasharray: 5 5
@@ -172,9 +172,9 @@ flowchart LR
   `new-character-wizard.ts` is the DOM-free logic: builds a minimal
   `CharacterInfoFields`/`Animation[]`/`StateDef[]`/`CommandFile` for the
   chosen template, serializes them via the same `wasm.saveDef`/`saveAir`/
-  `saveCns`/`saveCmd` calls `save` uses, pairs the result with a bundled
-  placeholder `.sff` (`public/wizard/blank-character.sff`, committed —
-  there is no `sff` WASM encode path, see `.vibe/decisions/013`), and
+  `saveCns`/`saveCmd` calls `save` uses, pairs the result with the library's empty
+  sprite sheet (`emptySff`, no picture of anyone's ships with the app), gives the `.cns`
+  the constants a fighter needs to move (`constants-template.ts`), and
   round-trips the whole thing back through `wasm.loadCharacter` so the
   result is provably loadable, not just assumed so.
   `new-character-wizard-view.ts` is the dialog UI (template choice, Name

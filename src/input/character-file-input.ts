@@ -190,6 +190,8 @@ export type LoadedFileBytes = Record<RequiredFileKind, Uint8Array> &
   Partial<Record<OptionalFileKind, Uint8Array>> & {
     /** The file name of the `.def` that was loaded, so saving gives it back under the same name. */
     defFileName?: string;
+    /** True for a character made here: its sprite sheet has no file yet, so saving writes it even when no sprite was edited. */
+    sffIsNew?: boolean;
     /**
      * The palette file Ikemen GO draws the character with first (palette 1,
      * not `pal.defaults`), when the `.def` names one the folder holds: its
