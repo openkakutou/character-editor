@@ -69,8 +69,8 @@ command = c
 name = "start"
 command = s
 
-; Two taps of a direction: a run forward and a hop back, if the states 100 and
-; 105 are kept (the common states have them).
+; Two taps of a direction: a run forward and a hop back (states 100 and 105 of
+; the common states), started in the state -1 below.
 [Command]
 name = "FF"
 command = F, F
@@ -90,4 +90,14 @@ time = 10
 ;   trigger1 = command = "x" && ctrl
 [Statedef -1]
 
+; A run and a hop back: the game has the states, a character starts them.
+[State -1, run forward]
+type = ChangeState
+value = 100
+trigger1 = command = "FF" && statetype = S && ctrl
+
+[State -1, hop back]
+type = ChangeState
+value = 105
+trigger1 = command = "BB" && statetype = S && ctrl
 `;

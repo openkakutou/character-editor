@@ -6,6 +6,7 @@
 - [`modules/input.md`](modules/input.md) — the character file input: folder selection only (item 014) — gathers a picked/dropped folder's files, finds its `.def` candidate(s) (auto-picking a lone one, asking the user among several), learns which sibling files it references via a narrow local `[Files]`-section read, resolves each by basename against the folder listing, and loads the character through the WASM bridge; also renders the folder-picker + drag-and-drop UI
 - [`modules/document.md`](modules/document.md) — in-memory representation of the currently loaded character, for editor screens to read from and write back to via shared patch/append helpers
 - [`modules/editors.md`](modules/editors.md) — screens that edit an already-loaded character: the characteristics editor (item 003) and the state/combat logic editor (item 007) — browse StateDefs, add/edit/remove/reorder their Controllers, flagging a blank-type controller as unsupported
+- [`modules/fighter.md`](modules/fighter.md) — the Fighter section (item 037): a fighter made from its pictures in four parts (pictures placed in words, attacks in one step, boxes proposed from the pixels, portraits), everything read back from the character itself
 - [`modules/sprites.md`](modules/sprites.md) — the sprite browser (item 004): browse, import, replace, delete sprites against an in-memory edit overlay, not yet persisted
 - [`modules/sounds.md`](modules/sounds.md) — the sound browser (items 017, 023): browse a character's `.snd` sounds grouped like sprites, play/stop one at a time via Web Audio, flag per-sound decode failures, distinguish no sound file (empty) from a `.snd` that failed to load (error), and import / replace / delete sounds as an undoable edit log replayed through the `snd` WASM module on export
 - [`modules/palettes.md`](modules/palettes.md) — the palette editor (item 005): edit a 256-color palette, load/save it as `.act`, live-recolored sprite preview, semantic-index storage converted to real file order at exactly two boundaries
@@ -22,7 +23,7 @@
 - [`modules/desktop.md`](modules/desktop.md) — native Fyne desktop app (item 020): GUI-free `session` core + Fyne `ui`, in a separate Go module under `desktop/`, built per OS by `desktop.yml`
 
 - [`modules/problems.md`](modules/problems.md) — the problem registry's parts (UX flow 002): typed localized problems, banner, section cards, inline errors, preview placeholders with request token, engine retry, undoable Replace file
-- [`modules/shell.md`](modules/shell.md) — the application shell (UX flow 001): toolbar, sidebar of eight sections, Home with the blocking version screen, help, leave and export-confirm dialogs, Output section
+- [`modules/shell.md`](modules/shell.md) — the application shell (UX flow 001): toolbar, sidebar of nine sections, Home with the blocking version screen, help, leave and export-confirm dialogs, Output section
 
 ## Observed patterns
 - The DOM-building logic of a screen/component is a pure exported function (`renderApp(root, version, installedWebUiKitVersion, options?)`, `renderCharacterFileInput(root, options)`) taking its target element and data/callbacks as parameters, kept separate from the module-level bootstrap — same "inject external effects for testability" shape as the WASM bridge and download script, applied here to DOM construction instead of `fetch`
@@ -93,6 +94,10 @@
 - An async preview or load takes a token or abort signal, and a result that arrives after a newer request or a cancel is ignored
 - Messages shown for one screen are removed from the registry when that screen is rebuilt, so a badge never counts a message nobody can see
 - A 3D frame is drawn by an injectable renderer into the same 2D `<wuik-viewport>` as sprites, orthographic along Z with one character unit per pixel, so the hit/hurt box overlay stays aligned (`.vibe/decisions/022`)
+
+- One action that touches several parts of the document (an attack is an animation, a state and a command) is one `DocumentChange` applied by `applyDocumentChange`: one undo step (`.vibe/decisions/028`)
+- State that can be read back from the character is not stored beside it: the Fighter section derives its places from the animations, so Undo, reopening and edits made elsewhere need no synchronisation (`.vibe/decisions/028`)
+- A drag over a zoomed `<wuik-viewport>` divides the pointer's move by `dragScale(element)` and counts from where the drag started, never step by step (rounded steps are lost)
 
 ## Other context files
 - [`models.md`](models.md) — data models

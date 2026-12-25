@@ -18,6 +18,7 @@ This project is in early-stage development. Available now:
 - Export the character back out as downloadable files, reflecting the characteristics, animation, state/combat logic, and command edits made across the app. A file that wasn't touched downloads byte-for-byte identical to the original. Download each file individually or all at once, each one clearly marked unchanged or modified. Pending sprite edits can't be saved to a file yet, so export is blocked with a clear list of them until resolved; a value a file's own format rejects blocks export the same way, naming the file and the problem, instead of producing a corrupt download.
 - Undo and redo edits made across any editor screen, in the order they were actually made regardless of which screen they came from. Rapid successive edits to the same field, like typing a name, merge into a single undo step. Undo/redo is always safe, even with nothing left to undo or redo.
 - Closing the tab or navigating away with unsaved changes shows a confirmation prompt; with nothing unsaved, it doesn't. A toolbar indicator also shows when there's something not yet saved, clearing once everything is downloaded via "Download all".
+- Make a fighter from your pictures in the Fighter section, without knowing the format's numbers: choose them all at once, say what each one is (standing, walking, a punch…), and the animations the game asks for are made, a missing picture replaced by the nearest one and said as such. An attack is made in one step from a name, a button (or a motion) and a strength; hurt and hit boxes are proposed from what is drawn, accepted in one click and moved by drag; the two portraits are cut out of a picture or a file. Everything stays an ordinary sprite, animation, state or command, open in the other sections.
 - Start a new character from scratch instead of only ever editing an imported one: a blank template, or a "basic" template pre-populated with one starting animation and state, both loading into every editor exactly like an imported character would.
 - See and rebind this app's keyboard shortcuts (Undo, Redo, Save/export, Add animation, Add StateDef, Add command) from a "Keyboard shortcuts" panel, visible even before a character is loaded. Rebound keys persist across reloads, and trying to bind a key already used by another action offers to swap the two instead of silently overwriting it. Shortcuts never fire while typing in a text field.
 - Switch the app's language between English and French from a selector in the toolbar. The switch applies immediately, with no page reload, and the choice is remembered on later visits. On first visit, the app matches the browser's own language when it's supported, English otherwise. Switching language never loses an in-progress edit, a loaded character, or an expanded panel.
@@ -45,7 +46,7 @@ npm update
 Download a specific version of the `character` library's WebAssembly build (needed to load a character):
 
 ```sh
-npm run wasm:download -- v0.42.0
+npm run wasm:download -- v0.43.0
 ```
 
 Download the `snd` library's WebAssembly build too (needed to import, replace and delete sounds):

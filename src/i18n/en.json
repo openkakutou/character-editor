@@ -534,7 +534,16 @@
     "states": "state change",
     "animations": "animation change",
     "replaceFile": "replacement of {{fileName}}",
-    "sounds": "sound change"
+    "sounds": "sound change",
+    "fighterAttack": "attack {{name}}",
+    "fighterBoxes": "hurt boxes",
+    "fighterBox": "box of {{name}}",
+    "fighterPictures": "pictures added",
+    "fighterPlace": "picture placed",
+    "fighterNumbers": "picture numbers",
+    "fighterAnimations": "animations made",
+    "fighterOrder": "order of the pictures",
+    "fighterPortrait": "portrait"
   },
   "sections": {
     "helpLabel": "Help: {{section}}",
@@ -571,6 +580,11 @@
     "output": {
       "title": "Save",
       "description": "Review the problems found, then save the character files."
+    },
+    "fighter": {
+      "title": "Fighter",
+      "description": "Make a fighter from your pictures: animations, boxes, attacks and portraits, with no number to know.",
+      "help": "Everything made here is an ordinary sprite, animation, state or command: you find it, and change it, in the other sections."
     }
   },
   "toolbar": {
@@ -809,5 +823,146 @@
     "typeL": "lying down",
     "moveA": "attacking",
     "moveH": "being hit"
+  },
+  "fighter": {
+    "attacks": {
+      "name": "Name",
+      "number": "Number of its state and animation",
+      "pictures": "Its pictures, in order",
+      "noPicture": "To make an attack, add its pictures in part 1 and say they are a punch, a kick or a special move.",
+      "kind": "Kind",
+      "button": "Button",
+      "motion": "Motion before the button",
+      "strength": "Strength",
+      "blow": "The picture that hits",
+      "make": "Make the attack",
+      "helpLabel": "Help: what is made",
+      "help": "The animation with its boxes, the state that plays it, hits and comes back to standing, the command, and the line that leads from the command to the state. Each can be changed in its own section.",
+      "choose": "Tick at least one picture first.",
+      "numberTaken": "Number {{number}} is already a state or an animation: choose another.",
+      "nothingDrawn": "Nothing is drawn on the picture that hits: choose another.",
+      "made": "{{name}} is made: {{input}} plays it.",
+      "boxFound": "Its hit box is where the picture reaches out: see it in part 3.",
+      "boxGuessed": "The picture does not reach out more than standing: its hit box was put in front of the body, move it in part 3.",
+      "noCommand": "no command leads to it",
+      "openState": "Open its state {{number}}",
+      "openAnimation": "Open its animation {{number}}",
+      "title": "2. Attacks",
+      "hint": "Name the attack, choose its button and its strength: the app makes the rest."
+    },
+    "boxes": {
+      "accepted": "Every picture has its hurt box. Move one below if it does not fit.",
+      "fieldOf": "{{box}}: {{field}}",
+      "position": "position",
+      "size": "size",
+      "width": "W",
+      "height": "H",
+      "accept_one": "Accept the proposed hurt box ({{count}} frame)",
+      "accept_other": "Accept the proposed hurt boxes ({{count}} frames)",
+      "proposed": "hurt box proposed",
+      "given": "hurt box given",
+      "hits": "hits",
+      "title": "3. Boxes",
+      "hint": "The hurt box is where the fighter can be hit, the hit box where an attack touches. Each is proposed from what is drawn: accept them all, then move those that do not fit. A box follows its picture everywhere it is shown.",
+      "none": "The boxes come once pictures are placed.",
+      "legendProposed": "{{name}}. Dashed: proposed, not in the character yet. Moving it accepts it.",
+      "legend": "{{name}}. Drag a box to move it, a corner to resize it."
+    },
+    "place": {
+      "stand": "Standing",
+      "walk": "Walking",
+      "run": "Running",
+      "crouch": "Crouching",
+      "jump": "Jumping",
+      "guard": "Blocking",
+      "hit": "Hit",
+      "crouchHit": "Hit while crouching",
+      "fall": "Falling",
+      "lying": "Lying",
+      "getUp": "Getting up"
+    },
+    "kind": {
+      "punch": "Punch",
+      "kick": "Kick",
+      "special": "Special move"
+    },
+    "motion": {
+      "none": "No motion: the button alone",
+      "quarterForward": "Down, down-forward, forward",
+      "quarterBack": "Down, down-back, back",
+      "dragon": "Forward, down, down-forward",
+      "forwardTwice": "Forward twice"
+    },
+    "strength": {
+      "light": "Light",
+      "medium": "Medium",
+      "heavy": "Heavy"
+    },
+    "portrait": {
+      "small": "Small portrait",
+      "large": "Large portrait"
+    },
+    "pictureName": "{{place}} {{index}}",
+    "pictureByNumbers": "Picture {{numbers}}",
+    "pictureOfAttack": "{{attack}}, picture {{index}}",
+    "stage": {
+      "boxLabel": "{{name}}: left {{left}}, top {{top}}, width {{width}}, height {{height}}. Arrows move it, R changes to resizing.",
+      "moving": "The arrows move it.",
+      "resizing": "The arrows resize it."
+    },
+    "pictures": {
+      "reading": "Reading pictures…",
+      "added_one": "{{count}} picture added.",
+      "added_other": "{{count}} pictures added.",
+      "named_one": "{{count}} was placed from the name of its file: check it.",
+      "named_other": "{{count}} were placed from the names of their files: check them.",
+      "background_one": "{{count}} has no transparent part: the game will draw its background around the fighter.",
+      "background_other": "{{count}} have no transparent part: the game will draw their background around the fighter.",
+      "movedAnnounce": "{{name}}: {{place}}",
+      "toPlace": "to place",
+      "useLabel": "What {{name}} is: with the arrows, Enter places it",
+      "choose": "It is…",
+      "putBack": "Put back to place",
+      "places": "Moves",
+      "attacks": "Attacks",
+      "numbersOf": "Numbers of {{name}}",
+      "group": "Group",
+      "image": "Image",
+      "taken": "Another picture has these numbers.",
+      "notNumbers": "Two whole numbers, from 0 to 65535.",
+      "waiting_one": "{{count}} picture to place: say what it is, or drag it on a line below",
+      "waiting_other": "{{count}} pictures to place: say what each one is, or drag it on a line below",
+      "allPlaced": "Every picture is placed. These wait for their attack to be made, in part 2.",
+      "makeMissing_one": "Make the {{count}} missing animation",
+      "makeMissing_other": "Make the {{count}} missing animations",
+      "editNumbers": "Change the numbers myself",
+      "optional": "No picture: the game shows the walk. Add some if the fighter runs another way.",
+      "none": "No picture yet.",
+      "madeFrom": "Made from {{name}}: give it its own picture.",
+      "add": "Add pictures",
+      "earlier": "Show {{name}} earlier",
+      "animations_one": "Animation",
+      "animations_other": "Animations",
+      "byHand": "Changed by hand, left as they are: {{numbers}}.",
+      "remake": "Make them again from the pictures",
+      "title": "1. Pictures",
+      "hint": "Choose all the pictures of your fighter at once: facing right, on a transparent background. Say what each one is; the app numbers them and makes the animations the game asks for.",
+      "drop": "Drop your pictures here, or click to choose them"
+    },
+    "portraits": {
+      "given": "In the character: {{names}}.",
+      "none": "none yet",
+      "now": "in the character",
+      "next": "under the frame",
+      "giveOne": "Use this one",
+      "giveOneLabel": "Use this {{name}}",
+      "spec": "{{width}} × {{height}} pixels, sprite {{group}}, {{image}}",
+      "title": "4. Portraits",
+      "hint": "The small one is shown beside the life bar and in the squares of the select screen, the large one beside them. Drag each frame, or a corner of it.",
+      "file": "Use another picture file",
+      "source": "Cut them out of",
+      "stage": "Picture the portraits are cut out of",
+      "giveBoth": "Use both portraits"
+    }
   }
 }

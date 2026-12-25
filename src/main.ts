@@ -3,6 +3,7 @@ import "@openkakutou/web-ui-kit";
 import { version as webUiKitVersion } from "@openkakutou/web-ui-kit";
 import "./style.css";
 import "./shell/shell.css";
+import "./fighter/fighter.css";
 import "./problems/problems.css";
 import {
   type AnimationEditorOptions,
@@ -16,6 +17,7 @@ import {
 import {
   addSoundEdit,
   addSpriteEdit,
+  applyDocumentChange,
   getCharacterDocument,
   replaceUnreadableFile,
   seedCommandFile,
@@ -28,6 +30,8 @@ import {
   type StateEditorOptions,
   renderStateEditor,
 } from "./editors/state-editor.ts";
+import { knownAttacks } from "./fighter/attack.ts";
+import { type FighterView, createFighterView } from "./fighter/fighter-view.ts";
 import { getAppHistory, isDirty } from "./history/app-history.ts";
 import type { HistoryMeta } from "./history/app-history.ts";
 import { installUnsavedChangesGuard } from "./history/unsaved-changes-guard.ts";
@@ -261,6 +265,8 @@ export function renderApp(
   // handle to ask it to reflect a history change from the outside.
   let paletteEditorHandle: PaletteEditorHandle | null = null;
   let commandEditorHandle: CommandEditorHandle | null = null;
+  // Reads the whole character: drawn again when it is shown, not at each change made elsewhere.
+  let fighterView: FighterView | null = null;
   // A sprite edit is made in the Sprites section: the Animations section, which
   // checks its frames against the sprites, is drawn again when it is opened.
   let animationsStale = false;
@@ -280,6 +286,7 @@ export function renderApp(
         draw();
       }
       if (id === "animations" && animationsStale) rerenderAnimationEditor();
+      if (id === "fighter") fighterView?.update();
     },
     onNavigate: (id) => {
       if (id === "output") void exportController.preview();
@@ -295,11 +302,8 @@ export function renderApp(
     },
     wizard: {
       onCreated: (character, files) => {
-        handleCharacterLoaded(character, files);
-        // A new character starts with its name: put the cursor there.
-        shell.content.identity
-          .querySelector<HTMLElement>('[data-field="name"]')
-          ?.focus();
+        // It has a name and nothing else: what comes next is its pictures.
+        handleCharacterLoaded(character, files, [], "fighter");
       },
       bridgeOptions: options.bridgeOptions,
     },
@@ -666,6 +670,8 @@ export function renderApp(
     exportController.reset();
     validation.reset();
     paletteEditorHandle = null;
+    fighterView?.destroy();
+    fighterView = null;
     replacing.clear();
     replaceFailures.clear();
     actionProblems.clear();
@@ -728,7 +734,21 @@ export function renderApp(
       stateTitles: async () => {
         const doc = getCharacterDocument();
         if (doc === null || !doc.files.cns) return new Map();
-        return readStateTitles(doc.files.cns, options.bridgeOptions);
+        const titles = await readStateTitles(
+          doc.files.cns,
+          options.bridgeOptions,
+        );
+        // An attack its file says nothing about is called by its command, read
+        // meanwhile when the character has just been opened.
+        const now = getCharacterDocument() ?? doc;
+        const { stateDefs } = now.character;
+        for (const attack of knownAttacks(stateDefs, now.commandFile)) {
+          const [command] = attack.commands;
+          if (command === undefined || titles.has(attack.state.number))
+            continue;
+          titles.set(attack.state.number, command.name);
+        }
+        return titles;
       },
       onUndo: () => stepHistory("undo"),
       onRedo: () => stepHistory("redo"),
@@ -794,6 +814,12 @@ export function renderApp(
     renderCharacteristicsEditor(shell.content.identity, doc.character, {
       onChange: onIdentityPatch,
     });
+    renderStates();
+  }
+
+  function renderStates(): void {
+    const doc = getCharacterDocument();
+    if (doc === null) return;
     renderStateEditor(
       shell.content.states,
       doc.character,
@@ -803,7 +829,7 @@ export function renderApp(
 
   /**
    * Draws a section's editor now when it is on screen, else when it is next
-   * shown: an Undo or a locale change redraws one section, not eight (the
+   * shown: an Undo or a locale change redraws one section, not all of them (the
    * state and animation lists of a large character are thousands of elements).
    */
   function drawWhenShown(
@@ -835,29 +861,27 @@ export function renderApp(
     drawWhenShown(
       "sprites",
       () =>
-        renderSpriteBrowser(shell.content.sprites, character, files.sff, [], {
-          paletteBytes: files.defaultPalette?.bytes ?? null,
-          problems: problemSink,
-          onEngineFailure: (error) => engine.report(error),
-          onSpriteEdit: (edit) => {
-            addSpriteEdit(edit);
-            refreshChrome();
-            animationsStale = true;
-          },
-        }),
-      deferOthers,
-    );
-    drawWhenShown(
-      "states",
-      () =>
-        renderStateEditor(
-          shell.content.states,
+        renderSpriteBrowser(
+          shell.content.sprites,
           character,
-          stateEditorOptions(),
+          files.sff,
+          getCharacterDocument()?.spriteEdits ?? [],
+          {
+            paletteBytes: files.defaultPalette?.bytes ?? null,
+            problems: problemSink,
+            onEngineFailure: (error) => engine.report(error),
+            onSpriteEdit: (edit) => {
+              addSpriteEdit(edit);
+              refreshChrome();
+              animationsStale = true;
+            },
+          },
         ),
       deferOthers,
     );
+    drawWhenShown("states", renderStates, deferOthers);
     drawWhenShown("animations", rerenderAnimationEditor, deferOthers);
+    if (shell.current === "fighter") fighterView?.update();
     // Sound edits are undoable, so the browser follows Undo/Redo like the
     // sprite browser: the open groups and the selected sound survive the
     // re-render (they live per root), only playback stops.
@@ -953,6 +977,8 @@ export function renderApp(
             // The one-time mount seed is not a user edit -- never recorded as
             // an undo/redo entry.
             seedCommandFile(commandFile);
+            // The states drawn before the commands were read lack their names.
+            drawWhenShown("states", renderStates, true);
             revalidate();
             return;
           }
@@ -987,6 +1013,41 @@ export function renderApp(
     refreshChrome();
   }
 
+  function mountFighterView(): void {
+    fighterView?.destroy();
+    fighterView = createFighterView(shell.content.fighter, {
+      getDocument: getCharacterDocument,
+      onChange: (change, label) => {
+        applyDocumentChange(change, { section: "fighter", label });
+        onHistoryChange();
+      },
+      announce: announceAction,
+      openAnimation: (number) =>
+        openRow(
+          "animations",
+          `.animation-editor__animation-toggle[data-animation="${number}"]`,
+        ),
+      openState: (number) =>
+        openRow(
+          "states",
+          `.state-editor__statedef-toggle[data-statedef="${number}"]`,
+        ),
+      problems: problemSink,
+      onEngineFailure: (error) => engine.report(error),
+      bridgeOptions: options.bridgeOptions,
+    });
+  }
+
+  /** Shows a section with one row of its list open. */
+  function openRow(section: SectionId, selector: string): void {
+    goTo(section, false);
+    const row = shell.content[section].querySelector<HTMLElement>(selector);
+    if (row === null) return;
+    if (!row.hasAttribute("expanded")) row.click();
+    row.scrollIntoView?.({ block: "nearest" });
+    row.focus();
+  }
+
   /** The resource editors that read their file once, at mount: sounds, palettes, commands. */
   function mountResourceEditors(
     character: CharacterData,
@@ -1013,6 +1074,7 @@ export function renderApp(
     character: CharacterData,
     files: LoadedFileBytes,
     unreadable: readonly UnreadableFile[] = [],
+    firstSection: SectionId = "identity",
   ): void {
     setCharacterDocument({ character, files, unreadable: [...unreadable] });
     exportController.reset();
@@ -1022,10 +1084,11 @@ export function renderApp(
     actionProblems.clear();
     renderDocumentBackedEditors(character, files);
     mountResourceEditors(character, files);
+    mountFighterView();
     refreshChrome();
     home.element.hidden = true;
     shell.element.hidden = false;
-    goTo("identity");
+    goTo(firstSection);
     if (unreadable.length > 0) {
       // The banner does not take focus: the user starts on the Identity title.
       announceAction(
@@ -1057,17 +1120,19 @@ export function renderApp(
       applyDocumentLang();
       retranslateSimpleEditors();
       rerenderAnimationEditor();
+      fighterView?.update();
       if (getCharacterDocument()) refreshChrome();
     }),
   );
 
+  cleanups.push(() => fighterView?.destroy());
   teardownPreviousRender = () => {
     for (const cleanup of cleanups) cleanup();
     shellShortcutsRemoval?.();
     shellShortcutsRemoval = undefined;
   };
 
-  // Alt+1…8 and `?`: re-installed with every render so they always act on
+  // Alt+1…9 and `?`: re-installed with every render so they always act on
   // the current shell (tests render more than once per page).
   shellShortcutsRemoval?.();
   shellShortcutsRemoval = installShellShortcuts({

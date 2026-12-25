@@ -23,7 +23,7 @@ Existing `wuik-dialog` with name field, template radio group, footer Create (pri
 | Empty | Dialog opened | Empty name, template "blank", no error | Create |
 | Loading | Create pressed | Create `aria-disabled` and reads "Creating…" (focus kept), Cancel/Esc still active; a second click is ignored | n/a |
 | Partial | n/a: a character is created or it is not | n/a | n/a |
-| Success | Creation succeeds | Dialog closes, shell opens on Identity (name field focused for a new character), not marked modified | n/a |
+| Success | Creation succeeds | Dialog closes, shell opens on Fighter (a new character has a name and nothing else: its pictures come next), not marked modified | n/a |
 | Error | Creation throws or returns a failure | Dialog stays open, entries kept, error with cause and next step, buttons back to normal | Create (retry) |
 
 ## Interactions

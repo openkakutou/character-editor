@@ -1,4 +1,4 @@
-// Keyboard routes of the shell that are not remappable actions: Alt+1…8 to
+// Keyboard routes of the shell that are not remappable actions: Alt+1…9 to
 // reach a section and `?` for help. Alt+digit is an accelerator only (the
 // browser or the OS may take it); the sidebar stays the primary route.
 import { digitFromKeyCode, sectionForDigit } from "./sections.ts";

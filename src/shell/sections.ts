@@ -1,9 +1,10 @@
-// The eight editor sections and their four sidebar groups (UX flow 001).
+// The nine editor sections and their four sidebar groups (UX flow 001).
 // The order is the task order and is identical everywhere it appears: the
-// sidebar, Alt+1…8, the shortcuts help and the section header numbering.
+// sidebar, Alt+1…9, the shortcuts help and the section header numbering.
 
 export const SECTION_IDS = [
   "identity",
+  "fighter",
   "sprites",
   "sounds",
   "palettes",
@@ -23,7 +24,7 @@ export interface SectionGroup {
 }
 
 export const SECTION_GROUPS: readonly SectionGroup[] = [
-  { id: "character", sections: ["identity"] },
+  { id: "character", sections: ["identity", "fighter"] },
   { id: "resources", sections: ["sprites", "sounds", "palettes"] },
   { id: "logic", sections: ["states", "commands", "animations"] },
   { id: "output", sections: ["output"] },
@@ -34,7 +35,7 @@ export function sectionNumber(id: SectionId): number {
   return SECTION_IDS.indexOf(id) + 1;
 }
 
-/** The section behind a keyboard digit 1…8, or `undefined` for anything else. */
+/** The section behind a keyboard digit 1…9, or `undefined` for anything else. */
 export function sectionForDigit(digit: number): SectionId | undefined {
   return SECTION_IDS[digit - 1];
 }
@@ -47,11 +48,11 @@ export function isSectionId(
 }
 
 /**
- * The digit for a `KeyboardEvent.code` of `Digit1`…`Digit8` or `Numpad1`…
- * `Numpad8`. Read through `code`, not `key`: on AZERTY keyboards `key` with
+ * The digit for a `KeyboardEvent.code` of `Digit1`…`Digit9` or `Numpad1`…
+ * `Numpad9`. Read through `code`, not `key`: on AZERTY keyboards `key` with
  * Alt held is not the digit.
  */
 export function digitFromKeyCode(code: string): number | undefined {
-  const match = /^(?:Digit|Numpad)([1-8])$/.exec(code);
+  const match = /^(?:Digit|Numpad)([1-9])$/.exec(code);
   return match ? Number(match[1]) : undefined;
 }

@@ -57,7 +57,8 @@ export function buildCharacterInfo(name: string): CharacterInfoFields {
     author: "",
     spriteFile: `${slug}.sff`,
     animationFile: `${slug}.air`,
-    soundFile: `${slug}.snd`,
+    // No sound file is made: a `.def` that names one the folder lacks is a file the game looks for in vain.
+    soundFile: "",
     model: "",
     commandFile: `${slug}.cmd`,
     constantsFile: `${slug}.cns`,

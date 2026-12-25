@@ -1,0 +1,430 @@
+/*
+ * The Fighter section (backlog item 037): layout only, every value a kit token.
+ * Four parts on one page, each a title, a sentence and its controls.
+ */
+.fighter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-6);
+}
+
+.fighter-panel,
+.fighter-panel__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-3);
+  min-width: 0;
+}
+
+.fighter-panel + .fighter-panel {
+  padding-top: var(--wuik-space-5);
+  border-top: var(--wuik-border-width) solid var(--wuik-color-border);
+}
+
+.fighter-panel__hint,
+.fighter-panel__empty,
+.fighter-panel__status {
+  margin: 0;
+  max-width: 44rem;
+  font-size: var(--wuik-font-size-sm);
+  color: var(--wuik-color-text-muted);
+}
+
+.fighter-panel__status {
+  color: var(--wuik-color-text);
+}
+
+.fighter-panel__status:empty {
+  display: none;
+}
+
+.fighter ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Pictures: a row of cards that wraps. */
+.fighter .fighter-pictures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wuik-space-2);
+}
+
+.fighter-picture {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--wuik-space-1);
+  width: 9.5rem;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: var(--wuik-space-2);
+  background: var(--wuik-color-surface-raised);
+  border: var(--wuik-border-width) solid var(--wuik-color-border);
+  border-radius: var(--wuik-radius-control);
+}
+
+.fighter-picture[draggable="true"] {
+  cursor: grab;
+}
+
+.fighter-picture--blow {
+  border-color: var(--wuik-color-primary);
+}
+
+.fighter-picture__name {
+  overflow: hidden;
+  font-size: var(--wuik-font-size-sm);
+  font-weight: var(--wuik-font-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fighter-picture__numbers {
+  font-family: var(--wuik-font-family-mono);
+  font-size: var(--wuik-font-size-xs);
+  color: var(--wuik-color-text-muted);
+}
+
+.fighter-thumb {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 4.5rem;
+  background: var(--wuik-color-bg);
+  border-radius: var(--wuik-radius-control);
+}
+
+.fighter-thumb__canvas {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.fighter-waiting:empty,
+.fighter-tools:empty {
+  display: none;
+}
+
+.fighter-waiting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-2);
+}
+
+.fighter-waiting__title,
+.fighter-place__name,
+.fighter-portraits__name {
+  margin: 0;
+  font-size: var(--wuik-font-size-base);
+  font-weight: var(--wuik-font-weight-medium);
+}
+
+.fighter-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wuik-space-4);
+}
+
+/* What a fighter needs: one card a place, two or three across. */
+.fighter .fighter-places {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+  gap: var(--wuik-space-3);
+}
+
+.fighter .fighter-places[hidden] {
+  display: none;
+}
+
+.fighter-place {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-2);
+  min-width: 0;
+  padding: var(--wuik-space-3);
+  border: var(--wuik-border-width) solid var(--wuik-color-border);
+  border-radius: var(--wuik-radius-control);
+}
+
+.fighter-place--empty {
+  border-style: dashed;
+}
+
+.fighter-place--over {
+  border-color: var(--wuik-color-primary);
+  background: var(--wuik-color-surface-raised);
+}
+
+.fighter-place__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wuik-space-2);
+}
+
+.fighter-place__stand-in {
+  display: flex;
+  align-items: center;
+  gap: var(--wuik-space-3);
+}
+
+.fighter-place__stand-in .fighter-thumb {
+  flex: none;
+  width: 3.5rem;
+  height: 3.5rem;
+  opacity: 0.6;
+}
+
+.fighter-place__text {
+  margin: 0;
+  font-size: var(--wuik-font-size-sm);
+  color: var(--wuik-color-text-muted);
+}
+
+.fighter-place__animations {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wuik-space-1);
+  margin-top: auto;
+}
+
+.fighter-place__caption,
+.fighter-place__by-hand {
+  font-size: var(--wuik-font-size-xs);
+  color: var(--wuik-color-text-muted);
+}
+
+/* Attacks. */
+.fighter-attack,
+.fighter-attack__pictures {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-2);
+}
+
+.fighter-attack {
+  gap: var(--wuik-space-4);
+}
+
+.fighter-attack__caption {
+  margin: 0;
+  font-size: var(--wuik-font-size-sm);
+}
+
+.fighter-attack__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: var(--wuik-space-3);
+  align-items: end;
+}
+
+.fighter-attack__actions,
+.fighter-attacks__row,
+.fighter-portraits__source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wuik-space-2) var(--wuik-space-3);
+}
+
+.fighter-portraits__source {
+  align-items: flex-end;
+}
+
+.fighter-attacks__row {
+  padding: var(--wuik-space-2) 0;
+  border-top: var(--wuik-border-width) solid var(--wuik-color-border);
+}
+
+.fighter-attacks__keys {
+  flex: 1;
+  min-width: 6rem;
+  font-family: var(--wuik-font-family-mono);
+  font-size: var(--wuik-font-size-sm);
+  color: var(--wuik-color-text-muted);
+}
+
+/* The stage: a picture and the frames over it. */
+.fighter-stage__viewport {
+  display: block;
+  width: 100%;
+  height: clamp(16rem, 45vh, 26rem);
+  background-color: var(--wuik-color-bg);
+  border: var(--wuik-border-width) solid var(--wuik-color-border);
+  border-radius: var(--wuik-radius-control);
+}
+
+.fighter-stage__surface {
+  /* Holds the margin of the canvas, the room for a box that leaves the picture. */
+  display: flow-root;
+  position: relative;
+  width: max-content;
+}
+
+.fighter-stage__canvas {
+  display: block;
+  image-rendering: pixelated;
+}
+
+.fighter-stage__canvas[hidden] {
+  display: none;
+}
+
+.fighter-stage__layer {
+  position: absolute;
+}
+
+.fighter-stage__handle {
+  width: var(--wuik-target-min);
+  height: var(--wuik-target-min);
+}
+
+.fighter-stage .animation-editor__box {
+  /* A finger moves the box, it does not scroll the page. */
+  touch-action: none;
+}
+
+.fighter-stage__box--proposed {
+  border-style: dashed;
+}
+
+.animation-editor__box--portrait {
+  border: var(--box-line, var(--wuik-border-width-strong)) solid
+    var(--wuik-color-primary);
+}
+
+.animation-editor__box--portrait > .animation-editor__box-badge {
+  background-color: var(--wuik-color-primary);
+}
+
+/* Boxes. */
+.fighter-boxes,
+.fighter-portraits {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) minmax(0, 3fr);
+  gap: var(--wuik-space-4);
+}
+
+.fighter-boxes[hidden],
+.fighter-portraits[hidden] {
+  display: none;
+}
+
+.fighter-boxes__list {
+  max-height: 32rem;
+  overflow-y: auto;
+}
+
+.fighter-boxes__side,
+.fighter-boxes__fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-2);
+  min-width: 0;
+}
+
+.fighter-boxes__legend {
+  margin: 0;
+  font-size: var(--wuik-font-size-sm);
+  color: var(--wuik-color-text-muted);
+}
+
+.fighter-boxes__numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wuik-space-2) var(--wuik-space-5);
+}
+
+.fighter-boxes__bar:empty {
+  display: none;
+}
+
+/* Portraits: the stage, then what each frame gives. */
+.fighter-portraits {
+  grid-template-columns: minmax(0, 3fr) minmax(16rem, 2fr);
+}
+
+.fighter-portraits__results,
+.fighter-portraits__result {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--wuik-space-2);
+}
+
+.fighter-portraits__results {
+  gap: var(--wuik-space-4);
+}
+
+.fighter-portraits__spec {
+  margin: 0;
+  font-size: var(--wuik-font-size-xs);
+  color: var(--wuik-color-text-muted);
+}
+
+.fighter-portraits__previews {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wuik-space-4);
+}
+
+.fighter-portrait {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wuik-space-1);
+  margin: 0;
+  font-size: var(--wuik-font-size-xs);
+  color: var(--wuik-color-text-muted);
+}
+
+.fighter-portrait__canvas,
+.fighter-portrait__none {
+  box-sizing: content-box;
+  background: var(--wuik-color-bg);
+  border: var(--wuik-border-width) solid var(--wuik-color-border);
+  image-rendering: pixelated;
+}
+
+/* Twice its size, so that 25 pixels can be judged; the large one at its size. */
+.fighter-portrait--small .fighter-portrait__canvas,
+.fighter-portrait--small .fighter-portrait__none {
+  width: 50px;
+  height: 50px;
+}
+
+.fighter-portrait--large .fighter-portrait__canvas,
+.fighter-portrait--large .fighter-portrait__none {
+  width: 120px;
+  height: 140px;
+}
+
+.fighter-portrait__canvas[hidden] {
+  display: none;
+}
+
+.fighter-portrait__none {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+@media (max-width: 47.99rem) {
+  .fighter-boxes,
+  .fighter-portraits {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .fighter-boxes__list {
+    max-height: 14rem;
+  }
+
+  .fighter-picture {
+    width: calc(50% - var(--wuik-space-1));
+  }
+}

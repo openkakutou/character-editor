@@ -27,6 +27,7 @@ import {
   mergeSpriteGroups,
   spriteEditFor,
 } from "../sprites/sprite-edits.ts";
+import { dragScale } from "../ui/drag-scale.ts";
 import { createHelpHint } from "../ui/help-hint.ts";
 import { createListRow } from "../ui/list-row.ts";
 import { createNumberCell } from "../ui/number-cell.ts";
@@ -1463,15 +1464,15 @@ export function renderAnimationEditor(
         deps.onPause();
         const stored = boxesFor(kind)[index];
         if (!stored) return;
-        let current = normalizeClsnBox(stored);
-        let lastX = e.clientX;
-        let lastY = e.clientY;
+        // Counted from where the drag started: a small move on a zoomed stage
+        // is less than a pixel of the picture, and rounded step by step it is lost.
+        const start = normalizeClsnBox(stored);
+        const scale = dragScale(el);
+        let current = start;
         const onMove = (moveEvent: PointerEvent) => {
-          const dx = moveEvent.clientX - lastX;
-          const dy = moveEvent.clientY - lastY;
-          lastX = moveEvent.clientX;
-          lastY = moveEvent.clientY;
-          current = moveClsnBox(current, dx, dy);
+          const dx = (moveEvent.clientX - e.clientX) / scale;
+          const dy = (moveEvent.clientY - e.clientY) / scale;
+          current = moveClsnBox(start, dx, dy);
           applyBoxRect(el, current, kind, index);
         };
         const onUp = () => {
@@ -1498,15 +1499,15 @@ export function renderAnimationEditor(
         deps.onPause();
         const stored = boxesFor(kind)[index];
         if (!stored) return;
-        let current = normalizeClsnBox(stored);
-        let lastX = e.clientX;
-        let lastY = e.clientY;
+        // Counted from where the drag started: a small move on a zoomed stage
+        // is less than a pixel of the picture, and rounded step by step it is lost.
+        const start = normalizeClsnBox(stored);
+        const scale = dragScale(boxEl);
+        let current = start;
         const onMove = (moveEvent: PointerEvent) => {
-          const dx = moveEvent.clientX - lastX;
-          const dy = moveEvent.clientY - lastY;
-          lastX = moveEvent.clientX;
-          lastY = moveEvent.clientY;
-          current = resizeClsnBox(current, handle, dx, dy);
+          const dx = (moveEvent.clientX - e.clientX) / scale;
+          const dy = (moveEvent.clientY - e.clientY) / scale;
+          current = resizeClsnBox(start, handle, dx, dy);
           applyBoxRect(boxEl, current, kind, index);
         };
         const onUp = () => {

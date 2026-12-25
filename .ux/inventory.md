@@ -49,6 +49,9 @@
 - Undo / Redo in the toolbar, unsaved indicator, remappable keyboard shortcuts
 - Inline validation on blur
 
+- One box per picture (Fighter): moving it moves it wherever the picture is shown
+- A choice made with the arrows on a closed list that acts at once (what a picture is) waits for Enter or for the focus to leave
+
 ## Known gaps
 
 - Flow 003 (2026-10-11) closed audit findings F6-F23. Still open: native numeric inputs (the kit text input is text-only), `aria-describedby` cannot cross the shadow DOM of `wuik-text-input`, `wuik-list-row` has no focusable-but-disabled state, kit `danger` button is filled (style.md asks for an outline); 256 palette swatches are individual tab stops; Undo does not refocus the touched element; Sounds (read-only) has no empty-state action
@@ -76,3 +79,9 @@
 - Every section body sits in a `wuik-panel`; one primary button per view; `showDirectoryPicker` used when available.
 
 - Code field: the kit's `<wuik-code-field>`, for `.zss` blocks (editable, coloured by `scripts/zss-highlight.ts`) and for a `.cns` state's text (read only).
+
+## Fighter section (item 037, implemented 2026-12-25)
+
+- Ninth section, second in the sidebar, where a new character opens: four parts on one page (pictures, attacks, boxes, portraits). Screen: `.ux/screens/fighter.md`.
+- Kit components: `wuik-file-drop-zone`, `wuik-file-button`, `wuik-select` (with groups), `wuik-switch`, `wuik-checkbox`, `wuik-field-pair`, `wuik-tag interactive`, `wuik-list-row`, `wuik-viewport`, `wuik-help-hint`.
+- New parts in `src/fighter/`: a picture card (thumbnail, name, numbers, what it is), a place card (drop target, stand-in sentence, animation numbers), `picture-stage` (a picture and frames to drag, move with the arrows, `R` to resize).

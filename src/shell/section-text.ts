@@ -15,6 +15,12 @@ const DEFAULTS: Record<SectionId, SectionDefaults> = {
     title: "Identity",
     description: "Name, author and the files that make up the character.",
   },
+  fighter: {
+    title: "Fighter",
+    description:
+      "Make a fighter from your pictures: animations, boxes, attacks and portraits, with no number to know.",
+    help: "Everything made here is an ordinary sprite, animation, state or command: you find it, and change it, in the other sections.",
+  },
   sprites: {
     title: "Sprites",
     description: "Browse, import, replace and delete the character's images.",

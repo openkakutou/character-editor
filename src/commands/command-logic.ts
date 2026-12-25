@@ -163,16 +163,24 @@ export function renameLinkedCommand(
   }));
 }
 
+export interface LinkedChangePlace {
+  /** What the game checks besides the command. */
+  conditions?: string;
+  /** Checked before the other lines instead of after them. */
+  first?: boolean;
+}
+
 /**
  * Adds a `ChangeState` to `targetState` triggered by `command = "<name>"`, last
  * in the always-run state -1 (the one a `.cmd` holds), which a new `.cmd`
- * does not have yet: it is made then. The game checks it after the others.
- * Never mutates `states`.
+ * does not have yet: it is made then. The game checks it after the others,
+ * unless `first` puts it before them. Never mutates `states`.
  */
 export function addLinkedChange(
   states: readonly StateDef[],
   commandName: string,
   targetState: number,
+  { conditions = "ctrl", first: checkedFirst = false }: LinkedChangePlace = {},
 ): StateDef[] {
   // A command only acts while the player has control: without `ctrl` the line
   // would fire in a hit, in a throw, in the middle of another move, every tick
@@ -180,7 +188,7 @@ export function addLinkedChange(
   // would be another numbered group, which the game ORs.
   const controller: Controller = {
     type: CHANGE_STATE_TYPE,
-    triggers: [`${commandTrigger(commandName)}${AND}ctrl`],
+    triggers: [`${commandTrigger(commandName)}${AND}${conditions}`],
     parameters: { value: String(targetState) },
   };
   if (states.length === 0) {
@@ -204,10 +212,10 @@ export function addLinkedChange(
     ];
   }
   const [first, ...rest] = states;
-  return [
-    { ...first, controllers: [...first.controllers, controller] },
-    ...rest,
-  ];
+  const controllers = checkedFirst
+    ? [controller, ...first.controllers]
+    : [...first.controllers, controller];
+  return [{ ...first, controllers }, ...rest];
 }
 
 /**

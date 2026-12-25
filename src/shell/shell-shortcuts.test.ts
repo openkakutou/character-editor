@@ -41,11 +41,11 @@ describe("installShellShortcuts", () => {
   it("goes to the section of Alt+digit, read from the key code (AZERTY-safe)", () => {
     const s = setup();
     remove = s.remove;
-    press({ altKey: true, code: "Digit5", key: "%" });
+    press({ altKey: true, code: "Digit6", key: "%" });
     expect(s.goTo).toHaveBeenCalledWith("states");
   });
 
-  it("ignores Alt+digit with another modifier, outside 1-8, or on the home screen", () => {
+  it("ignores Alt+digit with another modifier, outside 1-9, or on the home screen", () => {
     const s = setup({ isShellVisible: () => false });
     remove = s.remove;
     press({ altKey: true, code: "Digit2" });
@@ -54,7 +54,7 @@ describe("installShellShortcuts", () => {
     const t = setup();
     remove = t.remove;
     press({ altKey: true, ctrlKey: true, code: "Digit2" });
-    press({ altKey: true, code: "Digit9" });
+    press({ altKey: true, code: "Digit0" });
     expect(t.goTo).not.toHaveBeenCalled();
   });
 

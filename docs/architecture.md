@@ -21,6 +21,7 @@ flowchart LR
     app --> commands["commands\n(src/commands/)"]
     app --> save["save\n(src/save/)"]
     app --> wizard["wizard\n(src/wizard/)"]
+    app --> fighter["fighter\n(src/fighter/)"]
     app --> history["history\n(src/history/)"]
     app --> shortcuts["shortcuts\n(src/shortcuts/)"]
     app --> i18n["i18n\n(src/i18n/)"]
@@ -38,6 +39,11 @@ flowchart LR
     commands --> document
     commands --> wasm
     commands -.->|target-state numbers| editors
+    fighter --> document
+    fighter --> wasm
+    fighter -.->|picture edits, image decoding| sprites
+    fighter -.->|box geometry| animations
+    fighter -.->|the line that leads to a state| commands
     save --> document
     save --> wasm
     save --> history
@@ -179,6 +185,12 @@ flowchart LR
   result is provably loadable, not just assumed so.
   `new-character-wizard-view.ts` is the dialog UI (template choice, Name
   field) — see "Data flow: creating a character via the wizard" below.
+- **`fighter`** (`src/fighter/`) — the Fighter section (item 037): a fighter
+  made from its pictures by someone who does not know the format's numbers.
+  Pure functions decide (which animations a picture makes, where its boxes
+  are, what an attack is made of), four panels draw them. See "Data flow:
+  making a fighter from pictures" below and
+  `.vibe/decisions/028-a-fighter-from-its-pictures.md`.
 - **`scripts`** (`scripts/download-wasm.mjs`) — dev-only tooling, not part
   of the shipped app bundle. Fetches a pinned `character` release's
   `character.wasm` + `wasm_exec.js` into `public/wasm/` so contributors
@@ -412,6 +424,38 @@ for why a local `.def` parse is needed at all here (unlike this org's
    `holds: true` and stops further auto-scheduling until a manual Step or
    edit moves past it. Starting a Clsn drag or any structural frame/
    animation edit pauses an in-progress playback automatically.
+
+## Data flow: making a fighter from pictures
+
+What one action of the section goes through, from the character and back to it:
+
+```mermaid
+flowchart LR
+    doc["document\n(sprites, animations,\nstates, commands)"] -->|readRoster| places["places\n(Walking: these pictures,\nmade, by hand or missing)"]
+    places --> panels["the four panels"]
+    pixels["pixels of the pictures\n(session edits, or the sheet\nthrough resolveSprites)"] -->|proposeBodyBox, proposeHitBox,\ncutPortrait| panels
+    panels -->|one action| change["DocumentChange\n(fighter-actions.ts)"]
+    change -->|applyDocumentChange:\none undo step| doc
+```
+
+1. Nothing is stored beside the character. `roster.ts` reads the animations
+   the game's common states ask for (`places.ts`, from Ikemen GO's
+   `common1.cns.zss`) and finds which pictures each place shows, whether they are
+   its own or those of a place standing in for it, and whether an animation is
+   what its place gives or was changed by hand.
+2. Placing a picture gives it the numbers of its place (only a picture brought
+   in this session can change numbers), then writes the animations of the place
+   and of those it stands in for. An animation changed by hand is left; a new
+   picture is only added at the end of the one that shows the place.
+3. A box belongs to a picture: it is written on every frame that shows it, in
+   the animations of the places and of the attacks, except where the frame was
+   given another one.
+4. An attack is an animation, a state, a command and a line of state -1, in one
+   `DocumentChange`. One with a motion is put before the other lines: the game
+   takes the first that holds, and its button alone is another attack.
+5. `app` applies the change (`applyDocumentChange`) and brings the other
+   sections in line as after an Undo; the section then draws itself again and
+   gives the focus back by key.
 
 ## Data flow: editing commands
 

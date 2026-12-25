@@ -400,9 +400,9 @@ describe("saveDef", () => {
     expect(result.bytes.length).toBeGreaterThan(0);
   });
 
-  it("returns a typed error instead of throwing when the edited states cannot be decoded", async () => {
+  it("returns a typed error instead of throwing when the edited fields cannot be decoded", async () => {
     const result = await saveDef(
-      textBytes("[Bad Section\nname = X\n"),
+      textBytes("[Info]\nname = X\n"),
       infoFieldsOf({
         name: "X",
         author: "",
@@ -412,7 +412,7 @@ describe("saveDef", () => {
         model: "",
         commandFile: "",
         constantsFile: "",
-        stateFiles: [],
+        stateFiles: "not a list" as unknown as string[],
         palettes: [],
       }),
       testOptions,

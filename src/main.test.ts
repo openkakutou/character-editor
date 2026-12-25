@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  addSpriteEdit,
   getCharacterDocument,
   resetCharacterDocumentForTests,
 } from "./document/character-document.ts";
@@ -443,6 +444,12 @@ describe("renderApp", () => {
         root
           .querySelector(".new-character-wizard__dialog")
           ?.hasAttribute("open"),
+      ).toBe(false);
+      // It has a name and nothing else: its pictures come next.
+      expect(
+        root.querySelector<HTMLElement>(
+          '.shell__section[data-section="fighter"]',
+        )?.hidden,
       ).toBe(false);
     });
 
@@ -1088,7 +1095,7 @@ describe("renderApp", () => {
       const contents = [
         ...root.querySelectorAll<HTMLElement>(".shell__content"),
       ];
-      expect(contents).toHaveLength(8);
+      expect(contents).toHaveLength(9);
       for (const content of contents) {
         expect(content.localName).toBe("wuik-panel");
       }
@@ -1131,7 +1138,7 @@ describe("renderApp", () => {
       renderApp(root, "0.1.0", "0.17.0", { bridgeOptions });
       await loadCharacter(root);
 
-      pressKey({ altKey: true, code: "Digit5", key: "%" });
+      pressKey({ altKey: true, code: "Digit6", key: "-" });
       expect(visibleSections(root)).toEqual(["states"]);
 
       const dialog = document.createElement("wuik-dialog");
@@ -1139,6 +1146,99 @@ describe("renderApp", () => {
       document.body.appendChild(dialog);
       pressKey({ altKey: true, code: "Digit2" });
       expect(visibleSections(root)).toEqual(["states"]);
+    });
+
+    it("brings the other sections in line with a change made in the Fighter section, and with its Undo", async () => {
+      const root = newRoot();
+      renderApp(root, "0.1.0", "0.17.0", { bridgeOptions });
+      await loadCharacter(root);
+      const sheet = getCharacterDocument()?.character.sprites ?? [];
+      const held = sheet.reduce((sum, g) => sum + g.sprites.length, 0);
+      const heading = () =>
+        section(root, "sprites").querySelector(".editor-title")?.textContent;
+      addSpriteEdit({
+        kind: "add",
+        group: 9900,
+        image: 0,
+        pixels: new Uint8Array(4).fill(255),
+        width: 1,
+        height: 1,
+      });
+      addSpriteEdit({
+        kind: "add",
+        group: 9900,
+        image: 1,
+        pixels: new Uint8Array(4).fill(255),
+        width: 1,
+        height: 1,
+      });
+
+      navigateTo(root, "fighter");
+      const next = section(root, "fighter").querySelector(
+        '[data-focus="waiting:0"]',
+      );
+      next?.dispatchEvent(
+        new CustomEvent("wuik-change", { detail: { value: "run" } }),
+      );
+      navigateTo(root, "animations");
+      expect(
+        section(root, "animations").querySelector('[data-animation="100"]'),
+      ).not.toBeNull();
+      navigateTo(root, "sprites");
+      expect(heading()).toBe(`Sprites (${held + 2})`);
+
+      root.querySelector<HTMLElement>('[data-action="undo"]')?.click();
+      expect(visibleSections(root)).toEqual(["fighter"]);
+      navigateTo(root, "sprites");
+      // The pictures brought in before are still there, still to place.
+      expect(heading()).toBe(`Sprites (${held + 2})`);
+      expect(
+        getCharacterDocument()?.character.animations.some(
+          (a) => a.number === 100,
+        ),
+      ).toBe(false);
+    });
+
+    it("names an attack of an opened character by its command, though its commands are read after its states", async () => {
+      const root = newRoot();
+      renderApp(root, "0.1.0", "0.17.0", { bridgeOptions });
+      const states = [
+        "[Statedef 200]",
+        "type = S",
+        "movetype = A",
+        "anim = 200",
+        "",
+      ].join("\n");
+      const commands = [
+        "[Command]",
+        'name = "fist"',
+        "command = x",
+        "",
+        "[Statedef -1]",
+        "",
+        "[State -1, fist]",
+        "type = ChangeState",
+        "value = 200",
+        'trigger1 = command = "fist" && ctrl',
+        "",
+      ].join("\n");
+      const files = requiredFilesWithCmdReference().map((file) => {
+        if (file.name.endsWith(".cns")) {
+          return fileFromBytes(file.name, textBytes(states));
+        }
+        if (file.name.endsWith(".cmd")) {
+          return fileFromBytes(file.name, textBytes(commands));
+        }
+        return file;
+      });
+      await loadCharacter(root, files);
+      navigateTo(root, "states");
+      await vi.waitFor(() =>
+        expect(
+          section(root, "states").querySelector('[data-statedef="200"]')
+            ?.textContent,
+        ).toContain("State 200 — fist"),
+      );
     });
 
     it("does not react to Alt+digit on the home screen", () => {

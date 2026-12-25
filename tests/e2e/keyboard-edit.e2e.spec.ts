@@ -104,7 +104,7 @@ test("makes a character, edits a frame, undoes, redoes and saves with the keyboa
 
   // The animations section by its shortcut; the first animation is opened from its row.
   await expect(page.locator(".shell")).toBeVisible();
-  await page.keyboard.press("Alt+7");
+  await page.keyboard.press("Alt+8");
   await expect(page.locator(".animation-editor")).toBeVisible();
   await tabTo(page, "animation:0");
   await page.keyboard.press("Enter");
@@ -173,7 +173,7 @@ test("the dialog that asks before leaving puts the focus on Cancel and keeps Tab
   await expect(page.locator(".shell")).toBeVisible();
 
   // An edit makes the character unsaved, so leaving asks first.
-  await page.keyboard.press("Alt+7");
+  await page.keyboard.press("Alt+8");
   await tabTo(page, "action:add-animation");
   await page.keyboard.press("Enter");
   await tabTo(page, "action:open-another");
@@ -222,7 +222,7 @@ test("edits the text of a .zss block with the keyboard alone: a tab typed, Escap
   await page.locator("#character-folder-picker").setInputFiles(folder);
   await expect(page.locator(".shell")).toBeVisible();
 
-  await page.keyboard.press("Alt+5");
+  await page.keyboard.press("Alt+6");
   await expect(page.locator(".state-editor")).toBeVisible();
   // The list is one tab stop: Tab reaches it once, the arrow keys go along it.
   await page.locator(".state-editor__search input").focus();

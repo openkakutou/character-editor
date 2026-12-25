@@ -9,9 +9,10 @@ import {
 } from "./sections.ts";
 
 describe("sections", () => {
-  it("lists eight sections in task order", () => {
+  it("lists nine sections in task order", () => {
     expect(SECTION_IDS).toEqual([
       "identity",
+      "fighter",
       "sprites",
       "sounds",
       "palettes",
@@ -29,13 +30,13 @@ describe("sections", () => {
 
   it("numbers sections from 1 and maps digits back to sections", () => {
     expect(sectionNumber("identity")).toBe(1);
-    expect(sectionNumber("output")).toBe(8);
-    expect(sectionForDigit(5)).toBe("states");
+    expect(sectionNumber("output")).toBe(9);
+    expect(sectionForDigit(6)).toBe("states");
   });
 
-  it("returns undefined for a digit outside 1…8", () => {
+  it("returns undefined for a digit outside 1…9", () => {
     expect(sectionForDigit(0)).toBeUndefined();
-    expect(sectionForDigit(9)).toBeUndefined();
+    expect(sectionForDigit(10)).toBeUndefined();
   });
 
   it("recognises only real section ids", () => {
@@ -47,7 +48,7 @@ describe("sections", () => {
   it("reads digits from Digit and Numpad key codes, ignoring others", () => {
     expect(digitFromKeyCode("Digit3")).toBe(3);
     expect(digitFromKeyCode("Numpad8")).toBe(8);
-    expect(digitFromKeyCode("Digit9")).toBeUndefined();
+    expect(digitFromKeyCode("Digit0")).toBeUndefined();
     expect(digitFromKeyCode("KeyA")).toBeUndefined();
   });
 });

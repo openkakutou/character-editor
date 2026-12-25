@@ -534,7 +534,16 @@
     "states": "modification d'état",
     "animations": "modification d'animation",
     "replaceFile": "remplacement de {{fileName}}",
-    "sounds": "modification de son"
+    "sounds": "modification de son",
+    "fighterAttack": "attaque {{name}}",
+    "fighterBoxes": "zones vulnérables",
+    "fighterBox": "zone de {{name}}",
+    "fighterPictures": "ajout d'images",
+    "fighterPlace": "image placée",
+    "fighterNumbers": "numéros de l'image",
+    "fighterAnimations": "animations faites",
+    "fighterOrder": "ordre des images",
+    "fighterPortrait": "portrait"
   },
   "sections": {
     "helpLabel": "Aide : {{section}}",
@@ -571,6 +580,11 @@
     "output": {
       "title": "Enregistrer",
       "description": "Vérifiez les problèmes trouvés, puis enregistrez les fichiers du personnage."
+    },
+    "fighter": {
+      "title": "Combattant",
+      "description": "Faire un combattant à partir de vos images : animations, zones, attaques et portraits, sans numéro à connaître.",
+      "help": "Tout ce qui est fait ici est un sprite, une animation, un état ou une commande ordinaire : vous le retrouvez, et le modifiez, dans les autres sections."
     }
   },
   "toolbar": {
@@ -809,5 +823,146 @@
     "typeL": "allongé",
     "moveA": "attaque",
     "moveH": "touché"
+  },
+  "fighter": {
+    "attacks": {
+      "name": "Nom",
+      "number": "Numéro de son état et de son animation",
+      "pictures": "Ses images, dans l'ordre",
+      "noPicture": "Pour faire une attaque, ajoutez ses images dans la partie 1 et dites que c'est un coup de poing, un coup de pied ou un coup spécial.",
+      "kind": "Genre",
+      "button": "Bouton",
+      "motion": "Mouvement avant le bouton",
+      "strength": "Force",
+      "blow": "L'image qui touche",
+      "make": "Faire l'attaque",
+      "helpLabel": "Aide : ce qui est fait",
+      "help": "L'animation avec ses zones, l'état qui la joue, touche et revient debout, la commande, et la ligne qui mène de la commande à l'état. Chacun se modifie dans sa propre section.",
+      "choose": "Cochez d'abord au moins une image.",
+      "numberTaken": "Le numéro {{number}} est déjà celui d'un état ou d'une animation : choisissez-en un autre.",
+      "nothingDrawn": "Rien n'est dessiné sur l'image qui touche : choisissez-en une autre.",
+      "made": "{{name}} : attaque faite, {{input}} la joue.",
+      "boxFound": "Sa zone d'attaque est là où l'image s'avance : voyez-la dans la partie 3.",
+      "boxGuessed": "L'image ne s'avance pas plus que debout : sa zone d'attaque a été mise devant le corps, déplacez-la dans la partie 3.",
+      "noCommand": "aucune commande n'y mène",
+      "openState": "Ouvrir son état {{number}}",
+      "openAnimation": "Ouvrir son animation {{number}}",
+      "title": "2. Attaques",
+      "hint": "Nommez l'attaque, choisissez son bouton et sa force : l'application fait le reste."
+    },
+    "boxes": {
+      "accepted": "Chaque image a sa zone vulnérable. Déplacez-en une ci-dessous si elle ne convient pas.",
+      "fieldOf": "{{box}} : {{field}}",
+      "position": "position",
+      "size": "taille",
+      "width": "L",
+      "height": "H",
+      "accept_one": "Accepter la zone vulnérable proposée ({{count}} image)",
+      "accept_other": "Accepter les zones vulnérables proposées ({{count}} images)",
+      "proposed": "zone vulnérable proposée",
+      "given": "zone vulnérable donnée",
+      "hits": "touche",
+      "title": "3. Zones",
+      "hint": "La zone vulnérable est là où le combattant peut être touché, la zone d'attaque là où un coup touche. Chacune est proposée d'après le dessin : acceptez-les toutes, puis déplacez celles qui ne conviennent pas. Une zone suit son image partout où elle est montrée.",
+      "none": "Les zones viennent une fois les images placées.",
+      "legendProposed": "{{name}}. En pointillés : proposée, pas encore dans le personnage. La déplacer l'accepte.",
+      "legend": "{{name}}. Faites glisser une zone pour la déplacer, un coin pour changer sa taille."
+    },
+    "place": {
+      "stand": "Debout",
+      "walk": "Marche",
+      "run": "Course",
+      "crouch": "Accroupi",
+      "jump": "Saut",
+      "guard": "Garde",
+      "hit": "Touché",
+      "crouchHit": "Touché accroupi",
+      "fall": "Chute",
+      "lying": "À terre",
+      "getUp": "Se relève"
+    },
+    "kind": {
+      "punch": "Coup de poing",
+      "kick": "Coup de pied",
+      "special": "Coup spécial"
+    },
+    "motion": {
+      "none": "Aucun : le bouton seul",
+      "quarterForward": "Bas, bas-avant, avant",
+      "quarterBack": "Bas, bas-arrière, arrière",
+      "dragon": "Avant, bas, bas-avant",
+      "forwardTwice": "Deux fois avant"
+    },
+    "strength": {
+      "light": "Faible",
+      "medium": "Moyenne",
+      "heavy": "Forte"
+    },
+    "portrait": {
+      "small": "Petit portrait",
+      "large": "Grand portrait"
+    },
+    "pictureName": "{{place}} {{index}}",
+    "pictureByNumbers": "Image {{numbers}}",
+    "pictureOfAttack": "{{attack}}, image {{index}}",
+    "stage": {
+      "boxLabel": "{{name}} : gauche {{left}}, haut {{top}}, largeur {{width}}, hauteur {{height}}. Les flèches déplacent, R passe au changement de taille.",
+      "moving": "Les flèches déplacent.",
+      "resizing": "Les flèches changent la taille."
+    },
+    "pictures": {
+      "reading": "Lecture des images…",
+      "added_one": "{{count}} image ajoutée.",
+      "added_other": "{{count}} images ajoutées.",
+      "named_one": "{{count}} a été placée d'après le nom de son fichier : vérifiez-la.",
+      "named_other": "{{count}} ont été placées d'après le nom de leur fichier : vérifiez-les.",
+      "background_one": "{{count}} n'a aucune partie transparente : le jeu dessinera son fond autour du combattant.",
+      "background_other": "{{count}} n'ont aucune partie transparente : le jeu dessinera leur fond autour du combattant.",
+      "movedAnnounce": "{{name}} : {{place}}",
+      "toPlace": "à placer",
+      "useLabel": "Ce qu'est {{name}} : avec les flèches, Entrée la place",
+      "choose": "C'est…",
+      "putBack": "Remettre à placer",
+      "places": "Mouvements",
+      "attacks": "Attaques",
+      "numbersOf": "Numéros de {{name}}",
+      "group": "Groupe",
+      "image": "Image",
+      "taken": "Une autre image a déjà ces numéros.",
+      "notNumbers": "Deux nombres entiers, de 0 à 65535.",
+      "waiting_one": "{{count}} image à placer : dites ce que c'est, ou faites-la glisser sur une ligne ci-dessous",
+      "waiting_other": "{{count}} images à placer : dites ce qu'est chacune, ou faites-la glisser sur une ligne ci-dessous",
+      "allPlaced": "Toutes les images sont placées. Celles-ci attendent que leur attaque soit faite, dans la partie 2.",
+      "makeMissing_one": "Faire l'animation qui manque ({{count}})",
+      "makeMissing_other": "Faire les {{count}} animations qui manquent",
+      "editNumbers": "Changer les numéros moi-même",
+      "optional": "Pas d'image : le jeu montre la marche. Ajoutez-en si le combattant court autrement.",
+      "none": "Pas encore d'image.",
+      "madeFrom": "Fait avec {{name}} : donnez-lui sa propre image.",
+      "add": "Ajouter des images",
+      "earlier": "Montrer {{name}} plus tôt",
+      "animations_one": "Animation",
+      "animations_other": "Animations",
+      "byHand": "Modifiées à la main, laissées telles quelles : {{numbers}}.",
+      "remake": "Les refaire à partir des images",
+      "title": "1. Images",
+      "hint": "Choisissez toutes les images de votre combattant d'un coup : tournées vers la droite, sur fond transparent. Dites ce qu'est chacune ; l'application les numérote et fait les animations que le jeu demande.",
+      "drop": "Déposez vos images ici, ou cliquez pour les choisir"
+    },
+    "portraits": {
+      "given": "Dans le personnage : {{names}}.",
+      "none": "aucun",
+      "now": "dans le personnage",
+      "next": "sous le cadre",
+      "giveOne": "Prendre celui-ci",
+      "giveOneLabel": "Prendre ce {{name}}",
+      "spec": "{{width}} × {{height}} pixels, sprite {{group}}, {{image}}",
+      "title": "4. Portraits",
+      "hint": "Le petit est montré à côté de la barre de vie et dans les cases de l'écran de sélection, le grand à côté d'elles. Faites glisser chaque cadre, ou un de ses coins.",
+      "file": "Prendre un autre fichier d'image",
+      "source": "Les découper dans",
+      "stage": "Image où les portraits sont découpés",
+      "giveBoth": "Prendre les deux portraits"
+    }
   }
 }

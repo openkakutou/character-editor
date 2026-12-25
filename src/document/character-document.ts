@@ -266,6 +266,62 @@ export function seedCommandFile(commandFile: CommandFile): void {
   current = { ...current, commandFile, loadedCommandFile: commandFile };
 }
 
+/** What one action changes, across the parts of the document: absent, a part is left as it is. */
+export interface DocumentChange {
+  spriteEdits?: SpriteEdit[];
+  character?: Partial<CharacterData>;
+  commandFile?: CommandFile;
+}
+
+/**
+ * Applies a change that touches several parts of the document (an attack is an
+ * animation, a state and a command) as ONE undo entry. The parts are new
+ * arrays and objects, never the document's own mutated in place. Only the
+ * fields of the character that change are copied: a large one takes a second to
+ * copy whole. A no-op when no character is loaded.
+ */
+export function applyDocumentChange(
+  change: DocumentChange,
+  meta: HistoryMeta,
+): void {
+  if (current === null || lastCharacterSnapshot === null) return;
+  const held = lastCharacterSnapshot;
+  const fields = Object.keys(change.character ?? {}) as (keyof CharacterData)[];
+  const before = {
+    spriteEdits: current.spriteEdits,
+    commandFile: current.commandFile,
+    character: Object.fromEntries(fields.map((field) => [field, held[field]])),
+  };
+  const after = {
+    spriteEdits: change.spriteEdits ?? before.spriteEdits,
+    commandFile: change.commandFile ?? before.commandFile,
+    character: structuredClone({ ...change.character }),
+  };
+  const install = (part: {
+    spriteEdits: SpriteEdit[];
+    commandFile: CommandFile;
+    character: Partial<CharacterData>;
+  }): void => {
+    if (current === null || lastCharacterSnapshot === null) return;
+    // The editors may change the document's character in place: it gets a copy.
+    current = {
+      ...current,
+      spriteEdits: part.spriteEdits,
+      commandFile: part.commandFile,
+      character: {
+        ...current.character,
+        ...structuredClone(part.character),
+      },
+    };
+    lastCharacterSnapshot = { ...lastCharacterSnapshot, ...part.character };
+  };
+  pushHistoryCommand({
+    meta,
+    do: () => install(after),
+    undo: () => install(before),
+  });
+}
+
 interface ReplacementSnapshot {
   files: LoadedFileBytes;
   unreadable: UnreadableFile[];

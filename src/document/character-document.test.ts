@@ -7,6 +7,7 @@ import type { CharacterData, CommandFile, StateDef } from "../wasm/types.ts";
 import {
   addSoundEdit,
   addSpriteEdit,
+  applyDocumentChange,
   getCharacterDocument,
   replaceUnreadableFile,
   resetCharacterDocumentForTests,
@@ -695,5 +696,75 @@ describe("addSoundEdit", () => {
     addSoundEdit(add);
 
     expect(getCharacterDocument()).toBeNull();
+  });
+});
+
+describe("applyDocumentChange", () => {
+  const files = {
+    def: bytes("def"),
+    air: bytes("air"),
+    sff: bytes("sff"),
+    cns: bytes("cns"),
+  };
+  const meta = { section: "fighter" as const, label: "attack" };
+  const animation = { number: 200, frames: [], loopStart: 0 };
+  const picture: SpriteEdit = {
+    kind: "add",
+    group: 200,
+    image: 0,
+    pixels: bytes("px"),
+    width: 1,
+    height: 1,
+  };
+
+  it("changes sprites, character and commands in one undo step", () => {
+    setCharacterDocument({ character: minimalCharacter(), files });
+    const commandFile = {
+      ...emptyCommandFile(),
+      commands: [{ name: "punch", input: "x", time: 0, bufferTime: 0 }],
+    };
+
+    applyDocumentChange(
+      {
+        spriteEdits: [picture],
+        character: { animations: [animation] },
+        commandFile,
+      },
+      meta,
+    );
+
+    const changed = getCharacterDocument();
+    expect(changed?.spriteEdits).toEqual([picture]);
+    expect(changed?.character.animations).toEqual([animation]);
+    expect(changed?.commandFile).toEqual(commandFile);
+
+    getAppHistory().undo();
+    const back = getCharacterDocument();
+    expect(back?.spriteEdits).toEqual([]);
+    expect(back?.character).toEqual(minimalCharacter());
+    expect(back?.commandFile).toEqual(emptyCommandFile());
+    expect(getAppHistory().canUndo).toBe(false);
+  });
+
+  it("keeps its undo and redo whole when an editor then changes the character in place", () => {
+    setCharacterDocument({ character: minimalCharacter(), files });
+    applyDocumentChange({ character: { animations: [animation] } }, meta);
+    const live = getCharacterDocument()?.character.animations ?? [];
+    live[0].number = 7;
+    updateCharacterFields({ animations: live });
+    expect(getCharacterDocument()?.character.animations[0].number).toBe(7);
+
+    getAppHistory().undo();
+    expect(getCharacterDocument()?.character.animations[0].number).toBe(200);
+    getAppHistory().undo();
+    expect(getCharacterDocument()?.character.animations).toEqual([]);
+    getAppHistory().redo();
+    expect(getCharacterDocument()?.character.animations[0].number).toBe(200);
+  });
+
+  it("does nothing when no character is loaded", () => {
+    applyDocumentChange({ spriteEdits: [picture] }, meta);
+    expect(getCharacterDocument()).toBeNull();
+    expect(getAppHistory().canUndo).toBe(false);
   });
 });

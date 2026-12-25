@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-25
+
+### Added
+
+- Fighter, a new section where a new character opens: a fighter made from its pictures by someone who does not know the format's numbers. The same small character that took 356 gestures takes 21 (`.vibe/decisions/028`), and plays in Ikemen GO: walks, jumps, crouches, punches and hits, is hit, falls, gets up, with its portrait in the life bar and the select screen.
+  - Pictures: several files at once, in their order; what each is for is said in words (Standing, Walking, Jumping, Crouching, Punch, Hit, Falling, Lying…), from a list, by dropping it on a place, or read from its file name. The app numbers them and makes the 57 animations the game's common states ask for; a place with no picture shows the nearest one and says so ("Made from Standing 1: give it its own picture."). The numbers stay shown, can be changed, and lead to the animations. An animation changed by hand is left as it is.
+  - Attacks: a name, a button or a motion, a strength; the animation, its state with the hit and the return to standing, the command and the line that leads to it are made in one step and one undo, and the state opens from there.
+  - Boxes: a hurt box proposed from each picture's own opaque pixels, accepted for all in one click; a hit box where the picture of the blow reaches out compared to standing; both moved and resized by drag, arrows or numbers, wherever their picture is shown.
+  - Portraits: 9000,0 (25 × 25) and 9000,1 (120 × 140), cut out of a picture of the fighter or of a file, under a frame to drag.
+- An attack state its file says nothing about is called by the command that leads to it in the state list ("State 200 — punch").
+
+### Changed
+
+- A new character runs with two taps forward and hops back with two taps back: its `.cmd` had the two commands, nothing led from them to the states.
+- The sections are nine: Fighter is the second, so Alt+3 to Alt+9 now open Sprites to Save (they were Alt+2 to Alt+8).
+- Pins: web-ui-kit 0.29.5; character v0.43.0.
+
+### Fixed
+
+- A box dragged in the Animations section follows the pointer when the stage is zoomed: it moved as many of the picture's pixels as the pointer moved on the screen.
+- The `.def` of a new character no longer names a sound file that is not written.
+- After an Undo, the Sprites section still shows the pictures imported in the session.
+
 ## [0.26.0] - 2026-12-25
 
 ### Added
@@ -285,7 +308,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fixed the GitHub Pages deployment failing on every push since the character file input landed, by fetching the `character` library's WebAssembly build before running the test suite in CI.
 
-[Unreleased]: https://github.com/openkakutou/character-editor/compare/v0.26.0...HEAD
+[Unreleased]: https://github.com/openkakutou/character-editor/compare/v0.27.0...HEAD
+[0.27.0]: https://github.com/openkakutou/character-editor/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/openkakutou/character-editor/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/openkakutou/character-editor/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/openkakutou/character-editor/compare/v0.23.0...v0.24.0

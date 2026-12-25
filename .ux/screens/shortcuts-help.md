@@ -38,7 +38,7 @@ Native `<dialog>` (`wuik-dialog`), title, short intro, a `<table>` (action / key
 | Key | Text | Notes |
 |---|---|---|
 | help.title | Keyboard shortcuts / Raccourcis clavier | All labels via `t()` (F7) |
-| help.nav | Go to section {{n}} / Aller à la section {{n}} | Alt+1…8 |
+| help.nav | Go to section {{n}} / Aller à la section {{n}} | Alt+1…9 |
 
 ## Accessibility
 

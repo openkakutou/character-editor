@@ -3,6 +3,7 @@ import type { SectionId } from "./sections.ts";
 
 const PATHS: Record<SectionId, string> = {
   identity: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0",
+  fighter: "M9 4h4v4H9zM11 8v7m0-5 7-2m-7 2-4 3m4 2 4 5m-4-5-4 5",
   sprites: "M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4",
   sounds: "M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 0 1 0 6",
   palettes:

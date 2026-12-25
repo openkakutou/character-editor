@@ -149,7 +149,7 @@ describe("createCharacterFromWizard: a character that can be played", () => {
     expect(result.character.stateDefs).toEqual([]);
   });
 
-  it("starts with a .cmd that defines the commands the common states ask for, and a state -1 that does nothing yet", async () => {
+  it("starts with a .cmd that defines the commands the common states ask for, and a state -1 that starts the run and the hop back", async () => {
     const result = await createCharacterFromWizard("Bolt", "basic", {
       ...bridgeOptions,
     });
@@ -168,7 +168,14 @@ describe("createCharacterFromWizard: a character that can be played", () => {
     for (const name of ["x", "y", "z", "a", "b", "c", "start", "FF", "BB"]) {
       expect(byName.has(name)).toBe(true);
     }
-    expect(loaded.commandFile.states.flatMap((s) => s.controllers)).toEqual([]);
+    expect(
+      loaded.commandFile.states
+        .flatMap((s) => s.controllers)
+        .map((c) => [c.type, c.parameters.value, ...c.triggers]),
+    ).toEqual([
+      ["ChangeState", "100", 'command = "FF" && statetype = S && ctrl'],
+      ["ChangeState", "105", 'command = "BB" && statetype = S && ctrl'],
+    ]);
   });
 });
 

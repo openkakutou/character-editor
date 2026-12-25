@@ -629,6 +629,56 @@ describe("renderAnimationEditor — Clsn box editing", () => {
     expect(after.right - after.left).toBe(before.right - before.left);
   });
 
+  it("moves a box by the picture's own pixels when the stage is zoomed", () => {
+    const root = document.createElement("div");
+    const onChange = vi.fn();
+    renderAnimationEditor(
+      root,
+      fixtureCharacter({
+        animations: [{ number: 0, frames: [frame()], loopStart: 0 }],
+      }),
+      null,
+      [],
+      { onChange },
+    );
+    toggleAnimation(root, 0);
+    openClsnEditor(root, 0);
+    click(action(root, "add-clsn1"));
+
+    const box = need(
+      root.querySelector<HTMLElement>(
+        '.animation-editor__box[data-kind="clsn1"][data-box-index="0"]',
+      ),
+      "clsn1 box",
+    );
+    const before =
+      onChange.mock.calls.at(-1)?.[0].animations[0].frames[0].clsn1[0];
+
+    // The stage is zoomed 4 times.
+    box.getBoundingClientRect = () => ({ width: 80 }) as DOMRect;
+    Object.defineProperty(box, "offsetWidth", { value: 20 });
+    box.dispatchEvent(
+      new MouseEvent("pointerdown", { clientX: 100, clientY: 100 }),
+    );
+    for (const x of [101, 102, 103, 119]) {
+      window.dispatchEvent(
+        new MouseEvent("pointermove", { clientX: x, clientY: 100 }),
+      );
+    }
+    window.dispatchEvent(
+      new MouseEvent("pointermove", { clientX: 120, clientY: 100 }),
+    );
+    window.dispatchEvent(
+      new MouseEvent("pointerup", { clientX: 101, clientY: 100 }),
+    );
+
+    const after =
+      onChange.mock.calls.at(-1)?.[0].animations[0].frames[0].clsn1[0];
+    expect(after.left - before.left).toBe(5);
+    expect(after.top - before.top).toBe(0);
+    expect(after.right - after.left).toBe(before.right - before.left);
+  });
+
   it("resizing via a corner handle changes only that corner", () => {
     const root = document.createElement("div");
     const onChange = vi.fn();

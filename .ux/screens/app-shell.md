@@ -10,11 +10,11 @@ source: src/main.ts, src/shell/app-shell.ts, src/shell/output-section.ts, src/sh
 
 ## Purpose
 
-Move between the eight editors, see what needs attention, undo, and export, without losing place.
+Move between the nine editors, see what needs attention, undo, and export, without losing place.
 
 ## Layout
 
-Top toolbar (Menu button below 1024 px, the name of the open character with an ellipsis and a tooltip, Open another character…, Undo, Redo, an indicator that always reads "No unsaved changes" or "Unsaved changes", Help, language, theme, primary **Save**). Left `<nav aria-label="Sections">` 240 px with four group headings (non-focusable) and eight items: icon (18 px), label, shortcut hint, badge; a fold button reduces it to a 56 px rail with tooltips. Workspace `<main>`: section header card (title `h1`, one sentence, primary action) then the editor; properties drawer 320 px only in States and Animations. 22 px status bar (save status, active locale). Page does not scroll; zones scroll individually (`min-height: 0`). Below 1024 px the nav becomes a modal drawer, the properties drawer goes below the content, and a non-blocking banner suggests a wider window. Components: `wuik-button`, `wuik-toolbar`, `wuik-dialog`, `wuik-panel`; new in kit v0.16: sidebar-nav, list row, badge, tooltip, toast, section header, help hint.
+Top toolbar (Menu button below 1024 px, the name of the open character with an ellipsis and a tooltip, Open another character…, Undo, Redo, an indicator that always reads "No unsaved changes" or "Unsaved changes", Help, language, theme, primary **Save**). Left `<nav aria-label="Sections">` 240 px with four group headings (non-focusable) and nine items: icon (18 px), label, shortcut hint, badge; a fold button reduces it to a 56 px rail with tooltips. Workspace `<main>`: section header card (title `h1`, one sentence, primary action) then the editor; properties drawer 320 px only in States and Animations. 22 px status bar (save status, active locale). Page does not scroll; zones scroll individually (`min-height: 0`). Below 1024 px the nav becomes a modal drawer, the properties drawer goes below the content, and a non-blocking banner suggests a wider window. Components: `wuik-button`, `wuik-toolbar`, `wuik-dialog`, `wuik-panel`; new in kit v0.16: sidebar-nav, list row, badge, tooltip, toast, section header, help hint.
 
 ## States
 
@@ -31,7 +31,7 @@ Top toolbar (Menu button below 1024 px, the name of the open character with an e
 | Element | Action | Result | Feedback (<100 ms) |
 |---|---|---|---|
 | Sidebar item | Click / Enter | Shows section, focus on `h1`, title and live region updated | Active bar, section swap |
-| Alt+1…8 | Press (by `event.code`) | Same as click; ignored in modal dialogs | Same |
+| Alt+1…9 | Press (by `event.code`) | Same as click; ignored in modal dialogs | Same |
 | Badge | Click | Section opens, focus on first problem | Focus ring |
 | Fold button | Click | Rail 56 px or full 240 px, remembered | Instant under reduced motion |
 | Undo / Ctrl+Z | Click / key | Reverts last global action; navigates to its section, focuses the element, announces "Undone: …" | Section change, toast-free status text |
